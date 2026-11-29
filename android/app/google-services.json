@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "697361408169-t09hq2sdglauavesfb4dgqlhslv2t3f3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.geoatlas.game",
+            "certificate_hash": "a5c25d3b18dc13bf386d1b1575d909759f056913"
+          }
+        },
+        {
           "client_id": "697361408169-j8v0sened73btv0011vipt1gj7iraf4f.apps.googleusercontent.com",
           "client_type": 3
         }
