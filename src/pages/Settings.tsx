@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Cloud, CloudOff, LogIn, LogOut, Download, Upload, Trash2, Languages, Palette, Accessibility, Volume2, Database, Info, RefreshCw, UserPlus, Mail, KeyRound } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
+import { syncErrorKey } from '@/lib/syncError';
 import { useSettings, type ThemePref, type MotionPref } from '@/state/settings';
 import { useProgress, progressSnapshot, mergeProgress, emptyProgress, type ProgressData } from '@/state/progress';
 import { useAuth, cloudEnabled } from '@/state/auth';
@@ -136,6 +137,10 @@ function Account() {
           <div className="text-sm text-muted">{auth.user.email}</div>
           <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold">{auth.sync === 'error' ? <><CloudOff className="h-3.5 w-3.5 text-bad" /><span className="text-bad">{t('auth.syncError')}</span></> : <><Cloud className="h-3.5 w-3.5 text-accent" /><span className="text-muted">{auth.sync === 'syncing' ? t('auth.syncing') : auth.lastSync ? t('auth.synced', { time: date(auth.lastSync, { hour: '2-digit', minute: '2-digit' }) }) : t('auth.syncReady')}</span></>}</div>
         </div>
+        {auth.sync === 'error' && auth.error && <p role="alert" className="text-sm text-bad">
+          {t(syncErrorKey(auth.error))}
+          <span className="mt-1 block font-mono text-xs">{auth.error}</span>
+        </p>}
         <div className="flex gap-2">
           <button className="btn-secondary" onClick={() => void auth.syncNow()} disabled={auth.sync === 'syncing'}><RefreshCw className={`h-4 w-4 ${auth.sync === 'syncing' ? 'animate-spin' : ''}`} />{t('auth.syncNow')}</button>
           <button className="btn-ghost" onClick={() => void auth.signOut()}><LogOut className="h-4 w-4" />{t('auth.signOut')}</button>

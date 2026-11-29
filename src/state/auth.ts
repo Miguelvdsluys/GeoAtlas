@@ -141,7 +141,7 @@ export const useAuth = create<AuthState>((set, get) => ({
   syncNow: async () => {
     const u = get().user;
     if (!u) return;
-    set({ sync: 'syncing' });
+    set({ sync: 'syncing', error: null });
     try {
       const { db } = await fb();
       const { doc, getDoc } = await import('firebase/firestore');
@@ -173,6 +173,6 @@ async function push() {
       settings: { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp },
       updatedAt: serverTimestamp(), email: u.email ?? null,
     });
-    useAuth.setState({ sync: 'synced', lastSync: Date.now() });
+    useAuth.setState({ sync: 'synced', lastSync: Date.now(), error: null });
   } catch (e) { useAuth.setState({ sync: 'error', error: errCode(e) }); }
 }

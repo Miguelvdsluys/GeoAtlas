@@ -3,8 +3,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid
-        && (request.resource == null || request.resource.size() < 900000);
+      function ownsProgress() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      allow read, delete: if ownsProgress();
+      // Progress is stored as JSON text. Validate that field rather than calling
+      // size() on a Resource, which has no such method in Firestore rules.
+      allow create, update: if ownsProgress()
+        && request.resource.data.progress is string
+        && request.resource.data.progress.size() < 900000;
     }
   }
 }
