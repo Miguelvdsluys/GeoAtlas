@@ -9,6 +9,9 @@ on:
     paths-ignore: ['**.md']
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -47,6 +50,18 @@ jobs:
         with:
           name: GeoAtlas-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      # Fixed download link for phones:
+      # https://github.com/<owner>/<repo>/releases/latest/download/GeoAtlas.apk
+      - name: Publish APK as GitHub release
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk GeoAtlas.apk
+          gh release delete android-app --yes --cleanup-tag 2>/dev/null || true
+          gh release create android-app GeoAtlas.apk --target "$GITHUB_SHA" --latest \
+            --title "GeoAtlas Android $APP_VERSION_NAME" \
+            --notes "Nieuwste testversie van de GeoAtlas Android-app (build $APP_VERSION_NAME, branch ${GITHUB_REF_NAME}). Download GeoAtlas.apk op je telefoon en open het om te installeren."
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Decode signing key
         id: keystore
