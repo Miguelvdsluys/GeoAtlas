@@ -305,6 +305,11 @@ export const nl = {
   'about.images': 'Landschapsfoto’s worden live geladen van Wikipedia/Wikimedia Commons (vrije licenties); de bron staat bij elke foto.', 'about.version': 'GeoAtlas 1.0 · werkt offline als geïnstalleerde app (PWA).',
   'source.boundaries': 'Landsgrenzen', 'source.physical': 'Fysieke geografie', 'source.countries': 'Landgegevens', 'source.population': 'Inwoners', 'source.climate': 'Klimaat', 'source.timezones': 'Tijdzones', 'source.flags': 'Vlaggen', 'source.highest': 'Hoogste punten',
 
+  'syncErr.permission': 'Firebase weigert toegang tot je voortgang. Controleer of de Firestore-regels zijn gepubliceerd voor de database (default) in project geoatlas-game.',
+  'syncErr.auth': 'Je aanmelding is verlopen. Log opnieuw in en probeer nogmaals te synchroniseren.',
+  'syncErr.network': 'De database is niet bereikbaar. Controleer je internetverbinding en probeer opnieuw.',
+  'syncErr.database': 'De database is niet beschikbaar voor deze aanvraag. Controleer of Cloud Firestore (default) bestaat in project geoatlas-game.',
+  'syncErr.other': 'Je voortgang staat nog op dit apparaat. Geef onderstaande foutcode door om de synchronisatie te onderzoeken.',
   'auth.title': 'Account en synchronisatie', 'auth.guest': 'Gast', 'auth.guestMode': 'Je gebruikt GeoAtlas in gastmodus. Je voortgang wordt lokaal op dit apparaat bewaard.',
   'auth.notConfigured': 'Cloudsynchronisatie is in deze installatie niet geconfigureerd (Firebase-sleutels ontbreken). Gebruik Exporteren/Importeren om voortgang over te zetten.',
   'auth.pitch': 'Maak een gratis account om je voortgang automatisch op te slaan en te synchroniseren tussen apparaten. Je huidige gastvoortgang wordt gekoppeld aan je account.',

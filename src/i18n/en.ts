@@ -296,6 +296,11 @@ export const en: Dict = {
   'about.images': 'Landscape photos are loaded live from Wikipedia/Wikimedia Commons (free licences); the source is linked on each photo.', 'about.version': 'GeoAtlas 1.0 · works offline as an installed app (PWA).',
   'source.boundaries': 'Boundaries', 'source.physical': 'Physical geography', 'source.countries': 'Country data', 'source.population': 'Population', 'source.climate': 'Climate', 'source.timezones': 'Time zones', 'source.flags': 'Flags', 'source.highest': 'Highest points',
 
+  'syncErr.permission': 'Firebase denied access to your progress. Check that Firestore rules are published for the (default) database in project geoatlas-game.',
+  'syncErr.auth': 'Your sign-in has expired. Sign in again and retry syncing.',
+  'syncErr.network': 'The database is unreachable. Check your internet connection and try again.',
+  'syncErr.database': 'The database is unavailable for this request. Check that Cloud Firestore (default) exists in project geoatlas-game.',
+  'syncErr.other': 'Your progress is still on this device. Share the error code below to investigate synchronization.',
   'auth.title': 'Account and sync', 'auth.guest': 'Guest', 'auth.guestMode': 'You are using GeoAtlas in guest mode. Your progress is stored locally on this device.',
   'auth.notConfigured': 'Cloud sync is not configured in this installation (Firebase keys missing). Use Export/Import to move your progress.',
   'auth.pitch': 'Create a free account to save your progress automatically and sync it across devices. Your current guest progress will be linked to your account.',
