@@ -8,6 +8,7 @@ import { useSettings, prefersReducedMotion } from '@/state/settings';
 import { useAuth } from '@/state/auth';
 import { useT, translate } from '@/i18n';
 import Dashboard from '@/pages/Dashboard';
+import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { initNative, setStatusBar } from '@/lib/native';
 
 const Atlas = lazy(() => import('@/pages/Atlas'));
@@ -124,6 +125,7 @@ export default function App() {
         </Shell>
       </AtlasProvider>
       <Toaster />
+      <UpdatePrompt />
     </BrowserRouter>
   );
 }

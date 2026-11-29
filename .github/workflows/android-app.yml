@@ -24,6 +24,9 @@ jobs:
       VITE_FIREBASE_APP_ID: 1:697361408169:web:bba051eb8cf5e1c21c89b8
       APP_VERSION_CODE: ${{ github.run_number }}
       APP_VERSION_NAME: 1.0.${{ github.run_number }}
+      # Baked into the app so it can compare itself with the latest release
+      VITE_APP_VERSION_CODE: ${{ github.run_number }}
+      VITE_APP_VERSION_NAME: 1.0.${{ github.run_number }}
       HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v5
@@ -67,7 +70,9 @@ jobs:
           gh release delete android-app --yes --cleanup-tag 2>/dev/null || true
           gh release create android-app GeoAtlas.apk --target "$GITHUB_SHA" --latest \
             --title "GeoAtlas Android $APP_VERSION_NAME" \
-            --notes "Nieuwste testversie van de GeoAtlas Android-app (build $APP_VERSION_NAME, branch ${GITHUB_REF_NAME}). Download GeoAtlas.apk op je telefoon en open het om te installeren."
+            --notes "Nieuwste testversie van de GeoAtlas Android-app (build $APP_VERSION_NAME, branch ${GITHUB_REF_NAME}). Download GeoAtlas.apk op je telefoon en open het om te installeren.
+
+versionCode: $APP_VERSION_CODE"
         env:
           GH_TOKEN: ${{ github.token }}
 

@@ -310,6 +310,7 @@ export const nl = {
   'syncErr.network': 'De database is niet bereikbaar. Controleer je internetverbinding en probeer opnieuw.',
   'syncErr.database': 'De database is niet beschikbaar voor deze aanvraag. Controleer of Cloud Firestore (default) bestaat in project geoatlas-game.',
   'syncErr.other': 'Je voortgang staat nog op dit apparaat. Geef onderstaande foutcode door om de synchronisatie te onderzoeken.',
+  'update.title': 'Nieuwe versie beschikbaar', 'update.text': 'GeoAtlas {version} staat klaar. Je voortgang blijft bewaard.', 'update.install': 'Installeren', 'update.later': 'Later', 'update.section': 'App-versie', 'update.current': 'Geïnstalleerd: {version}', 'update.check': 'Controleren op updates', 'update.checking': 'Controleren…', 'update.upToDate': 'Je hebt de nieuwste versie.', 'update.available': 'Versie {version} is beschikbaar.', 'update.error': 'Controleren lukt niet (offline?).',
   'auth.title': 'Account en synchronisatie', 'auth.guest': 'Gast', 'auth.guestMode': 'Je gebruikt GeoAtlas in gastmodus. Je voortgang wordt lokaal op dit apparaat bewaard.',
   'auth.notConfigured': 'Cloudsynchronisatie is in deze installatie niet geconfigureerd (Firebase-sleutels ontbreken). Gebruik Exporteren/Importeren om voortgang over te zetten.',
   'auth.pitch': 'Maak een gratis account om je voortgang automatisch op te slaan en te synchroniseren tussen apparaten. Je huidige gastvoortgang wordt gekoppeld aan je account.',

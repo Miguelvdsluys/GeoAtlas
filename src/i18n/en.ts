@@ -301,6 +301,7 @@ export const en: Dict = {
   'syncErr.network': 'The database is unreachable. Check your internet connection and try again.',
   'syncErr.database': 'The database is unavailable for this request. Check that Cloud Firestore (default) exists in project geoatlas-game.',
   'syncErr.other': 'Your progress is still on this device. Share the error code below to investigate synchronization.',
+  'update.title': 'New version available', 'update.text': 'GeoAtlas {version} is ready. Your progress is kept.', 'update.install': 'Install', 'update.later': 'Later', 'update.section': 'App version', 'update.current': 'Installed: {version}', 'update.check': 'Check for updates', 'update.checking': 'Checking…', 'update.upToDate': 'You have the latest version.', 'update.available': 'Version {version} is available.', 'update.error': 'Could not check (offline?).',
   'auth.title': 'Account and sync', 'auth.guest': 'Guest', 'auth.guestMode': 'You are using GeoAtlas in guest mode. Your progress is stored locally on this device.',
   'auth.notConfigured': 'Cloud sync is not configured in this installation (Firebase keys missing). Use Export/Import to move your progress.',
   'auth.pitch': 'Create a free account to save your progress automatically and sync it across devices. Your current guest progress will be linked to your account.',
