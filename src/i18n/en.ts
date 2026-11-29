@@ -302,7 +302,7 @@ export const en: Dict = {
   'auth.google': 'Continue with Google', 'auth.nativeGoogle': 'In the app you sign in with email and password. Used Google on the website before? Use ‘Forgot password?’ with the same email address to set a password.', 'auth.mergeNote': 'When you sign in we merge local and online progress; nothing is lost.',
   'auth.signIn': 'Sign in', 'auth.signUp': 'Sign up', 'auth.name': 'Name', 'auth.email': 'Email', 'auth.password': 'Password', 'auth.forgot': 'Forgot password?', 'auth.resetSent': 'Check your email for a reset link.',
   'auth.signOut': 'Sign out', 'auth.syncNow': 'Sync now', 'auth.syncing': 'Syncing…', 'auth.synced': 'Synced at {time}', 'auth.syncReady': 'Auto-save active', 'auth.syncError': 'Sync failed – we will retry later',
-  'authErr.generic': 'Something went wrong ({code}).', 'authErr.invalid-credential': 'Email or password is incorrect.', 'authErr.email-already-in-use': 'An account with this email already exists.',
+  'authErr.google-unavailable': 'Google sign-in is not available in this version of the app yet.', 'authErr.generic': 'Something went wrong ({code}).', 'authErr.invalid-credential': 'Email or password is incorrect.', 'authErr.email-already-in-use': 'An account with this email already exists.',
   'authErr.weak-password': 'Choose a password of at least 6 characters.', 'authErr.invalid-email': 'This email address is invalid.', 'authErr.popup-closed-by-user': 'The sign-in window was closed.',
   'authErr.network-request-failed': 'No connection to the server.', 'authErr.too-many-requests': 'Too many attempts. Try again later.',
 

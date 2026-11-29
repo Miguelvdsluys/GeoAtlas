@@ -311,7 +311,7 @@ export const nl = {
   'auth.google': 'Doorgaan met Google', 'auth.nativeGoogle': 'In de app log je in met e-mail en wachtwoord. Heb je eerder met Google ingelogd op de website? Kies daar in Instellingen ‘Wachtwoord vergeten?’ met hetzelfde e-mailadres om een wachtwoord in te stellen.', 'auth.mergeNote': 'Bij het inloggen voegen we lokale en online voortgang samen; er gaat niets verloren.',
   'auth.signIn': 'Inloggen', 'auth.signUp': 'Registreren', 'auth.name': 'Naam', 'auth.email': 'E-mailadres', 'auth.password': 'Wachtwoord', 'auth.forgot': 'Wachtwoord vergeten?', 'auth.resetSent': 'Controleer je e-mail voor een herstellink.',
   'auth.signOut': 'Uitloggen', 'auth.syncNow': 'Nu synchroniseren', 'auth.syncing': 'Synchroniseren…', 'auth.synced': 'Gesynchroniseerd om {time}', 'auth.syncReady': 'Automatisch opslaan actief', 'auth.syncError': 'Synchronisatie mislukt – we proberen het later opnieuw',
-  'authErr.generic': 'Er ging iets mis ({code}).', 'authErr.invalid-credential': 'E-mailadres of wachtwoord klopt niet.', 'authErr.email-already-in-use': 'Er bestaat al een account met dit e-mailadres.',
+  'authErr.google-unavailable': 'Inloggen met Google is nog niet beschikbaar in deze versie van de app.', 'authErr.generic': 'Er ging iets mis ({code}).', 'authErr.invalid-credential': 'E-mailadres of wachtwoord klopt niet.', 'authErr.email-already-in-use': 'Er bestaat al een account met dit e-mailadres.',
   'authErr.weak-password': 'Kies een wachtwoord van minstens 6 tekens.', 'authErr.invalid-email': 'Dit e-mailadres is ongeldig.', 'authErr.popup-closed-by-user': 'Het inlogvenster is gesloten.',
   'authErr.network-request-failed': 'Geen verbinding met de server.', 'authErr.too-many-requests': 'Te veel pogingen. Probeer het later opnieuw.',
 

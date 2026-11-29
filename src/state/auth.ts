@@ -4,7 +4,7 @@ import type { Auth, User } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { mergeProgress, progressSnapshot, useProgress, type ProgressData } from './progress';
 import { useSettings } from './settings';
-import { isNative } from '@/lib/native';
+import { isNative, nativeGoogleAvailable } from '@/lib/native';
 
 const env = import.meta.env;
 export const firebaseConfig = {
@@ -103,8 +103,19 @@ export const useAuth = create<AuthState>((set, get) => ({
     set({ error: null });
     try {
       const { auth } = await fb();
-      const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
-      await signInWithPopup(auth, new GoogleAuthProvider());
+      const { GoogleAuthProvider, signInWithPopup, signInWithCredential } = await import('firebase/auth');
+      if (isNative) {
+        // Pop-ups are blocked inside the app WebView: use the native Google account picker,
+        // then hand the Google ID token to the Firebase JS SDK.
+        if (!nativeGoogleAvailable) throw Object.assign(new Error('google-unavailable'), { code: 'google-unavailable' });
+        const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+        const res = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+        const idToken = res.credential?.idToken;
+        if (!idToken) throw Object.assign(new Error('no-id-token'), { code: 'popup-closed-by-user' });
+        await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+      } else {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+      }
     } catch (e) { set({ error: errCode(e) }); throw e; }
   },
   resetPassword: async (email) => {
@@ -117,6 +128,9 @@ export const useAuth = create<AuthState>((set, get) => ({
     const { signOut } = await import('firebase/auth');
     await push();
     await signOut(auth);
+    if (nativeGoogleAvailable) {
+      try { const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication'); await FirebaseAuthentication.signOut(); } catch { /* not signed in natively */ }
+    }
   },
   updateName: async (name) => {
     const { auth } = await fb();

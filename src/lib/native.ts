@@ -39,3 +39,6 @@ export async function openExternal(url: string) {
   const { Browser } = await import('@capacitor/browser');
   await Browser.open({ url });
 }
+
+/** True when the native Google sign-in plugin is part of this build (requires google-services.json). */
+export const nativeGoogleAvailable = isNative && Capacitor.isPluginAvailable('FirebaseAuthentication');

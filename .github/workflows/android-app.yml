@@ -39,6 +39,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:app
+      # Native Google sign-in needs android/app/google-services.json (from the Firebase console).
+      # Without it the plugin would crash on start, so it is left out of the build.
+      - name: Skip native Google sign-in without google-services.json
+        run: |
+          if [ ! -f android/app/google-services.json ]; then
+            echo "::warning::android/app/google-services.json ontbreekt – Google-login in de app is uitgeschakeld"
+            npm uninstall --no-save @capacitor-firebase/authentication
+          fi
       - run: npx cap sync android
 
       - name: Build debug APK

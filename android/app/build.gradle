@@ -20,6 +20,14 @@ android {
     // Release signing (Play Store / signed APK). Provided via environment variables, never committed.
     def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
     signingConfigs {
+        // Fixed key for test builds so the SHA-1 registered in Firebase (Google sign-in) stays the same.
+        // Debug-only key with a public password; never use it for Play Store releases.
+        debug {
+            storeFile file('geoatlas-debug.keystore')
+            storePassword 'android'
+            keyAlias 'geoatlasdebug'
+            keyPassword 'android'
+        }
         if (keystorePath) {
             release {
                 storeFile file(keystorePath)
@@ -30,6 +38,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             if (keystorePath) signingConfig signingConfigs.release
             minifyEnabled false

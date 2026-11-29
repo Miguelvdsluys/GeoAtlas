@@ -6,7 +6,7 @@ import { useSettings, type ThemePref, type MotionPref } from '@/state/settings';
 import { useProgress, progressSnapshot, mergeProgress, emptyProgress, type ProgressData } from '@/state/progress';
 import { useAuth, cloudEnabled } from '@/state/auth';
 import { Modal, PageHeader, Seg, toast } from '@/components/ui';
-import { isNative } from '@/lib/native';
+import { isNative, nativeGoogleAvailable } from '@/lib/native';
 
 export default function Settings() {
   const atlas = useAtlas();
@@ -149,7 +149,7 @@ function Account() {
         <div>
           <h2 className="mb-1 flex items-center gap-2 font-display text-xl font-semibold"><Cloud className="h-5 w-5 text-accent" />{t('auth.title')}</h2>
           <p className="text-sm text-muted">{t('auth.pitch')}</p>
-          {isNative ? <p className="mt-4 rounded-xl bg-raised p-3 text-xs text-muted">{t('auth.nativeGoogle')}</p> : <button className="btn-secondary mt-4 w-full sm:w-auto" disabled={busy} onClick={() => void run(auth.signInGoogle)}>
+          {isNative && !nativeGoogleAvailable ? <p className="mt-4 rounded-xl bg-raised p-3 text-xs text-muted">{t('auth.nativeGoogle')}</p> : <button className="btn-secondary mt-4 w-full sm:w-auto" disabled={busy} onClick={() => void run(auth.signInGoogle)}>
             <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9z" /><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" /><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8z" /><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" /></svg>
             {t('auth.google')}
           </button>}
