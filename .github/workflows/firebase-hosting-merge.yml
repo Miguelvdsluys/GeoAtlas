@@ -11,6 +11,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_FIREBASE_API_KEY: AIzaSyApPh8pKIHrn_h5iDJ9wsGmHqrf-sRn3Rc
+          VITE_FIREBASE_AUTH_DOMAIN: geoatlas-game.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: geoatlas-game
+          VITE_FIREBASE_STORAGE_BUCKET: geoatlas-game.firebasestorage.app
+          VITE_FIREBASE_MESSAGING_SENDER_ID: "697361408169"
+          VITE_FIREBASE_APP_ID: 1:697361408169:web:bba051eb8cf5e1c21c89b8
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
