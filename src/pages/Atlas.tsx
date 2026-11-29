@@ -58,7 +58,7 @@ export default function Atlas() {
     const lng = Number(params.get('lng')), lat = Number(params.get('lat'));
     const label = params.get('label');
     const timer = setTimeout(() => {
-      if (selected) mapRef.current?.flyTo([selected], { padRight: 470 });
+      if (selected) mapRef.current?.flyTo([selected], { padRight: 470, padBottom: isMobile ? window.innerHeight * 0.45 : 0 });
       else if (feature) { const f = atlas.featureById.get(feature); if (f) mapRef.current?.flyToPoint(f.lng, f.lat, 3); }
       else if (Number.isFinite(lng) && Number.isFinite(lat) && params.has('lat')) { setPoint({ lng, lat, kind: 'pin', label: label ?? undefined }); mapRef.current?.flyToPoint(lng, lat, 5); }
     }, 350);
@@ -71,7 +71,7 @@ export default function Atlas() {
     setFeature(null);
     setPoint(null);
     if (id && fly) {
-      if (view === '2d') mapRef.current?.flyTo([id], { padRight: 470 });
+      if (view === '2d') mapRef.current?.flyTo([id], { padRight: 470, padBottom: isMobile ? window.innerHeight * 0.45 : 0 });
       else void globeRef.current?.flyTo(id);
     }
   }, [view]);

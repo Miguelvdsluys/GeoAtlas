@@ -49,8 +49,6 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
   const [offline, setOffline] = useState(false);
   const [startTs] = useState(() => Date.now());
   const qStart = useRef(Date.now());
-  const [timeLeft, setTimeLeft] = useState(cfg.gameMode === 'time-attack' ? cfg.timeLimit || 90 : 0);
-  const [elapsed, setElapsed] = useState(0);
   const [summary, setSummary] = useState<{ xp: number; bonus: number; newRecord: boolean; prev: number | null; unlocked: string[] } | null>(null);
   const practice = cfg.gameMode === 'practice';
   const total = INFINITE.has(cfg.gameMode) ? Infinity : cfg.count;
@@ -79,15 +77,6 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
     qStart.current = Date.now();
   }, [ready, atlas, physGeoms, tx, cfg, generate]);
 
-  // timers
-  useEffect(() => {
-    if (finished || !current) return;
-    const id = setInterval(() => {
-      setElapsed(Date.now() - startTs);
-      if (cfg.gameMode === 'time-attack') setTimeLeft((s) => Math.max(0, s - 1));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [finished, current, cfg.gameMode, startTs]);
 
   const finish = useCallback((list: Done[]) => {
     if (finished) return;
@@ -104,7 +93,7 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
       res = st.finishQuiz({
         id: `${startTs}-${Math.random().toString(36).slice(2, 7)}`, mode: cfg.daily ? 'daily' : cfg.mode, region: cfg.region, difficulty: cfg.difficulty, gameMode: cfg.gameMode,
         ts: Date.now(), day: dayKey(), questions: n, correct, score: accuracy, points, xp: xpAnswers + bonus, durationMs: Date.now() - startTs,
-        mistakes: list.filter((d) => !d.r.correct).slice(0, 30).map((d) => ({ key: d.q.items[0], prompt: d.q.title, given: d.r.given, expected: d.r.expected })), daily: !!cfg.daily,
+        mistakes: list.filter((d) => !d.r.correct).slice(0, 15).map((d) => ({ key: d.q.items[0], prompt: d.q.title, given: d.r.given, expected: d.r.expected })), daily: !!cfg.daily,
       });
       st.addXp(xpAnswers + bonus);
       if (bestStreak > 0) st.setRecord('answers:streak', bestStreak);
@@ -127,9 +116,11 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
   }, [finished, cfg, startTs, bestStreak, atlas, onFinished, t]);
 
   useEffect(() => { if (offline && done.length && !finished) finish(done); }, [offline, done, finished, finish]);
-  useEffect(() => {
-    if (cfg.gameMode === 'time-attack' && timeLeft === 0 && !finished && current) finish(done);
-  }, [timeLeft, cfg.gameMode, finished, current, done, finish]);
+  // Timers live in their own small components (below) so the question and its map don't re-render every second.
+  const expireRef = useRef<() => void>(() => {});
+  expireRef.current = () => { if (!finished && current) finish(done); };
+  const onExpire = useCallback(() => expireRef.current(), []);
+  const timeLimit = cfg.timeLimit || 90;
 
   const onAnswer = useCallback((r: Omit<AnswerResult, 'ms'>) => {
     if (!current || answer) return;
@@ -196,24 +187,20 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
   if (!current) return <div className="grid min-h-[50vh] place-items-center"><Spinner /></div>;
 
   const n = done.length + (answer ? 0 : 1);
-  const progress = total === Infinity ? (cfg.gameMode === 'time-attack' ? 1 - timeLeft / (cfg.timeLimit || 90) : 0) : (done.length) / total;
+  const progress = total === Infinity ? 0 : done.length / total;
   const scoreSum = done.reduce((a, d) => a + d.r.score, 0);
-  const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
   return (
     <div className="mx-auto w-full max-w-5xl">
       {/* top bar */}
       <div className="mb-4 flex items-center gap-3">
         <button className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={() => (done.length ? finish(done) : onExit())} aria-label={t('quiz.stop')}><X className="h-5 w-5" /></button>
-        <div className="flex-1"><ProgressBar value={total === Infinity && cfg.gameMode !== 'time-attack' ? 1 : progress} color={cfg.gameMode === 'time-attack' && timeLeft < 10 ? 'bg-bad' : 'bg-accent'} label={t('quiz.progress')} /></div>
+        <div className="flex-1">{cfg.gameMode === 'time-attack' ? <Clock startTs={startTs} limit={timeLimit} onExpire={onExpire} variant="bar" label={t('quiz.progress')} /> : <ProgressBar value={total === Infinity ? 1 : progress} label={t('quiz.progress')} />}</div>
         <div className="flex shrink-0 items-center gap-1.5 text-sm font-bold sm:gap-3">
           {total !== Infinity && <span className="hidden text-muted sm:inline">{Math.min(n, total)}/{total}</span>}
           {cfg.gameMode === 'survival' && <span className="flex items-center gap-0.5 text-bad" aria-label={t('quiz.lives', { n: lives })}>{[0, 1, 2].map((i) => <Heart key={i} className={`h-4 w-4 ${i < lives ? 'fill-bad' : 'opacity-25'}`} />)}</span>}
-          {cfg.gameMode === 'time-attack' ? (
-            <span className={`flex items-center gap-1 tabular-nums ${timeLeft < 10 ? 'text-bad' : ''}`}><Timer className="h-4 w-4" />{fmtTime(timeLeft)}</span>
-          ) : cfg.gameMode !== 'untimed' ? (
-            <span className="flex items-center gap-1 tabular-nums text-muted"><Timer className="h-4 w-4" />{fmtTime(elapsed / 1000)}</span>
-          ) : null}
+          {cfg.gameMode === 'time-attack' ? <Clock startTs={startTs} limit={timeLimit} variant="text" />
+            : cfg.gameMode !== 'untimed' ? <Clock startTs={startTs} variant="text" /> : null}
           <span className={`flex items-center gap-1 ${streak >= 3 ? 'text-warn' : 'text-muted'}`} aria-label={t('quiz.streak')}><Flame className="h-4 w-4" />{streak}</span>
           <span className="chip chip-on tabular-nums">{Math.round(scoreSum * 10) / 10}</span>
         </div>
@@ -339,4 +326,24 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
       </div>
     </div>
   );
+}
+
+const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** Self-updating clock: elapsed time, or a countdown (text or progress bar) that calls onExpire once at zero. */
+function Clock({ startTs, limit, onExpire, variant, label }: { startTs: number; limit?: number; onExpire?: () => void; variant: 'text' | 'bar'; label?: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  const fired = useRef(false);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), variant === 'bar' ? 250 : 1000);
+    return () => clearInterval(id);
+  }, [variant]);
+  const elapsed = (now - startTs) / 1000;
+  const left = limit ? Math.max(0, limit - elapsed) : 0;
+  useEffect(() => {
+    if (limit && left <= 0 && !fired.current && onExpire) { fired.current = true; onExpire(); }
+  }, [left, limit, onExpire]);
+  if (variant === 'bar') return <ProgressBar value={limit ? 1 - left / limit : 0} color={left < 10 ? 'bg-bad' : 'bg-accent'} label={label} />;
+  if (limit) return <span className={`flex items-center gap-1 tabular-nums ${left < 10 ? 'text-bad' : ''}`}><Timer className="h-4 w-4" />{fmtTime(Math.ceil(left))}</span>;
+  return <span className="flex items-center gap-1 tabular-nums text-muted"><Timer className="h-4 w-4" />{fmtTime(elapsed)}</span>;
 }

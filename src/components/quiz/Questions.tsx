@@ -229,9 +229,8 @@ export function MapPointQuestion({ q, onAnswer, answered, practice, regionFocus,
     const score = q.pointScore ? Math.max(pinpointScore(Math.max(0, d - q.tolerance), difficulty), d <= q.tolerance ? 1 : 0) : d <= q.tolerance ? 1 : d <= q.tolerance * 3 ? 0.5 : 0;
     const ok = q.pointScore ? score >= 0.7 : score >= 1;
     onAnswer({ score, correct: ok, given: tx.t('quiz.kmAway', { km: tx.num(Math.round(d)) }), expected: q.target.name, hints: hintUsed ? 1 : 0, points: Math.round(score * 1000), detail: tx.t('quiz.kmAway', { km: tx.num(Math.round(d)) }) });
-    setTimeout(() => {
-      if (guess) mapRef.current?.flyTo(null);
-    }, 100);
+    // show both the guess and the answer
+    setTimeout(() => mapRef.current?.flyToPoints([guess, [q.target.lng, q.target.lat]]), 100);
   };
   const markers: MapMarker[] = [];
   if (guess) markers.push({ lng: guess[0], lat: guess[1], kind: answered ? 'guess' : 'pin' });

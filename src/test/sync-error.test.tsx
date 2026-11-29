@@ -3,9 +3,9 @@ import { cleanup, render, screen } from '@testing-library/react';
 import Settings from '@/pages/Settings';
 import { AtlasContextProvider } from '@/data/atlas';
 import { loadTestAtlas } from './fixtures';
-const auth = vi.hoisted(() => ({ user: { name: 'Atlas', email: 'geo@example.com' }, sync: 'error', error: 'permission-denied' as string | null }));
+const auth = vi.hoisted(() => ({ user: { name: 'Atlas', email: 'geo@example.com' }, sync: 'error', error: 'permission-denied' as string | null, init: () => {} }));
 vi.mock('@/state/auth', () => ({ cloudEnabled: true, useAuth: () => auth }));
-vi.mock('@/lib/native', () => ({ isNative: false, nativeGoogleAvailable: false }));
+vi.mock('@/lib/native', () => ({ isNative: false, nativeGoogleAvailable: false, platform: 'web', openExternal: () => {} }));
 const atlas = loadTestAtlas();
 beforeEach(() => { cleanup(); auth.sync = 'error'; auth.error = 'permission-denied'; });
 describe('sync failure details for signed-in users', () => {

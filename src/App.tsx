@@ -101,7 +101,12 @@ function NotFound() {
 export default function App() {
   useThemeSync();
   const init = useAuth((s) => s.init);
-  useEffect(() => { init(); }, [init]);
+  useEffect(() => {
+    // Firebase (≈200 KB) is loaded after the first paint so it never delays start-up.
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(() => init(), { timeout: 2500 });
+    else setTimeout(init, 1200);
+  }, [init]);
   return (
     <BrowserRouter>
       <NativeBridge />

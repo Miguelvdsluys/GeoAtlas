@@ -316,7 +316,7 @@ export const en: Dict = {
   'fact.popRank': '{country} ranks {n} among the most populous countries.', 'fact.denseRank': '{country} is the world’s no. {n} most densely populated country.',
   'fact.landlocked': '{country} has no coastline.', 'fact.doubleLandlocked': '{country} is doubly landlocked: its neighbours have no coastline either.',
   'fact.enclave': '{country} is completely surrounded by {host}.', 'fact.manyNeighbors': '{country} borders no fewer than {n} countries.', 'fact.island': '{country} shares no land border with another country.',
-  'fact.timezones': '{country} spans {n} different time zones.', 'fact.highRank': 'With {peak}, {country} has the no. {n} highest national high point.',
+  'fact.timezones': '{country} spans {n} different time zones.', 'fact.highRank': 'With {peak}, {country} ranks {n} among countries by highest point.',
   'fact.flat': 'The highest point of {country} is only {m} metres above sea level.', 'fact.equator': '{country} lies in both the northern and the southern hemisphere.',
   'fact.multiCapital': '{country} has {n} capitals.', 'fact.oneClimate': 'Almost all of {country} shares one climate: {climate}.',
 };

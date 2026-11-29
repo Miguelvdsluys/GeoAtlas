@@ -404,6 +404,8 @@ log('physical topology', (fs.statSync(path.join(OUT, 'physical.topo.json')).size
 // ---------------------------------------------------------------------------
 // 6. Cities
 // ---------------------------------------------------------------------------
+// Natural Earth still uses some outdated names.
+const CITY_RENAMES = { 'Nur-Sultan': 'Astana' };
 const placesByCountry = new Map();
 const neAdmA3 = { SDS: 'SSD', KOS: 'XKX', PSX: 'PSE', SAH: 'ESH' };
 for (const f of readJSON('ne_10m_populated_places_simple.geojson').features) {
@@ -417,7 +419,7 @@ for (const f of readJSON('ne_10m_populated_places_simple.geojson').features) {
   else id = locate(p.longitude, p.latitude, 20);
   if (!id) continue;
   if (!placesByCountry.has(id)) placesByCountry.set(id, []);
-  placesByCountry.get(id).push({ name: clean(p.name), lat: round(p.latitude, 3), lng: round(p.longitude, 3), pop: p.pop_max || 0, cap: p.featurecla.startsWith('Admin-0 capital'), mega: !!p.megacity });
+  placesByCountry.get(id).push({ name: CITY_RENAMES[clean(p.name)] || clean(p.name), lat: round(p.latitude, 3), lng: round(p.longitude, 3), pop: p.pop_max || 0, cap: p.featurecla === 'Admin-0 capital', mega: !!p.megacity });
 }
 
 // ---------------------------------------------------------------------------
@@ -503,20 +505,24 @@ for (const [id, feat] of featById) {
   const places = (placesByCountry.get(id) || []).sort((a, b) => b.pop - a.pop);
   const capitals = (w.capital || []).map((capEn) => {
     const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
-    const hit = places.find((p) => norm(p.name) === norm(capEn)) || places.find((p) => p.cap && (norm(p.name).includes(norm(capEn)) || norm(capEn).includes(norm(p.name)))) || places.find((p) => p.cap);
+    const names = [capEn, ...(CAPITAL_ALT[capEn] || [])].map(norm);
+    const hit = places.find((p) => norm(p.name) === norm(capEn)) || places.find((p) => names.includes(norm(p.name)))
+      || places.find((p) => p.cap && (norm(p.name).includes(norm(capEn)) || norm(capEn).includes(norm(p.name))));
     return {
       en: capEn, nl: CAPITAL_NL[capEn] || capEn, alt: CAPITAL_ALT[capEn] || [],
       lat: hit ? hit.lat : round(w.latlng[0]), lng: hit ? hit.lng : round(w.latlng[1]), approx: !hit,
     };
   });
-  const capNames = new Set(capitals.map((c) => c.en.toLowerCase()));
+  // A city only counts as capital when it is one of the official capitals (not a former or de facto seat).
+  const normName = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const capNames = new Set(capitals.flatMap((c) => [c.en, c.nl]).map(normName));
   const cities = [];
   const seen = new Set();
   for (const p of places) {
     const k = p.name.toLowerCase();
     if (seen.has(k)) continue;
     seen.add(k);
-    cities.push({ name: p.name, lat: p.lat, lng: p.lng, pop: p.pop, cap: p.cap || capNames.has(k) });
+    cities.push({ name: p.name, lat: p.lat, lng: p.lng, pop: p.pop, cap: capNames.has(normName(p.name)) });
     if (cities.length >= 8) break;
   }
   let population = null;

@@ -253,7 +253,10 @@ const pinpoint: Gen = (ctx, pool) => {
   const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
   if (variant === 'cities' || variant === 'capitals') {
     const minPop = variant === 'capitals' ? 0 : hard ? 300000 : 1000000;
-    const cities = pool.flatMap((c) => c.cities.filter((x) => (variant === 'capitals' ? x.cap : x.pop >= minPop)).map((x) => ({ c, x })));
+    // capitals come from the official capital list (every country has one); cities from Natural Earth populated places
+    const cities = variant === 'capitals'
+      ? pool.flatMap((c) => c.capitals.map((cap) => ({ c, x: { name: tx.capital(cap), lat: cap.lat, lng: cap.lng, pop: c.cities.find((ci) => ci.cap)?.pop ?? 0 } })))
+      : pool.flatMap((c) => c.cities.filter((x) => x.pop >= minPop).map((x) => ({ c, x })));
     const cands = cities.filter(({ x, c }) => !ctx.used.has(`pin:${c.id}:${x.name}`));
     if (!cands.length) return null;
     const { c, x } = pick(cands, rng);
@@ -262,7 +265,7 @@ const pinpoint: Gen = (ctx, pool) => {
       id: nid('pin'), kind: 'map-point', skill: 'pin', items: [`pin:city:${c.id}:${x.name}`],
       title: tx.t('q.pinCity', { place: x.name, country: tx.name(c) }), target: { lng: x.lng, lat: x.lat, name: `${x.name} (${tx.name(c)})` },
       tolerance: 50, pointScore: true, hint: tx.t('q.hint.inCountry', { country: tx.name(c) }),
-      explain: tx.t('q.explain.city', { place: x.name, country: tx.name(c), pop: tx.compact(x.pop) }),
+      explain: variant === 'capitals' ? tx.t('q.explain.capital', { capital: x.name, country: tx.name(c) }) : tx.t('q.explain.city', { place: x.name, country: tx.name(c), pop: tx.compact(x.pop) }),
     };
     return q;
   }

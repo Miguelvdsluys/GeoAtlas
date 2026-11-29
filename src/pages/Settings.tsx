@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Cloud, CloudOff, LogIn, LogOut, Download, Upload, Trash2, Languages, Palette, Accessibility, Volume2, Database, Info, RefreshCw, UserPlus, Mail, KeyRound } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
@@ -114,6 +114,7 @@ function Card({ icon, title, text, children }: { icon: React.ReactNode; title: s
 function Account() {
   const { t, date } = useT();
   const auth = useAuth();
+  useEffect(() => { auth.init(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');

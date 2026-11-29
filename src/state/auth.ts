@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import type { FirebaseApp } from 'firebase/app';
 import type { Auth, User } from 'firebase/auth';
-import type { Firestore } from 'firebase/firestore';
-import { mergeProgress, progressSnapshot, useProgress, type ProgressData } from './progress';
+import type { Firestore } from 'firebase/firestore/lite';
+import { compactForSync, mergeProgress, progressSnapshot, useProgress, type ProgressData } from './progress';
 import { useSettings } from './settings';
 import { isNative, nativeGoogleAvailable } from '@/lib/native';
 
@@ -23,7 +23,7 @@ async function fb(): Promise<FB> {
   if (!cloudEnabled) throw new Error('cloud-disabled');
   if (!fbPromise) {
     fbPromise = (async () => {
-      const [{ initializeApp }, authMod, { getFirestore }] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
+      const [{ initializeApp }, authMod, { getFirestore }] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore/lite')]);
       const app = initializeApp(firebaseConfig as Record<string, string>);
       // In the native app WebView the default persistence detection can hang; use IndexedDB explicitly.
       const auth = isNative ? authMod.initializeAuth(app, { persistence: authMod.indexedDBLocalPersistence }) : authMod.getAuth(app);
@@ -62,7 +62,8 @@ let unsubProgress: (() => void) | null = null;
 export const useAuth = create<AuthState>((set, get) => ({
   user: null, status: 'idle', sync: 'off', lastSync: null, error: null,
   init: () => {
-    if (!cloudEnabled || get().status !== 'idle') { set({ status: 'ready' }); return; }
+    if (get().status !== 'idle') return; // already initialising or initialised
+    if (!cloudEnabled) { set({ status: 'ready' }); return; }
     set({ status: 'loading' });
     fb().then(async ({ auth }) => {
       const { onAuthStateChanged } = await import('firebase/auth');
@@ -144,7 +145,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     set({ sync: 'syncing', error: null });
     try {
       const { db } = await fb();
-      const { doc, getDoc } = await import('firebase/firestore');
+      const { doc, getDoc } = await import('firebase/firestore/lite');
       const snap = await getDoc(doc(db, 'users', u.uid));
       if (snap.exists()) {
         const data = snap.data() as { progress?: string; settings?: Record<string, unknown> };
@@ -165,11 +166,11 @@ async function push() {
   try {
     useAuth.setState({ sync: 'syncing' });
     const { db } = await fb();
-    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
+    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore/lite');
     const { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp } = useSettings.getState();
     // stored as a JSON string to stay well within Firestore's field/nesting limits
     await setDoc(doc(db, 'users', u.uid), {
-      progress: JSON.stringify(progressSnapshot()),
+      progress: compactForSync(progressSnapshot()),
       settings: { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp },
       updatedAt: serverTimestamp(), email: u.email ?? null,
     });

@@ -12,7 +12,7 @@ import { FLAG_MEANINGS } from '@/data/curated';
 import { Flag, Silhouette } from './map/Silhouette';
 import { WikiImage } from './quiz/WikiImage';
 import { Ring } from './ui';
-import { quizUrl } from '@/pages/Quizzes';
+import { quizUrl } from '@/lib/quiz/url';
 import { MASTERY_COLORS } from '@/lib/mapUtil';
 
 export interface PanelActions {

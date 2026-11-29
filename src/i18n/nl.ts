@@ -322,11 +322,11 @@ export const nl = {
   'authErr.network-request-failed': 'Geen verbinding met de server.', 'authErr.too-many-requests': 'Te veel pogingen. Probeer het later opnieuw.',
 
   // facts
-  'fact.areaRank': '{country} is qua oppervlakte het {n}e grootste land ter wereld.', 'fact.areaSmall': '{country} is het {n}e kleinste land ter wereld.',
-  'fact.popRank': '{country} staat op plaats {n} van de landen met de meeste inwoners.', 'fact.denseRank': '{country} is het {n}e dichtstbevolkte land ter wereld.',
+  'fact.areaRank': 'Qua oppervlakte staat {country} op plaats {n} van alle landen ter wereld.', 'fact.areaSmall': '{country} staat op plaats {n} van de kleinste landen ter wereld.',
+  'fact.popRank': '{country} staat op plaats {n} van de landen met de meeste inwoners.', 'fact.denseRank': '{country} staat op plaats {n} van de dichtstbevolkte landen ter wereld.',
   'fact.landlocked': '{country} heeft geen kustlijn.', 'fact.doubleLandlocked': '{country} is dubbel ingesloten: ook al zijn buurlanden hebben geen kust.',
   'fact.enclave': '{country} wordt volledig omringd door {host}.', 'fact.manyNeighbors': '{country} grenst aan maar liefst {n} landen.', 'fact.island': '{country} heeft geen landsgrenzen met andere landen.',
-  'fact.timezones': '{country} beslaat {n} verschillende tijdzones.', 'fact.highRank': 'Met {peak} heeft {country} het {n}e hoogste nationale hoogste punt.',
+  'fact.timezones': '{country} beslaat {n} verschillende tijdzones.', 'fact.highRank': 'Met {peak} staat {country} op plaats {n} van de landen met het hoogste punt.',
   'fact.flat': 'Het hoogste punt van {country} ligt slechts {m} meter boven zeeniveau.', 'fact.equator': '{country} ligt op zowel het noordelijk als het zuidelijk halfrond.',
   'fact.multiCapital': '{country} heeft {n} hoofdsteden.', 'fact.oneClimate': 'Vrijwel heel {country} heeft hetzelfde klimaat: {climate}.',
 };

@@ -160,3 +160,18 @@ describe('progress store & achievements', () => {
     expect(m.achievements['first-quiz']).toBe(5);
   });
 });
+
+describe('cloud sync payload', () => {
+  it('stays below the Firestore document limit for heavy users', async () => {
+    const { compactForSync } = await import('@/state/progress');
+    const base = emptyProgress();
+    for (let i = 0; i < 1600; i++) base.items[`loc:X${i}`] = review(undefined, { score: 1, ms: 1234, hints: 0 });
+    base.quizzes = Array.from({ length: 300 }, (_, i) => ({ id: String(i), mode: 'flags', region: 'world', difficulty: 'medium' as const, gameMode: 'normal', ts: i, day: '2026-11-29', questions: 30, correct: 0, score: 0, points: 0, xp: 0, durationMs: 1,
+      mistakes: Array.from({ length: 30 }, () => ({ key: 'cap:NLD', prompt: 'Wat is de hoofdstad van Bosnië en Herzegovina? '.repeat(3), given: 'x', expected: 'Sarajevo' })) }));
+    const json = compactForSync(base);
+    expect(json.length).toBeLessThan(900_000);
+    const back = JSON.parse(json);
+    expect(Object.keys(back.items).length).toBe(1600);
+    expect(back.quizzes[0].mistakes.length).toBe(30);
+  });
+});

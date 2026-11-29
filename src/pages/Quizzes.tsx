@@ -4,13 +4,15 @@ import { motion } from 'framer-motion';
 import { Play, Trophy, Search } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
-import { useProgress } from '@/state/progress';
+import { useProgress, recordKey } from '@/state/progress';
 import { Icon } from '@/components/Icon';
 import { Modal, PageHeader, Seg } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { QuizRunner } from '@/components/quiz/QuizRunner';
 import { AllCountries } from '@/components/quiz/AllCountries';
 import { MODE_META, type GameMode, type InputMode, type QuizConfig, type QuizModeId, type RegionId } from '@/lib/quiz/types';
+import { configFromParams, quizUrl } from '@/lib/quiz/url';
+export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
 
 export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania', 'weak', 'custom'];
@@ -18,33 +20,6 @@ const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adapti
 const GAMEMODES: GameMode[] = ['normal', 'untimed', 'time-attack', 'survival', 'marathon', 'practice', 'record', 'mistakes'];
 type Mode = Exclude<QuizModeId, 'learn'>;
 const ORDER: Mode[] = ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master', 'all-countries'];
-
-export function configFromParams(p: URLSearchParams): QuizConfig | null {
-  const mode = p.get('mode') as Mode | null;
-  if (!mode || !MODE_META[mode]) return null;
-  return {
-    mode, variant: p.get('variant') ?? MODE_META[mode].variants[0], region: (p.get('region') as RegionId) ?? 'world',
-    customIds: p.get('ids')?.split(',').filter(Boolean), difficulty: (p.get('difficulty') as Difficulty) ?? 'medium',
-    gameMode: (p.get('game') as GameMode) ?? 'normal', count: Number(p.get('count')) || MODE_META[mode].defaultCount || 10,
-    timeLimit: Number(p.get('time')) || (mode === 'all-countries' ? 600 : 90), input: (p.get('input') as InputMode) ?? 'auto',
-    focusIds: p.get('focus')?.split(',').filter(Boolean), journey: p.get('journey') ?? undefined,
-  };
-}
-export function quizUrl(cfg: Partial<QuizConfig> & { mode: QuizModeId }, start = true): string {
-  const p = new URLSearchParams();
-  p.set('mode', cfg.mode);
-  if (cfg.variant) p.set('variant', cfg.variant);
-  if (cfg.region) p.set('region', cfg.region);
-  if (cfg.difficulty) p.set('difficulty', cfg.difficulty);
-  if (cfg.gameMode) p.set('game', cfg.gameMode);
-  if (cfg.count) p.set('count', String(cfg.count));
-  if (cfg.focusIds?.length) p.set('focus', cfg.focusIds.join(','));
-  if (cfg.customIds?.length) p.set('ids', cfg.customIds.join(','));
-  if (cfg.journey) p.set('journey', cfg.journey);
-  if (cfg.timeLimit) p.set('time', String(cfg.timeLimit));
-  if (start) p.set('start', '1');
-  return `/quizzes?${p.toString()}`;
-}
 
 export default function Quizzes() {
   const [params, setParams] = useSearchParams();
@@ -111,7 +86,7 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
   const [search, setSearch] = useState('');
   const set = (p: Partial<QuizConfig>) => setCfg((c) => ({ ...c, ...p }));
   const isAll = mode === 'all-countries';
-  const recKey = `quiz:${mode}:${cfg.region}:${cfg.difficulty}:${cfg.gameMode === 'record' ? 'record' : cfg.gameMode}`;
+  const recKey = recordKey(mode, cfg.region, cfg.difficulty, cfg.gameMode);
   const record = isAll ? records[`all:${cfg.region}:${cfg.timeLimit}`]?.value : records[recKey]?.value;
   const customList = useMemo(() => atlas.playable.filter((c) => !search || tx.name(c).toLowerCase().includes(search.toLowerCase())).sort((a, b) => tx.name(a).localeCompare(tx.name(b))), [atlas, search, tx]);
   const canStart = cfg.region !== 'custom' || (cfg.customIds?.length ?? 0) >= 3;

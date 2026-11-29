@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { Flame, Star, Trophy, Target, Brain, Globe2, Landmark, Flag as FlagIcon, CalendarDays, ArrowRight, Play, Sparkles, Clock, GraduationCap, History, Medal } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
@@ -15,7 +14,7 @@ import { WorldMap } from '@/components/map/WorldMap';
 import { Flag } from '@/components/map/Silhouette';
 import { AnimatedNumber, EmptyState, ProgressBar, Ring, StatCard } from '@/components/ui';
 import { MASTERY_COLORS } from '@/lib/mapUtil';
-import { quizUrl } from './Quizzes';
+import { quizUrl } from '@/lib/quiz/url';
 import { countryFacts } from '@/lib/facts';
 
 export default function Dashboard() {
@@ -137,15 +136,7 @@ export default function Dashboard() {
               <span className="text-xs font-semibold text-muted">{tx.num(weekXp)} / {tx.num(weeklyGoal)} XP</span>
             </div>
             <ProgressBar value={weekXp / weeklyGoal} className="mb-3" />
-            <div className="h-36">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={week} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-                  <XAxis dataKey="day" tickFormatter={(d: string) => tx.date(d, { weekday: 'short' })} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'rgb(var(--muted))' }} />
-                  <Tooltip cursor={{ fill: 'rgb(var(--line) / 0.4)' }} contentStyle={{ background: 'rgb(var(--surface))', border: '1px solid rgb(var(--line))', borderRadius: 12, fontSize: 12 }} labelFormatter={(d) => tx.date(String(d), { weekday: 'long', day: 'numeric', month: 'short' })} formatter={(v) => [`${v} XP`, 'XP']} />
-                  <Bar dataKey="xp" radius={[6, 6, 2, 2]}>{week.map((d) => <Cell key={d.day} fill={d.day === today ? 'rgb(var(--accent))' : 'rgb(var(--ocean) / 0.55)'} />)}</Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <WeekBars week={week} today={today} />
           </div>
         </div>
       </section>
@@ -219,6 +210,24 @@ export default function Dashboard() {
           </dl>
         </div>
       </section>
+    </div>
+  );
+}
+
+/** Lightweight 7-day XP chart (plain SVG/HTML, keeps the charting library out of the start-up bundle). */
+function WeekBars({ week, today }: { week: { day: string; xp: number; answers: number }[]; today: string }) {
+  const tx = useT();
+  const max = Math.max(10, ...week.map((d) => d.xp));
+  return (
+    <div className="flex h-36 items-end gap-2" role="img" aria-label={tx.t('dash.week')}>
+      {week.map((d) => (
+        <div key={d.day} className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${tx.date(d.day, { weekday: 'long', day: 'numeric', month: 'short' })}: ${d.xp} XP`}>
+          <span className="text-[10px] font-bold text-muted opacity-0 transition group-hover:opacity-100">{d.xp}</span>
+          <motion.div className={`w-full rounded-t-md rounded-b-sm ${d.day === today ? 'bg-accent' : 'bg-ocean/55'}`}
+            initial={{ height: 0 }} animate={{ height: `${Math.max(d.xp ? 6 : 2, (d.xp / max) * 100)}%` }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} />
+          <span className="text-[11px] text-muted">{tx.date(d.day, { weekday: 'short' })}</span>
+        </div>
+      ))}
     </div>
   );
 }
