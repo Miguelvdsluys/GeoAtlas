@@ -1,0 +1,111 @@
+import type { Continent } from '@/data/types';
+import type { Difficulty } from '@/lib/xp';
+import type { Skill } from '@/lib/srs';
+
+export type QuizModeId =
+  | 'find-country' | 'name-country' | 'capitals' | 'flags' | 'silhouettes' | 'neighbors' | 'pinpoint' | 'higher-lower'
+  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'learn';
+export type GameMode = 'normal' | 'untimed' | 'time-attack' | 'survival' | 'marathon' | 'practice' | 'record' | 'mistakes';
+export type RegionId = 'world' | Exclude<Continent, 'antarctica' | 'other'> | 'weak' | 'custom';
+export type InputMode = 'auto' | 'choice' | 'type';
+
+export interface QuizConfig {
+  mode: QuizModeId;
+  variant: string;
+  region: RegionId;
+  customIds?: string[];
+  difficulty: Difficulty;
+  gameMode: GameMode;
+  count: number;
+  timeLimit: number; // seconds (time attack / all-countries)
+  input: InputMode;
+  seed?: string;
+  daily?: string; // day key when this is a daily challenge
+  journey?: string; // learning journey stage id
+  /** preset item ids for "practise these" flows */
+  focusIds?: string[];
+}
+
+export interface Option { id: string; label: string; flag?: string | null; sub?: string }
+
+export type Prompt =
+  | { type: 'text' }
+  | { type: 'flag'; code: string }
+  | { type: 'silhouette'; id: string; rotate: number }
+  | { type: 'map'; countryId: string }
+  | { type: 'feature'; featureId: string; lng: number; lat: number }
+  | { type: 'image'; wiki: string; caption?: string };
+
+interface Base {
+  id: string;
+  skill: Skill;
+  /** item keys this question trains (mastery); for multi-country questions several. */
+  items: string[];
+  title: string; // main question line
+  hint?: string;
+  explain?: string;
+  focus?: string[]; // country ids the map should frame
+}
+
+export interface ChoiceQ extends Base {
+  kind: 'choice';
+  prompt: Prompt;
+  options: Option[];
+  answer: string;
+  optionStyle?: 'text' | 'flag' | 'country';
+  compare?: { metric: string; values: Record<string, number>; unit: string };
+}
+export interface TypeQ extends Base {
+  kind: 'type';
+  prompt: Prompt;
+  /** If set, the answer must resolve to this country id (via names). Otherwise compared to `accepted`. */
+  answerCountry?: string;
+  accepted: string[];
+  display: string;
+  suggestFrom?: 'countries' | 'capitals';
+}
+export interface MapClickQ extends Base { kind: 'map-click'; target: string }
+export interface MapPointQ extends Base {
+  kind: 'map-point';
+  target: { lng: number; lat: number; featureId?: string; name: string };
+  tolerance: number; // km counted as fully correct
+  pointScore: boolean; // pinpoint-style distance scoring
+}
+export interface NeighborsQ extends Base { kind: 'neighbors'; country: string; answer: string[] }
+export interface BorderQ extends Base { kind: 'border'; from: string; to: string; shortest: string[] }
+export interface MysteryQ extends Base { kind: 'mystery'; country: string; clues: { label: string; value: string }[] }
+export interface OrderQ extends Base { kind: 'order'; ids: string[]; correct: string[]; metric: string; values: Record<string, number>; unit: string; asc: boolean }
+export interface MatchQ extends Base { kind: 'match'; pairs: { left: string; right: string; id: string }[] }
+
+export type Question = ChoiceQ | TypeQ | MapClickQ | MapPointQ | NeighborsQ | BorderQ | MysteryQ | OrderQ | MatchQ;
+
+export interface AnswerResult {
+  score: number; // 0..1
+  correct: boolean;
+  given: string;
+  expected: string;
+  ms: number;
+  hints: number;
+  points?: number; // mode specific (pinpoint points)
+  detail?: string;
+  /** per-item scores for multi-item questions (key -> score) */
+  itemScores?: Record<string, number>;
+}
+
+export const MODE_META: Record<Exclude<QuizModeId, 'learn'>, { icon: string; variants: string[]; regions: boolean; input: boolean; physical?: boolean; defaultCount: number }> = {
+  'find-country': { icon: 'MousePointerClick', variants: ['default'], regions: true, input: false, defaultCount: 10 },
+  'name-country': { icon: 'MapPin', variants: ['default'], regions: true, input: true, defaultCount: 10 },
+  capitals: { icon: 'Landmark', variants: ['capital-of', 'country-of', 'click', 'match'], regions: true, input: true, defaultCount: 10 },
+  flags: { icon: 'Flag', variants: ['flag-to-country', 'country-to-flag'], regions: true, input: true, defaultCount: 10 },
+  silhouettes: { icon: 'Shapes', variants: ['normal', 'rotated'], regions: true, input: true, defaultCount: 10 },
+  neighbors: { icon: 'Network', variants: ['default'], regions: true, input: false, defaultCount: 5 },
+  pinpoint: { icon: 'Crosshair', variants: ['mixed', 'cities', 'capitals', 'peaks', 'lakes', 'rivers', 'islands'], regions: true, input: false, physical: true, defaultCount: 8 },
+  'higher-lower': { icon: 'ArrowUpDown', variants: ['mixed', 'population', 'area', 'density', 'elevation', 'borders'], regions: true, input: false, defaultCount: 10 },
+  landscape: { icon: 'Mountain', variants: ['default'], regions: true, input: false, defaultCount: 8 },
+  physical: { icon: 'Waves', variants: ['mixed', 'rivers', 'seas', 'mountains', 'deserts', 'islands', 'lakes', 'climate', 'straits'], regions: true, input: false, physical: true, defaultCount: 10 },
+  border: { icon: 'Route', variants: ['default'], regions: true, input: false, defaultCount: 3 },
+  mystery: { icon: 'Search', variants: ['default'], regions: true, input: false, defaultCount: 5 },
+  ranking: { icon: 'ListOrdered', variants: ['mixed', 'area', 'population', 'density', 'latitude', 'elevation'], regions: true, input: false, defaultCount: 5 },
+  master: { icon: 'Crown', variants: ['default'], regions: true, input: false, physical: true, defaultCount: 20 },
+  'all-countries': { icon: 'Globe2', variants: ['default'], regions: true, input: false, defaultCount: 0 },
+};

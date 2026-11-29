@@ -1,0 +1,555 @@
+import type { AtlasData, Country, PhysFeature } from '@/data/types';
+import type { T } from '@/i18n';
+import type { Geometry } from 'geojson';
+import { countryMastery, itemKey, priority, type ItemStat } from '@/lib/srs';
+import { pick, sample, shuffle, weightedPick, type RNG } from '@/lib/random';
+import { shortestBorderPath, mainClimateGroup } from '@/lib/geo';
+import { dailyTheme } from './daily';
+import type {
+  BorderQ, ChoiceQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, Option, OrderQ, Question, QuizConfig, QuizModeId, TypeQ,
+} from './types';
+
+export interface GenContext {
+  atlas: AtlasData;
+  physGeoms: Map<string, Geometry> | null;
+  items: Record<string, ItemStat>;
+  mistakes: { key: string; ts: number }[];
+  tx: T;
+  rng: RNG;
+  cfg: QuizConfig;
+  used: Set<string>;
+  index: number;
+}
+
+// ------------------------------------------------------------------------------------ pools
+export function fame(c: Country): number {
+  return 0.55 * Math.log10(Math.max(1, c.population?.value ?? 1)) + 0.45 * Math.log10(Math.max(1, c.area ?? 1));
+}
+
+export function regionPool(atlas: AtlasData, cfg: Pick<QuizConfig, 'region' | 'customIds'>, items: Record<string, ItemStat> = {}): Country[] {
+  const all = atlas.playable;
+  switch (cfg.region) {
+    case 'world': return all;
+    case 'custom': {
+      const set = new Set(cfg.customIds ?? []);
+      const r = all.filter((c) => set.has(c.id));
+      return r.length ? r : all;
+    }
+    case 'weak': {
+      const scored = all.map((c) => ({ c, m: countryMastery(items, c.id) }));
+      const weak = scored.filter((x) => x.m.attempts > 0 && x.m.level <= 2).map((x) => x.c);
+      if (weak.length >= 6) return weak;
+      // not enough practised: lowest mastery incl. untouched
+      return scored.sort((a, b) => a.m.value - b.m.value).slice(0, 30).map((x) => x.c);
+    }
+    default: return all.filter((c) => c.continent === cfg.region);
+  }
+}
+
+/** Countries eligible for this quiz after region + difficulty filtering. */
+export function quizPool(atlas: AtlasData, cfg: QuizConfig, items: Record<string, ItemStat>, mistakes: { key: string }[] = []): Country[] {
+  let pool = regionPool(atlas, cfg, items);
+  if (cfg.focusIds?.length) {
+    const s = new Set(cfg.focusIds);
+    const f = pool.filter((c) => s.has(c.id));
+    pool = f.length ? f : atlas.playable.filter((c) => s.has(c.id));
+  }
+  if (cfg.gameMode === 'mistakes') {
+    const ids = new Set(mistakes.map((m) => m.key.split(':').slice(1).join(':')));
+    const f = atlas.playable.filter((c) => ids.has(c.id));
+    if (f.length) return f;
+  }
+  if (cfg.region === 'custom' || cfg.region === 'weak' || cfg.focusIds?.length) return pool;
+  const sorted = pool.slice().sort((a, b) => fame(b) - fame(a));
+  const frac = { beginner: 0.4, medium: 0.75, advanced: 1, expert: 1, adaptive: 1 }[cfg.difficulty];
+  return sorted.slice(0, Math.max(Math.min(12, sorted.length), Math.round(sorted.length * frac)));
+}
+
+export const optionCount = (cfg: QuizConfig) => ({ beginner: 3, medium: 4, advanced: 5, expert: 6, adaptive: 4 }[cfg.difficulty]);
+export const useTyping = (cfg: QuizConfig) => cfg.input === 'type' || (cfg.input === 'auto' && cfg.difficulty === 'expert');
+
+/** Choose a subject country, avoiding repeats; adaptive mode prefers weak/due items for that skill. */
+function chooseCountry(ctx: GenContext, pool: Country[], skill: string, filter?: (c: Country) => boolean): Country | null {
+  let cands = pool.filter((c) => (!filter || filter(c)) && !ctx.used.has(`${skill}:${c.id}`));
+  if (!cands.length) {
+    // allow repeats once exhausted (marathon / survival)
+    for (const k of [...ctx.used]) if (k.startsWith(`${skill}:`)) ctx.used.delete(k);
+    cands = pool.filter((c) => !filter || filter(c));
+  }
+  if (!cands.length) return null;
+  const c = ctx.cfg.difficulty === 'adaptive' || ctx.cfg.region === 'weak'
+    ? weightedPick(cands, (x) => Math.max(0.05, priority(ctx.items[itemKey(skill as never, x.id)])), ctx.rng)
+    : pick(cands, ctx.rng);
+  ctx.used.add(`${skill}:${c.id}`);
+  return c;
+}
+
+/** Distractor countries: similar ones (same continent / neighbours) at higher difficulty. */
+function distractors(ctx: GenContext, correct: Country, n: number, filter?: (c: Country) => boolean): Country[] {
+  const { atlas, cfg, rng } = ctx;
+  const base = atlas.playable.filter((c) => c.id !== correct.id && (!filter || filter(c)));
+  const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
+  const sameCont = base.filter((c) => c.continent === correct.continent);
+  const neighbors = base.filter((c) => correct.borders.includes(c.id));
+  let pool: Country[];
+  if (hard) pool = [...shuffle(neighbors, rng), ...shuffle(sameCont.filter((c) => c.subregion === correct.subregion), rng), ...shuffle(sameCont, rng)];
+  else pool = shuffle(sameCont.length >= n ? sameCont : base, rng);
+  if (cfg.difficulty === 'beginner') pool = pool.sort((a, b) => fame(b) - fame(a)).slice(0, Math.max(n * 3, 8));
+  const out: Country[] = [];
+  for (const c of [...shuffle(pool, rng), ...shuffle(base, rng)]) {
+    if (out.length >= n) break;
+    if (!out.includes(c)) out.push(c);
+  }
+  return out;
+}
+
+const countryOption = (tx: T, c: Country): Option => ({ id: c.id, label: tx.name(c), flag: c.cca2 });
+const countrySpellings = (c: Country) => [c.name.nl, c.name.en, c.official.nl, c.official.en, ...c.alt];
+export const capitalSpellings = (c: Country) => c.capitals.flatMap((cap) => [cap.nl, cap.en, ...cap.alt]);
+
+function choiceOrType(ctx: GenContext, base: Omit<ChoiceQ, 'kind' | 'options' | 'answer'> & { prompt: ChoiceQ['prompt'] }, correct: Country, opts?: { filter?: (c: Country) => boolean }): ChoiceQ | TypeQ {
+  const { tx } = ctx;
+  if (useTyping(ctx.cfg)) {
+    return { ...base, kind: 'type', answerCountry: correct.id, accepted: countrySpellings(correct), display: tx.name(correct), suggestFrom: 'countries' };
+  }
+  const ds = distractors(ctx, correct, optionCount(ctx.cfg) - 1, opts?.filter);
+  return { ...base, kind: 'choice', options: shuffle([correct, ...ds], ctx.rng).map((c) => countryOption(tx, c)), answer: correct.id, optionStyle: 'country' };
+}
+
+let qid = 0;
+const nid = (p: string) => `${p}-${++qid}-${Date.now().toString(36)}`;
+
+// ------------------------------------------------------------------------------------ generators
+type Gen = (ctx: GenContext, pool: Country[]) => Question | null;
+
+const findCountry: Gen = (ctx, pool) => {
+  const c = chooseCountry(ctx, pool, 'loc');
+  if (!c) return null;
+  const q: MapClickQ = {
+    id: nid('find'), kind: 'map-click', skill: 'loc', items: [itemKey('loc', c.id)], target: c.id,
+    title: ctx.tx.t('q.find', { country: ctx.tx.name(c) }),
+    hint: ctx.tx.t('q.hint.continent', { continent: ctx.tx.continent(c.continent) }),
+    explain: ctx.tx.t('q.explain.location', { country: ctx.tx.name(c), continent: ctx.tx.continent(c.continent), region: c.subregion ?? '' }),
+  };
+  return q;
+};
+
+const nameCountry: Gen = (ctx, pool) => {
+  const c = chooseCountry(ctx, pool, 'loc');
+  if (!c) return null;
+  return choiceOrType(ctx, {
+    id: nid('name'), skill: 'loc', items: [itemKey('loc', c.id)], prompt: { type: 'map', countryId: c.id },
+    title: ctx.tx.t('q.name'), hint: ctx.tx.t('q.hint.letter', { letter: ctx.tx.name(c)[0] }),
+    explain: ctx.tx.t('q.explain.location', { country: ctx.tx.name(c), continent: ctx.tx.continent(c.continent), region: c.subregion ?? '' }),
+  }, c);
+};
+
+const capitals: Gen = (ctx, pool) => {
+  const { tx, cfg, rng } = ctx;
+  const variant = cfg.variant === 'mixed' || cfg.variant === 'default' ? pick(['capital-of', 'country-of', 'click'], rng) : cfg.variant;
+  const withCap = (c: Country) => c.capitals.length > 0;
+  if (variant === 'match') {
+    const cs = sample(pool.filter(withCap), Math.min(5, pool.length), rng);
+    cs.forEach((c) => ctx.used.add(`cap:${c.id}`));
+    const q: MatchQ = {
+      id: nid('match'), kind: 'match', skill: 'cap', items: cs.map((c) => itemKey('cap', c.id)), title: tx.t('q.capMatch'),
+      pairs: cs.map((c) => ({ id: c.id, left: tx.name(c), right: tx.capital(c.capitals[0]) })),
+    };
+    return q;
+  }
+  const c = chooseCountry(ctx, pool, 'cap', withCap);
+  if (!c) return null;
+  const cap = c.capitals[0];
+  const explain = tx.t('q.explain.capital', { capital: tx.capitals(c), country: tx.name(c) }) + (c.capitals.length > 1 ? ` ${tx.t('q.explain.multiCap')}` : '') + (c.id === 'NLD' ? ` ${tx.t('q.explain.nld')}` : '');
+  if (variant === 'click') {
+    const q: MapPointQ = {
+      id: nid('capclick'), kind: 'map-point', skill: 'cap', items: [itemKey('cap', c.id)], title: tx.t('q.capClick', { capital: tx.capital(cap), country: tx.name(c) }),
+      target: { lng: cap.lng, lat: cap.lat, name: tx.capital(cap) }, tolerance: 120, pointScore: true, focus: [c.id, ...c.borders.slice(0, 4)],
+      explain, hint: tx.t('q.hint.inCountry', { country: tx.name(c) }),
+    };
+    return q;
+  }
+  if (variant === 'country-of') {
+    return choiceOrType(ctx, {
+      id: nid('capof'), skill: 'cap', items: [itemKey('cap', c.id)], prompt: { type: 'text' },
+      title: tx.t('q.capCountry', { capital: tx.capital(cap) }), hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }), explain,
+    }, c, { filter: withCap });
+  }
+  // capital-of
+  if (useTyping(cfg)) {
+    const q: TypeQ = {
+      id: nid('cap'), kind: 'type', skill: 'cap', items: [itemKey('cap', c.id)], prompt: { type: 'flag', code: c.cca2 },
+      title: tx.t('q.capOf', { country: tx.name(c) }), accepted: capitalSpellings(c), display: tx.capitals(c), suggestFrom: 'capitals',
+      hint: tx.t('q.hint.letter', { letter: tx.capital(cap)[0] }), explain,
+    };
+    return q;
+  }
+  const ds = distractors(ctx, c, optionCount(cfg) - 1, withCap);
+  const q: ChoiceQ = {
+    id: nid('cap'), kind: 'choice', skill: 'cap', items: [itemKey('cap', c.id)], prompt: { type: 'flag', code: c.cca2 },
+    title: tx.t('q.capOf', { country: tx.name(c) }), answer: c.id, optionStyle: 'text',
+    options: shuffle([c, ...ds], rng).map((x) => ({ id: x.id, label: tx.capital(x.capitals[0]) })), explain,
+    hint: tx.t('q.hint.letter', { letter: tx.capital(cap)[0] }),
+  };
+  return q;
+};
+
+const flags: Gen = (ctx, pool) => {
+  const { tx, cfg, rng } = ctx;
+  const variant = cfg.variant === 'default' || cfg.variant === 'mixed' ? pick(['flag-to-country', 'country-to-flag'], rng) : cfg.variant;
+  const c = chooseCountry(ctx, pool, 'flag', (x) => !!x.cca2);
+  if (!c) return null;
+  const colors = c.flagColors.map((k) => tx.t(`color.${k}` as never)).join(', ');
+  const explain = tx.t('q.explain.flag', { country: tx.name(c), colors });
+  if (variant === 'country-to-flag') {
+    const ds = distractors(ctx, c, optionCount(cfg) - 1);
+    const q: ChoiceQ = {
+      id: nid('flagr'), kind: 'choice', skill: 'flag', items: [itemKey('flag', c.id)], prompt: { type: 'text' }, title: tx.t('q.whichFlag', { country: tx.name(c) }),
+      options: shuffle([c, ...ds], rng).map((x) => ({ id: x.id, label: tx.name(x), flag: x.cca2 })), answer: c.id, optionStyle: 'flag', explain,
+      hint: tx.t('q.hint.colors', { colors }),
+    };
+    return q;
+  }
+  return choiceOrType(ctx, {
+    id: nid('flag'), skill: 'flag', items: [itemKey('flag', c.id)], prompt: { type: 'flag', code: c.cca2 }, title: tx.t('q.flag'),
+    hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }), explain,
+  }, c);
+};
+
+const silhouettes: Gen = (ctx, pool) => {
+  const { tx, cfg, rng } = ctx;
+  const c = chooseCountry(ctx, pool, 'shape', (x) => (x.area ?? 0) > 300 || cfg.difficulty === 'expert');
+  if (!c) return null;
+  const rotated = cfg.variant === 'rotated' || (cfg.difficulty === 'expert' && rng() < 0.5);
+  return choiceOrType(ctx, {
+    id: nid('shape'), skill: 'shape', items: [itemKey('shape', c.id)], prompt: { type: 'silhouette', id: c.id, rotate: rotated ? Math.round(45 + rng() * 270) : 0 },
+    title: rotated ? tx.t('q.shapeRotated') : tx.t('q.shape'), hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }),
+    explain: tx.t('q.explain.location', { country: tx.name(c), continent: tx.continent(c.continent), region: c.subregion ?? '' }),
+  }, c);
+};
+
+const neighbors: Gen = (ctx, pool) => {
+  const { tx, cfg } = ctx;
+  const max = cfg.difficulty === 'beginner' ? 4 : cfg.difficulty === 'medium' ? 6 : 99;
+  const c = chooseCountry(ctx, pool, 'nb', (x) => x.borders.length >= 2 && x.borders.length <= max);
+  if (!c) return null;
+  const q: NeighborsQ = {
+    id: nid('nb'), kind: 'neighbors', skill: 'nb', items: [itemKey('nb', c.id)], country: c.id, answer: c.borders.slice(),
+    title: tx.t('q.neighbors', { country: tx.name(c) }), focus: [c.id, ...c.borders],
+    explain: tx.t('q.explain.neighbors', { country: tx.name(c), list: c.borders.map((b) => tx.name(ctx.atlas.byId.get(b))).join(', ') }),
+  };
+  return q;
+};
+
+function featureTargets(ctx: GenContext, pool: Country[], kinds: PhysFeature['kind'][], maxRank: number): PhysFeature[] {
+  const ids = new Set(pool.map((c) => c.id));
+  const world = ctx.cfg.region === 'world';
+  return ctx.atlas.features.filter((f) => kinds.includes(f.kind) && (f.rank ?? 9) <= maxRank && (world || f.countries.some((c) => ids.has(c))));
+}
+
+const pinpoint: Gen = (ctx, pool) => {
+  const { tx, cfg, rng, atlas } = ctx;
+  const variant = cfg.variant === 'mixed' || cfg.variant === 'default' ? pick(['cities', 'cities', 'capitals', 'peaks', 'lakes', 'rivers', 'islands'], rng) : cfg.variant;
+  const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
+  if (variant === 'cities' || variant === 'capitals') {
+    const minPop = variant === 'capitals' ? 0 : hard ? 300000 : 1000000;
+    const cities = pool.flatMap((c) => c.cities.filter((x) => (variant === 'capitals' ? x.cap : x.pop >= minPop)).map((x) => ({ c, x })));
+    const cands = cities.filter(({ x, c }) => !ctx.used.has(`pin:${c.id}:${x.name}`));
+    if (!cands.length) return null;
+    const { c, x } = pick(cands, rng);
+    ctx.used.add(`pin:${c.id}:${x.name}`);
+    const q: MapPointQ = {
+      id: nid('pin'), kind: 'map-point', skill: 'pin', items: [`pin:city:${c.id}:${x.name}`],
+      title: tx.t('q.pinCity', { place: x.name, country: tx.name(c) }), target: { lng: x.lng, lat: x.lat, name: `${x.name} (${tx.name(c)})` },
+      tolerance: 50, pointScore: true, hint: tx.t('q.hint.inCountry', { country: tx.name(c) }),
+      explain: tx.t('q.explain.city', { place: x.name, country: tx.name(c), pop: tx.compact(x.pop) }),
+    };
+    return q;
+  }
+  const kinds: Record<string, PhysFeature['kind'][]> = { peaks: ['peak'], lakes: ['lake'], rivers: ['river'], islands: ['island', 'islands'] };
+  const maxRank = hard ? 7 : 4;
+  let feats = featureTargets(ctx, pool, kinds[variant] ?? ['peak'], variant === 'peaks' ? 9 : maxRank);
+  if (variant === 'peaks') feats = feats.filter((f) => (f.elevation ?? 0) > (hard ? 2500 : 4000));
+  if (variant === 'lakes') feats = feats.filter((f) => (f.areaKm2 ?? 0) > (hard ? 800 : 4000));
+  feats = feats.filter((f) => !ctx.used.has(`pin:${f.id}`) && (f.point || variant === 'peaks' || ctx.physGeoms?.has(f.id)));
+  if (!feats.length) return null;
+  const f = pick(feats, rng);
+  ctx.used.add(`pin:${f.id}`);
+  const cs = f.countries.map((id) => tx.name(atlas.byId.get(id))).filter(Boolean).join(', ');
+  const q: MapPointQ = {
+    id: nid('pin'), kind: 'map-point', skill: 'pin', items: [`pin:${f.id}`],
+    title: tx.t('q.pinFeature', { kind: tx.kind(f.kind), name: tx.fname(f) }),
+    target: { lng: f.lng, lat: f.lat, featureId: f.point || f.kind === 'peak' ? undefined : f.id, name: tx.fname(f) },
+    tolerance: f.kind === 'river' ? 60 : 40, pointScore: true, hint: cs ? tx.t('q.hint.inCountry', { country: cs }) : undefined,
+    explain: tx.t('q.explain.feature', { name: tx.fname(f), kind: tx.kind(f.kind), countries: cs || '—' }) + (f.elevation ? ` (${tx.num(f.elevation)} m)` : ''),
+  };
+  return q;
+};
+
+export const METRICS = {
+  population: { get: (c: Country) => c.population?.value ?? null, unit: '' },
+  area: { get: (c: Country) => c.area, unit: 'km²' },
+  density: { get: (c: Country) => c.density, unit: '/km²' },
+  elevation: { get: (c: Country) => c.highest?.elevation ?? null, unit: 'm' },
+  borders: { get: (c: Country) => c.borders.length, unit: '' },
+  latitude: { get: (c: Country) => c.latlng[0], unit: '°' },
+} as const;
+export type MetricId = keyof typeof METRICS;
+
+const higherLower: Gen = (ctx, pool) => {
+  const { tx, cfg, rng } = ctx;
+  const metric = (cfg.variant === 'mixed' || cfg.variant === 'default' ? pick(['population', 'area', 'density', 'elevation', 'borders'], rng) : cfg.variant) as MetricId;
+  const m = METRICS[metric];
+  const valid = pool.filter((c) => m.get(c) != null);
+  for (let tries = 0; tries < 30; tries++) {
+    const [a, b] = sample(valid, 2, rng);
+    if (!a || !b) return null;
+    const va = m.get(a)!, vb = m.get(b)!;
+    if (va === vb) continue;
+    const ratio = Math.max(va, vb) / Math.max(1e-9, Math.min(va, vb));
+    const minRatio = { beginner: 2, medium: 1.4, advanced: 1.15, expert: 1.03, adaptive: 1.3 }[cfg.difficulty];
+    if (metric !== 'borders' && ratio < minRatio) continue;
+    const key = [a.id, b.id].sort().join('-') + metric;
+    if (ctx.used.has(key)) continue;
+    ctx.used.add(key);
+    const winner = va > vb ? a : b;
+    const q: ChoiceQ = {
+      id: nid('hl'), kind: 'choice', skill: 'fact', items: [itemKey('fact', a.id), itemKey('fact', b.id)], prompt: { type: 'text' },
+      title: tx.t(`q.hl.${metric}` as never), options: [countryOption(tx, a), countryOption(tx, b)], answer: winner.id, optionStyle: 'country',
+      compare: { metric, values: { [a.id]: va, [b.id]: vb }, unit: m.unit },
+      explain: tx.t('q.explain.compare', { a: tx.name(a), va: fmtMetric(tx, metric, va), b: tx.name(b), vb: fmtMetric(tx, metric, vb) }),
+    };
+    return q;
+  }
+  return null;
+};
+
+export function fmtMetric(tx: T, metric: string, v: number): string {
+  switch (metric) {
+    case 'population': return tx.people(v);
+    case 'area': return tx.km2(v);
+    case 'density': return tx.density(v);
+    case 'elevation': return `${tx.num(v)} m`;
+    case 'latitude': return `${tx.num1(Math.abs(v))}° ${v >= 0 ? tx.t('dir.N') : tx.t('dir.S')}`;
+    default: return tx.num(v);
+  }
+}
+
+const landscape: Gen = (ctx, pool) => {
+  const { tx, rng, atlas } = ctx;
+  const ids = new Set(pool.map((c) => c.id));
+  const lms = atlas.playable.flatMap((c) => c.landmarks.map((l) => ({ c, l }))).filter(({ c, l }) => (ctx.cfg.region === 'world' || ids.has(c.id)) && !ctx.used.has(`lm:${l.wiki}`));
+  if (!lms.length) return null;
+  const { c, l } = pick(lms, rng);
+  ctx.used.add(`lm:${l.wiki}`);
+  const ds = distractors(ctx, c, optionCount(ctx.cfg) - 1);
+  const q: ChoiceQ = {
+    id: nid('land'), kind: 'choice', skill: 'phys', items: [`phys:lm:${l.wiki}`, itemKey('fact', c.id)], prompt: { type: 'image', wiki: l.wiki },
+    title: tx.t('q.landscape'), options: shuffle([c, ...ds], rng).map((x) => countryOption(tx, x)), answer: c.id, optionStyle: 'country',
+    explain: tx.t('q.explain.landscape', { name: tx.lang === 'nl' ? l.nl : l.en, country: tx.name(c) }), hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }),
+  };
+  return q;
+};
+
+const PHYS_KINDS: Record<string, PhysFeature['kind'][]> = {
+  rivers: ['river'], seas: ['sea', 'gulf', 'bay', 'ocean'], mountains: ['range', 'peak'], deserts: ['desert'], islands: ['island', 'islands'], lakes: ['lake'], straits: ['strait'],
+};
+const physical: Gen = (ctx, pool) => {
+  const { tx, cfg, rng, atlas } = ctx;
+  const topic = cfg.variant === 'mixed' || cfg.variant === 'default' ? pick(['rivers', 'seas', 'mountains', 'deserts', 'islands', 'lakes', 'climate', 'straits', 'highest'], rng) : cfg.variant;
+  const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
+  if (topic === 'climate') {
+    const c = chooseCountry(ctx, pool, 'fact-climate', (x) => x.climate.length > 0);
+    if (!c) return null;
+    const g = mainClimateGroup(c)!;
+    const groups = shuffle(['A', 'B', 'C', 'D', 'E'].filter((x) => x !== g), rng).slice(0, Math.min(3, optionCount(cfg) - 1));
+    const q: ChoiceQ = {
+      id: nid('clim'), kind: 'choice', skill: 'fact', items: [itemKey('fact', c.id)], prompt: { type: 'map', countryId: c.id },
+      title: tx.t('q.climate', { country: tx.name(c) }), answer: g, optionStyle: 'text',
+      options: shuffle([g, ...groups], rng).map((x) => ({ id: x, label: tx.t(`koppenGroup.${x}` as never) })),
+      explain: tx.t('q.explain.climate', { country: tx.name(c), list: c.climate.slice(0, 3).map((k) => `${tx.koppen(k.k)} (${tx.pct(k.p)})`).join(', ') }),
+    };
+    return q;
+  }
+  if (topic === 'highest') {
+    const c = chooseCountry(ctx, pool, 'fact-high', (x) => !!x.highest);
+    if (!c) return null;
+    const ds = distractors(ctx, c, optionCount(cfg) - 1, (x) => !!x.highest && x.highest.name !== c.highest!.name);
+    const q: ChoiceQ = {
+      id: nid('high'), kind: 'choice', skill: 'fact', items: [itemKey('fact', c.id)], prompt: { type: 'flag', code: c.cca2 },
+      title: tx.t('q.highest', { country: tx.name(c) }), answer: c.id, optionStyle: 'text',
+      options: shuffle([c, ...ds], rng).map((x) => ({ id: x.id, label: x.highest!.name })),
+      explain: tx.t('q.explain.highest', { country: tx.name(c), name: c.highest!.name, m: tx.num(c.highest!.elevation) }),
+    };
+    return q;
+  }
+  const ids = new Set(pool.map((c) => c.id));
+  const feats = featureTargets(ctx, pool, PHYS_KINDS[topic] ?? ['river'], hard ? 6 : topic === 'rivers' ? 3 : 4)
+    .filter((f) => f.countries.length > 0 && !ctx.used.has(`phys:${f.id}`) && (f.kind !== 'peak' || (f.elevation ?? 0) > 3500));
+  if (!feats.length) return null;
+  const f = pick(feats, rng);
+  ctx.used.add(`phys:${f.id}`);
+  const fn = tx.fname(f);
+  const cs = f.countries.map((id) => atlas.byId.get(id)).filter((c): c is Country => !!c && c.sovereign);
+  const explain = tx.t('q.explain.feature', { name: fn, kind: tx.kind(f.kind), countries: cs.map((c) => tx.name(c)).join(', ') || '—' });
+  const clickable = !f.point && f.kind !== 'peak' && ctx.physGeoms?.has(f.id);
+  // Half the time (when possible) answer on the map
+  if (clickable && rng() < 0.5) {
+    const q: MapPointQ = {
+      id: nid('physclick'), kind: 'map-point', skill: 'phys', items: [`phys:${f.id}`], title: tx.t('q.physClick', { kind: tx.kind(f.kind), name: fn }),
+      target: { lng: f.lng, lat: f.lat, featureId: f.id, name: fn }, tolerance: f.kind === 'river' ? 120 : f.kind === 'strait' ? 150 : 80, pointScore: false, explain,
+      hint: cs[0] ? tx.t('q.hint.near', { country: tx.name(cs[0]) }) : undefined,
+    };
+    return q;
+  }
+  if (!cs.length) return null;
+  const correct = pick(cs.filter((c) => ids.has(c.id) || cfg.region === 'world').length ? cs.filter((c) => ids.has(c.id) || cfg.region === 'world') : cs, rng);
+  const ds = distractors(ctx, correct, optionCount(cfg) - 1, (x) => !f.countries.includes(x.id));
+  const titleKey = f.kind === 'river' ? 'q.physRiver' : ['sea', 'gulf', 'bay', 'ocean', 'strait'].includes(f.kind) ? 'q.physSea' : 'q.physIn';
+  const q: ChoiceQ = {
+    id: nid('phys'), kind: 'choice', skill: 'phys', items: [`phys:${f.id}`], prompt: { type: 'feature', featureId: f.id, lng: f.lng, lat: f.lat },
+    title: tx.t(titleKey as never, { name: fn, kind: tx.kind(f.kind) }), options: shuffle([correct, ...ds], rng).map((c) => countryOption(tx, c)), answer: correct.id,
+    optionStyle: 'country', explain,
+  };
+  return q;
+};
+
+const border: Gen = (ctx, pool) => {
+  const { atlas, tx, cfg, rng } = ctx;
+  const bf = (id: string) => atlas.byId.get(id)?.borders ?? [];
+  const [minLen, maxLen] = { beginner: [3, 4], medium: [3, 5], advanced: [4, 6], expert: [5, 8], adaptive: [3, 6] }[cfg.difficulty];
+  const cands = pool.filter((c) => c.borders.length > 0);
+  for (let i = 0; i < 80; i++) {
+    const a = pick(cands, rng), b = pick(cands, rng);
+    if (!a || !b || a.id === b.id || ctx.used.has(`border:${a.id}-${b.id}`)) continue;
+    const path = shortestBorderPath(a.id, b.id, bf);
+    if (!path || path.length < minLen || path.length > maxLen) continue;
+    ctx.used.add(`border:${a.id}-${b.id}`);
+    const q: BorderQ = {
+      id: nid('border'), kind: 'border', skill: 'nb', items: [itemKey('nb', a.id), itemKey('nb', b.id)], from: a.id, to: b.id, shortest: path,
+      title: tx.t('q.border', { from: tx.name(a), to: tx.name(b) }), focus: path,
+      explain: tx.t('q.explain.border', { n: path.length - 2, route: path.map((id) => tx.name(atlas.byId.get(id))).join(' → ') }),
+    };
+    return q;
+  }
+  return null;
+};
+
+function bucket(tx: T, v: number, steps: number[], unit: (n: number) => string): string {
+  for (let i = 0; i < steps.length; i++) if (v < steps[i]) return i === 0 ? tx.t('clue.lessThan', { v: unit(steps[0]) }) : tx.t('clue.between', { a: unit(steps[i - 1]), b: unit(steps[i]) });
+  return tx.t('clue.moreThan', { v: unit(steps[steps.length - 1]) });
+}
+
+export function mysteryClues(tx: T, atlas: AtlasData, c: Country): { label: string; value: string }[] {
+  const clues: { label: string; value: string }[] = [];
+  clues.push({ label: tx.t('clue.continent'), value: tx.continent(c.continent) });
+  clues.push({ label: tx.t('clue.neighbors'), value: c.borders.length ? tx.t('clue.neighborsN', { n: c.borders.length }) : c.landlocked ? '0' : tx.t('clue.island') });
+  const g = mainClimateGroup(c);
+  if (g) clues.push({ label: tx.t('clue.climate'), value: tx.t(`koppenGroup.${g}` as never) });
+  if (c.area) clues.push({ label: tx.t('clue.area'), value: bucket(tx, c.area, [1000, 30000, 100000, 300000, 700000, 1500000, 4000000], (n) => tx.km2(n)) });
+  if (c.population) clues.push({ label: tx.t('clue.population'), value: bucket(tx, c.population.value, [1e5, 1e6, 5e6, 15e6, 40e6, 100e6, 300e6], (n) => tx.compact(n)) });
+  if (c.flagColors.length) clues.push({ label: tx.t('clue.flag'), value: c.flagColors.map((k) => tx.t(`color.${k}` as never)).join(', ') });
+  const river = c.rivers.map((r) => atlas.featureById.get(r)).find((f) => f && (f.rank ?? 9) <= 6);
+  const sea = c.seas.map((r) => atlas.featureById.get(r)).find((f) => f && f.kind !== 'ocean') ?? atlas.featureById.get(c.seas[0]);
+  if (river) clues.push({ label: tx.t('clue.river'), value: tx.fname(river) });
+  else if (sea) clues.push({ label: tx.t('clue.sea'), value: tx.fname(sea) });
+  else clues.push({ label: tx.t('clue.landlocked'), value: c.landlocked ? tx.t('common.yes') : tx.t('common.no') });
+  if (c.highest) clues.push({ label: tx.t('clue.highest'), value: `${c.highest.name} (${tx.num(c.highest.elevation)} m)` });
+  clues.push({ label: tx.t('clue.letter'), value: tx.name(c)[0] });
+  if (c.capitals[0]) clues.push({ label: tx.t('clue.capital'), value: tx.capital(c.capitals[0]) });
+  return clues;
+}
+
+const mystery: Gen = (ctx, pool) => {
+  const c = chooseCountry(ctx, pool, 'mystery');
+  if (!c) return null;
+  const q: MysteryQ = {
+    id: nid('myst'), kind: 'mystery', skill: 'fact', items: [itemKey('fact', c.id), itemKey('loc', c.id)], country: c.id, clues: mysteryClues(ctx.tx, ctx.atlas, c),
+    title: ctx.tx.t('q.mystery'), explain: ctx.tx.t('q.explain.mystery', { country: ctx.tx.name(c) }),
+  };
+  return q;
+};
+
+const ranking: Gen = (ctx, pool) => {
+  const { tx, cfg, rng } = ctx;
+  const metric = (cfg.variant === 'mixed' || cfg.variant === 'default' ? pick(['area', 'population', 'density', 'latitude', 'elevation'], rng) : cfg.variant) as MetricId;
+  const m = METRICS[metric];
+  const n = { beginner: 4, medium: 5, advanced: 5, expert: 6, adaptive: 5 }[cfg.difficulty];
+  const valid = pool.filter((c) => m.get(c) != null);
+  for (let i = 0; i < 20; i++) {
+    const cs = sample(valid, n, rng);
+    if (cs.length < n) return null;
+    const vals = cs.map((c) => m.get(c)!);
+    if (new Set(vals).size < n) continue;
+    const asc = false;
+    const correct = cs.slice().sort((a, b) => m.get(b)! - m.get(a)!).map((c) => c.id);
+    const q: OrderQ = {
+      id: nid('rank'), kind: 'order', skill: 'fact', items: cs.map((c) => itemKey('fact', c.id)), ids: shuffle(cs.map((c) => c.id), rng), correct, metric,
+      values: Object.fromEntries(cs.map((c) => [c.id, m.get(c)!])), unit: m.unit, asc, title: tx.t(`q.rank.${metric}` as never),
+    };
+    return q;
+  }
+  return null;
+};
+
+const MASTER_MIX: QuizModeId[] = ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'higher-lower', 'physical', 'pinpoint', 'landscape', 'ranking', 'mystery', 'neighbors'];
+
+export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
+  'find-country': findCountry, 'name-country': nameCountry, capitals, flags, silhouettes, neighbors, pinpoint, 'higher-lower': higherLower,
+  landscape, physical, border, mystery, ranking,
+};
+
+/** Generate the next question for a quiz; returns null when nothing more can be produced. */
+export function nextQuestion(ctx: GenContext): Question | null {
+  const pool = quizPool(ctx.atlas, ctx.cfg, ctx.items, ctx.mistakes);
+  if (!pool.length) return null;
+  let mode = ctx.cfg.mode;
+  let cfg = ctx.cfg;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (ctx.cfg.daily) {
+      const modes = dailyTheme(ctx.cfg.daily).modes;
+      mode = attempt === 0 ? modes[ctx.index % modes.length] : pick(['flags', 'capitals', 'find-country'] as QuizModeId[], ctx.rng);
+      cfg = { ...ctx.cfg, mode, variant: 'mixed' };
+    } else if (ctx.cfg.mode === 'master' || ctx.cfg.mode === 'learn') {
+      const mix: QuizModeId[] = ctx.cfg.mode === 'learn' ? ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes'] : MASTER_MIX;
+      mode = pick(mix, ctx.rng);
+      cfg = { ...ctx.cfg, mode, variant: 'mixed' };
+      if (mode === 'pinpoint' && !ctx.physGeoms) continue;
+    }
+    const g = GENERATORS[mode];
+    if (!g) return null;
+    const q = g({ ...ctx, cfg }, pool);
+    if (q) return q;
+  }
+  return null;
+}
+
+/** Score for the drag-and-drop ranking: share of correctly ordered pairs (Kendall). */
+export function orderScore(given: string[], correct: string[]): number {
+  const pos = new Map(correct.map((id, i) => [id, i]));
+  let ok = 0, tot = 0;
+  for (let i = 0; i < given.length; i++) for (let j = i + 1; j < given.length; j++) {
+    tot++;
+    if ((pos.get(given[i]) ?? 0) < (pos.get(given[j]) ?? 0)) ok++;
+  }
+  return tot ? ok / tot : 0;
+}
+
+/** Score for the neighbour quiz. */
+export function neighborScore(found: number, total: number, wrong: number): number {
+  if (!total) return 0;
+  return Math.max(0, Math.min(1, (found - wrong * 0.5) / total));
+}
+
+/** Score for the mystery quiz given the number of clues revealed when solved (1-based). */
+export function mysteryScore(cluesUsed: number, total: number, solved: boolean): number {
+  if (!solved) return 0;
+  return Math.max(0.1, Math.round((1 - (cluesUsed - 1) / total) * 100) / 100);
+}
+
+/** Border challenge score: shortest/used (both counted in countries), 0 if invalid. */
+export function routeScore(routeLen: number, shortestLen: number, valid: boolean): number {
+  if (!valid || routeLen < shortestLen) return 0;
+  return Math.round((shortestLen / routeLen) * 100) / 100;
+}
+

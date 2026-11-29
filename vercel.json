@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/((?!data/|flags/|icons/|assets/).*)", "destination": "/index.html" }]
+}
