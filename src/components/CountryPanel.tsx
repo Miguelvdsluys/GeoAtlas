@@ -44,7 +44,7 @@ function Chip({ children, onClick, title }: { children: ReactNode; onClick?: () 
   ) : <span className="chip">{children}</span>;
 }
 
-export function CountryPanel({ id, actions }: { id: string; actions: PanelActions }) {
+export function CountryPanel({ id, actions, onScrollTop, compact = false }: { id: string; actions: PanelActions; onScrollTop?: (top: number) => void; compact?: boolean }) {
   const atlas = useAtlas();
   const tx = useT();
   const { t, name, lang } = tx;
@@ -78,7 +78,7 @@ export function CountryPanel({ id, actions }: { id: string; actions: PanelAction
 
   return (
     <article className="flex h-full flex-col" aria-label={name(c)}>
-      <div className="relative h-44 shrink-0 overflow-hidden bg-navy sm:h-52">
+      <div className={`relative shrink-0 overflow-hidden bg-navy transition-[height] duration-300 ${compact ? 'h-24' : 'h-44 sm:h-52'}`}>
         {landmark ? (
           <WikiImage key={landmark.wiki} title={landmark.wiki} className="h-full w-full" alt={lang === 'nl' ? landmark.nl : landmark.en} fallback={hero} />
         ) : hero}
@@ -93,7 +93,7 @@ export function CountryPanel({ id, actions }: { id: string; actions: PanelAction
         </div>
       </div>
 
-      <div className="thin-scroll flex-1 overflow-y-auto">
+      <div className="thin-scroll flex-1 overflow-y-auto overscroll-contain" onScroll={onScrollTop ? (e) => onScrollTop(e.currentTarget.scrollTop) : undefined}>
         <div className="flex items-center gap-4 px-5 py-4">
           <Ring value={m.value} size={58} stroke={6} color={MASTERY_COLORS[m.level]}><span className="text-xs font-bold">{m.attempts ? `${Math.round(m.value * 100)}%` : '—'}</span></Ring>
           <div className="min-w-0 flex-1">

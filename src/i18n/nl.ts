@@ -67,7 +67,7 @@ export const nl = {
   'atlas.search': 'Zoek een land, hoofdstad, stad of rivier…', 'atlas.capitalOf': 'Hoofdstad van {country}', 'atlas.view2d': '2D-kaart', 'atlas.view3d': '3D-wereldbol',
   'atlas.layers': 'Kaartlagen', 'atlas.labels': 'Landnamen tonen', 'atlas.capitals': 'Hoofdsteden tonen', 'atlas.dayNight': 'Dag en nacht', 'atlas.measure': 'Afstandsmeter',
   'atlas.clock': 'Wereldklok', 'atlas.random': 'Willekeurig land', 'atlas.fullscreen': 'Volledig scherm', 'atlas.exitFullscreen': 'Volledig scherm verlaten',
-  'atlas.zoomIn': 'Inzoomen', 'atlas.zoomOut': 'Uitzoomen', 'atlas.reset': 'Kaart herstellen', 'atlas.projection': 'Kaartprojectie',
+  'atlas.sheetExpand': 'Paneel vergroten', 'atlas.sheetCollapse': 'Paneel verkleinen', 'atlas.zoomIn': 'Inzoomen', 'atlas.zoomOut': 'Uitzoomen', 'atlas.reset': 'Kaart herstellen', 'atlas.projection': 'Kaartprojectie',
   'atlas.distance': 'Hemelsbreed: {km} km ({mi} mijl)', 'atlas.measureFirst': 'Klik op het eerste punt', 'atlas.measureSecond': 'Klik op het tweede punt',
   'atlas.classes': 'klassen', 'atlas.peaks3000': 'top > 3.000 m', 'atlas.clockNote': 'Lokale tijd in de hoofdstad volgens de IANA-tijdzonedatabase, inclusief zomertijd.',
   'layer.political': 'Politieke kaart', 'layer.political.desc': 'Landen in onderscheidende kleuren', 'layer.physical': 'Fysieke kaart', 'layer.physical.desc': 'Klimaattinten, gebergten, woestijnen en water',

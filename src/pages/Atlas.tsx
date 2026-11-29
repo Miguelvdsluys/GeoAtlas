@@ -38,6 +38,7 @@ export default function Atlas() {
   const [dayNight, setDayNight] = useState(false);
   const [fs, setFs] = useState(false);
   const [q, setQ] = useState('');
+  const isMobile = useIsMobile();
   const mapRef = useRef<MapHandle>(null);
   const globeRef = useRef<GlobeHandle>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -233,13 +234,69 @@ export default function Atlas() {
       {/* country panel */}
       <AnimatePresence>
         {selected && (
+          isMobile ? (
+            <MobileSheet key="sheet" onClose={() => setSelected(null)}>
+              {(onScrollTop, full) => <CountryPanel key={selected} id={selected} onScrollTop={onScrollTop} compact={full} actions={{ onSelectCountry: (id) => selectCountry(id), onFeature, onPoint, onClose: () => setSelected(null) }} />}
+            </MobileSheet>
+          ) : (
           <motion.aside key="panel" initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-            className="absolute inset-x-0 bottom-0 z-30 h-[62%] overflow-hidden rounded-t-3xl border border-line bg-surface shadow-lift sm:inset-x-auto sm:bottom-3 sm:right-16 sm:top-3 sm:h-auto sm:w-[400px] sm:rounded-3xl">
-            <CountryPanel id={selected} actions={{ onSelectCountry: (id) => selectCountry(id), onFeature, onPoint, onClose: () => setSelected(null) }} />
+            className="absolute bottom-3 right-16 top-3 z-30 w-[400px] overflow-hidden rounded-3xl border border-line bg-surface shadow-lift">
+            <CountryPanel key={selected} id={selected} actions={{ onSelectCountry: (id) => selectCountry(id), onFeature, onPoint, onClose: () => setSelected(null) }} />
           </motion.aside>
+          )
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function useIsMobile() {
+  const query = '(max-width: 639px)';
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const h = () => setM(mq.matches);
+    mq.addEventListener('change', h);
+    return () => mq.removeEventListener('change', h);
+  }, []);
+  return m;
+}
+
+/**
+ * Bottom sheet for phones: opens at ~55% height, expands to full height as soon as the user scrolls the
+ * content (or drags/taps the handle up) and collapses again by dragging the handle down. Dragging down
+ * from the half state closes it.
+ */
+function MobileSheet({ children, onClose }: { children: (onScrollTop: (top: number) => void, full: boolean) => React.ReactNode; onClose: () => void }) {
+  const { t } = useT();
+  const [full, setFull] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const start = useRef<number | null>(null);
+  const onScrollTop = (top: number) => { if (top > 12 && !full) setFull(true); };
+  const down = (e: React.PointerEvent) => { start.current = e.clientY; (e.target as Element).setPointerCapture(e.pointerId); };
+  const move = (e: React.PointerEvent) => { if (start.current !== null) setDragY(e.clientY - start.current); };
+  const up = () => {
+    if (start.current === null) return;
+    const dy = dragY;
+    start.current = null;
+    setDragY(0);
+    if (Math.abs(dy) < 6) { setFull((f) => !f); return; } // tap toggles
+    if (dy < -40) setFull(true);
+    else if (dy > 60) { if (full) setFull(false); else onClose(); }
+  };
+  return (
+    <motion.aside
+      initial={{ y: '100%' }} animate={{ y: Math.max(0, dragY), height: full ? 'calc(100% - 6px)' : '56%' }} exit={{ y: '100%' }}
+      transition={{ type: 'spring', damping: 32, stiffness: 320 }}
+      className="absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-lift"
+      role="dialog" aria-modal="false"
+    >
+      <button type="button" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        className="absolute inset-x-0 top-0 z-20 flex h-7 touch-none items-start justify-center pt-2" aria-label={full ? t('atlas.sheetCollapse') : t('atlas.sheetExpand')} aria-expanded={full}>
+        <span className="h-1.5 w-11 rounded-full bg-white/70 shadow" />
+      </button>
+      <div className="min-h-0 flex-1">{children(onScrollTop, full)}</div>
+    </motion.aside>
   );
 }
 

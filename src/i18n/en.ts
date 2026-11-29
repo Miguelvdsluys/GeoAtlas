@@ -68,7 +68,7 @@ export const en: Dict = {
   'atlas.search': 'Search a country, capital, city or river…', 'atlas.capitalOf': 'Capital of {country}', 'atlas.view2d': '2D map', 'atlas.view3d': '3D globe',
   'atlas.layers': 'Map layers', 'atlas.labels': 'Show country names', 'atlas.capitals': 'Show capitals', 'atlas.dayNight': 'Day and night', 'atlas.measure': 'Distance tool',
   'atlas.clock': 'World clock', 'atlas.random': 'Random country', 'atlas.fullscreen': 'Full screen', 'atlas.exitFullscreen': 'Exit full screen',
-  'atlas.zoomIn': 'Zoom in', 'atlas.zoomOut': 'Zoom out', 'atlas.reset': 'Reset map', 'atlas.projection': 'Map projection',
+  'atlas.sheetExpand': 'Expand panel', 'atlas.sheetCollapse': 'Collapse panel', 'atlas.zoomIn': 'Zoom in', 'atlas.zoomOut': 'Zoom out', 'atlas.reset': 'Reset map', 'atlas.projection': 'Map projection',
   'atlas.distance': 'As the crow flies: {km} km ({mi} mi)', 'atlas.measureFirst': 'Click the first point', 'atlas.measureSecond': 'Click the second point',
   'atlas.classes': 'classes', 'atlas.peaks3000': 'summit > 3,000 m', 'atlas.clockNote': 'Local time in the capital according to the IANA time zone database, including daylight saving.',
   'layer.political': 'Political map', 'layer.political.desc': 'Countries in distinct colours', 'layer.physical': 'Physical map', 'layer.physical.desc': 'Climate tints, mountains, deserts and water',
