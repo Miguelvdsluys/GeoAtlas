@@ -1,0 +1,206 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { review, type ItemStat, type AnswerInput } from '@/lib/srs';
+import { addDays, dayKey } from '@/lib/random';
+import type { Difficulty } from '@/lib/xp';
+
+export interface QuizMistake { key: string; prompt: string; given: string; expected: string }
+export interface QuizRecord {
+  id: string;
+  mode: string;
+  region: string;
+  difficulty: Difficulty;
+  gameMode: string;
+  ts: number;
+  day: string;
+  questions: number;
+  correct: number;
+  score: number; // accuracy 0..1 (avg question score)
+  points: number; // raw points (mode-specific, e.g. pinpoint points or countries named)
+  xp: number;
+  durationMs: number;
+  mistakes: QuizMistake[];
+  daily?: boolean;
+}
+export interface DayActivity { xp: number; answers: number; correct: number; ms: number; quizzes: number; minutes: number }
+export interface RecordEntry { value: number; ts: number }
+export interface Goal { id: string; skill: 'cap' | 'flag' | 'loc' | 'shape'; region: string; createdDay: string; deadline: string; completedDay?: string }
+export interface DailyResult { score: number; correct: number; total: number; xp: number; ts: number }
+export interface LearnSession { id: string; minutes: number; startedAt: number; elapsedMs: number; answered: number; correct: number; region: string }
+
+export interface ProgressData {
+  version: number;
+  xp: number;
+  items: Record<string, ItemStat>;
+  quizzes: QuizRecord[];
+  activity: Record<string, DayActivity>;
+  streak: { current: number; best: number; lastDay: string | null };
+  records: Record<string, RecordEntry>;
+  daily: Record<string, DailyResult>;
+  achievements: Record<string, number>;
+  mistakes: { key: string; ts: number }[];
+  goals: Goal[];
+  journey: Record<string, { best: number; done: boolean }>;
+  session: LearnSession | null;
+  counters: Record<string, number>;
+  updatedAt: number;
+}
+
+export interface ProgressActions {
+  recordAnswer: (key: string, a: AnswerInput) => void;
+  addXp: (xp: number) => void;
+  finishQuiz: (r: QuizRecord) => { newRecord: boolean; previous: number | null };
+  setRecord: (key: string, value: number, higherIsBetter?: boolean) => boolean;
+  bumpCounter: (key: string, by?: number) => void;
+  setDaily: (day: string, r: DailyResult) => void;
+  unlock: (ids: string[]) => void;
+  addGoal: (g: Goal) => void;
+  removeGoal: (id: string) => void;
+  completeGoal: (id: string, day: string) => void;
+  setJourney: (stage: string, score: number, passed: boolean) => void;
+  setSession: (s: LearnSession | null) => void;
+  addMinutes: (minutes: number) => void;
+  clearMistake: (key: string) => void;
+  replace: (data: ProgressData) => void;
+  reset: () => void;
+}
+
+export const emptyProgress = (): ProgressData => ({
+  version: 1, xp: 0, items: {}, quizzes: [], activity: {}, streak: { current: 0, best: 0, lastDay: null }, records: {}, daily: {},
+  achievements: {}, mistakes: [], goals: [], journey: {}, session: null, counters: {}, updatedAt: 0,
+});
+
+const emptyDay = (): DayActivity => ({ xp: 0, answers: 0, correct: 0, ms: 0, quizzes: 0, minutes: 0 });
+
+function touchStreak(st: ProgressData['streak'], today: string): ProgressData['streak'] {
+  if (st.lastDay === today) return st;
+  const current = st.lastDay === addDays(today, -1) ? st.current + 1 : 1;
+  return { current, best: Math.max(st.best, current), lastDay: today };
+}
+
+export const useProgress = create<ProgressData & ProgressActions>()(
+  persist(
+    (set, get) => ({
+      ...emptyProgress(),
+      recordAnswer: (key, a) => set((s) => {
+        const today = dayKey();
+        const d = { ...(s.activity[today] || emptyDay()) };
+        d.answers += 1;
+        if (a.score >= 0.999) d.correct += 1;
+        d.ms += Math.min(a.ms, 120000);
+        let mistakes = s.mistakes;
+        if (a.score < 0.5) mistakes = [{ key, ts: Date.now() }, ...s.mistakes.filter((m) => m.key !== key)].slice(0, 150);
+        else if (a.score >= 0.999) mistakes = s.mistakes.filter((m) => m.key !== key);
+        return { items: { ...s.items, [key]: review(s.items[key], a) }, activity: { ...s.activity, [today]: d }, streak: touchStreak(s.streak, today), mistakes, updatedAt: Date.now() };
+      }),
+      addXp: (xp) => set((s) => {
+        const today = dayKey();
+        const d = { ...(s.activity[today] || emptyDay()) };
+        d.xp += xp;
+        return { xp: s.xp + xp, activity: { ...s.activity, [today]: d }, updatedAt: Date.now() };
+      }),
+      finishQuiz: (r) => {
+        const s = get();
+        const recKey = `quiz:${r.mode}:${r.region}:${r.difficulty}:${r.gameMode}`;
+        const prev = s.records[recKey]?.value ?? null;
+        const value = r.points;
+        const newRecord = r.questions > 0 && value > 0 && (prev === null || value > prev);
+        const today = r.day;
+        const d = { ...(s.activity[today] || emptyDay()) };
+        d.quizzes += 1;
+        d.minutes += r.durationMs / 60000;
+        set({
+          quizzes: [r, ...s.quizzes].slice(0, 300),
+          records: newRecord ? { ...s.records, [recKey]: { value, ts: r.ts } } : s.records,
+          activity: { ...s.activity, [today]: d },
+          streak: touchStreak(s.streak, today),
+          counters: { ...s.counters, quizzes: (s.counters.quizzes || 0) + 1, [`mode:${r.mode}`]: (s.counters[`mode:${r.mode}`] || 0) + 1, perfect: (s.counters.perfect || 0) + (r.score >= 0.999 && r.questions >= 5 ? 1 : 0) },
+          updatedAt: Date.now(),
+        });
+        return { newRecord: newRecord && prev !== null, previous: prev };
+      },
+      setRecord: (key, value, higher = true) => {
+        const prev = get().records[key]?.value;
+        const better = prev === undefined || (higher ? value > prev : value < prev);
+        if (better) set((s) => ({ records: { ...s.records, [key]: { value, ts: Date.now() } }, updatedAt: Date.now() }));
+        return better && prev !== undefined;
+      },
+      bumpCounter: (key, by = 1) => set((s) => ({ counters: { ...s.counters, [key]: (s.counters[key] || 0) + by }, updatedAt: Date.now() })),
+      setDaily: (day, r) => set((s) => ({ daily: { ...s.daily, [day]: r }, updatedAt: Date.now() })),
+      unlock: (ids) => set((s) => {
+        const a = { ...s.achievements };
+        for (const id of ids) if (!a[id]) a[id] = Date.now();
+        return { achievements: a, updatedAt: Date.now() };
+      }),
+      addGoal: (g) => set((s) => ({ goals: [...s.goals, g], updatedAt: Date.now() })),
+      removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id), updatedAt: Date.now() })),
+      completeGoal: (id, day) => set((s) => ({ goals: s.goals.map((g) => (g.id === id ? { ...g, completedDay: day } : g)), updatedAt: Date.now() })),
+      setJourney: (stage, score, passed) => set((s) => {
+        const cur = s.journey[stage];
+        return { journey: { ...s.journey, [stage]: { best: Math.max(cur?.best ?? 0, score), done: !!cur?.done || passed } }, updatedAt: Date.now() };
+      }),
+      setSession: (session) => set({ session, updatedAt: Date.now() }),
+      addMinutes: (minutes) => set((s) => {
+        const today = dayKey();
+        const d = { ...(s.activity[today] || emptyDay()) };
+        d.minutes += minutes;
+        return { activity: { ...s.activity, [today]: d } };
+      }),
+      clearMistake: (key) => set((s) => ({ mistakes: s.mistakes.filter((m) => m.key !== key) })),
+      replace: (data) => set({ ...emptyProgress(), ...data }),
+      reset: () => set({ ...emptyProgress(), updatedAt: Date.now() }),
+    }),
+    { name: 'geoatlas-progress', version: 1 },
+  ),
+);
+
+export function progressSnapshot(): ProgressData {
+  const s = useProgress.getState();
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, session, counters, updatedAt } = s;
+  return { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, session, counters, updatedAt };
+}
+
+/** Current streak as displayed: 0 if the last active day is before yesterday. */
+export function liveStreak(st: ProgressData['streak'], today = dayKey()): number {
+  if (!st.lastDay) return 0;
+  if (st.lastDay === today || st.lastDay === addDays(today, -1)) return st.current;
+  return 0;
+}
+
+/** Merge two progress datasets (e.g. local guest progress into an account). Keeps the richest data per item. */
+export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
+  const items: Record<string, ItemStat> = { ...a.items };
+  for (const [k, v] of Object.entries(b.items)) {
+    const cur = items[k];
+    items[k] = !cur || v.n > cur.n || (v.n === cur.n && v.last > cur.last) ? v : cur;
+  }
+  const activity: Record<string, DayActivity> = { ...a.activity };
+  for (const [k, v] of Object.entries(b.activity)) {
+    const cur = activity[k];
+    activity[k] = cur ? { xp: Math.max(cur.xp, v.xp), answers: Math.max(cur.answers, v.answers), correct: Math.max(cur.correct, v.correct), ms: Math.max(cur.ms, v.ms), quizzes: Math.max(cur.quizzes, v.quizzes), minutes: Math.max(cur.minutes, v.minutes) } : v;
+  }
+  const quizMap = new Map<string, QuizRecord>();
+  for (const q of [...a.quizzes, ...b.quizzes]) quizMap.set(q.id, q);
+  const records: Record<string, RecordEntry> = { ...a.records };
+  for (const [k, v] of Object.entries(b.records)) if (!records[k] || v.value > records[k].value) records[k] = v;
+  const counters: Record<string, number> = { ...a.counters };
+  for (const [k, v] of Object.entries(b.counters)) counters[k] = Math.max(counters[k] || 0, v);
+  const goals = new Map<string, Goal>();
+  for (const g of [...a.goals, ...b.goals]) goals.set(g.id, g);
+  const journey = { ...a.journey };
+  for (const [k, v] of Object.entries(b.journey)) journey[k] = { best: Math.max(journey[k]?.best ?? 0, v.best), done: !!journey[k]?.done || v.done };
+  const streakA = a.streak, streakB = b.streak;
+  const streak = (streakA.lastDay ?? '') >= (streakB.lastDay ?? '') ? { ...streakA, best: Math.max(streakA.best, streakB.best) } : { ...streakB, best: Math.max(streakA.best, streakB.best) };
+  return {
+    version: 1,
+    xp: Math.max(a.xp, b.xp),
+    items, activity, records, counters, journey, streak,
+    quizzes: [...quizMap.values()].sort((x, y) => y.ts - x.ts).slice(0, 300),
+    daily: { ...a.daily, ...b.daily },
+    achievements: Object.fromEntries([...new Set([...Object.keys(a.achievements), ...Object.keys(b.achievements)])].map((k) => [k, Math.min(a.achievements[k] ?? Infinity, b.achievements[k] ?? Infinity)])),
+    mistakes: [...a.mistakes, ...b.mistakes.filter((m) => !a.mistakes.some((x) => x.key === m.key))].slice(0, 150),
+    goals: [...goals.values()],
+    session: a.session ?? b.session,
+    updatedAt: Math.max(a.updatedAt, b.updatedAt),
+  };
+}

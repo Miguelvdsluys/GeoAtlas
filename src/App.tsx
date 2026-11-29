@@ -1,0 +1,108 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Route, Routes, Link } from 'react-router-dom';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AtlasProvider } from '@/data/atlas';
+import { Shell } from '@/components/layout/Shell';
+import { Spinner, Toaster } from '@/components/ui';
+import { useSettings, prefersReducedMotion } from '@/state/settings';
+import { useAuth } from '@/state/auth';
+import { useT, translate } from '@/i18n';
+import Dashboard from '@/pages/Dashboard';
+
+const Atlas = lazy(() => import('@/pages/Atlas'));
+const Quizzes = lazy(() => import('@/pages/Quizzes'));
+const Discover = lazy(() => import('@/pages/Discover'));
+const Learn = lazy(() => import('@/pages/Learn'));
+const Compare = lazy(() => import('@/pages/Compare'));
+const Daily = lazy(() => import('@/pages/Daily'));
+const ProgressPage = lazy(() => import('@/pages/Progress'));
+const Achievements = lazy(() => import('@/pages/Achievements'));
+const Settings = lazy(() => import('@/pages/Settings'));
+
+function useThemeSync() {
+  const theme = useSettings((s) => s.theme);
+  const motion = useSettings((s) => s.motion);
+  const lang = useSettings((s) => s.lang);
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'system' && mq.matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#07131f' : '#0b1b2b');
+    };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [theme]);
+  useEffect(() => { document.documentElement.dataset.motion = prefersReducedMotion(motion) ? 'reduce' : 'full'; }, [motion]);
+  useEffect(() => { document.documentElement.lang = lang; document.title = translate(lang, 'app.title'); }, [lang]);
+}
+
+function Splash() {
+  const { t } = useT();
+  return (
+    <div className="topo-bg grid h-full min-h-screen place-items-center bg-navy text-white">
+      <div className="flex flex-col items-center gap-5">
+        <img src="/favicon.svg" alt="" className="h-16 w-16 animate-pulse" />
+        <div className="font-display text-3xl font-semibold">Geo<span className="text-sand">Atlas</span></div>
+        <Spinner label={t('app.loading')} className="text-white/70" />
+      </div>
+    </div>
+  );
+}
+
+function LoadError({ error, retry }: { error: Error; retry: () => void }) {
+  const { t } = useT();
+  return (
+    <div className="grid min-h-screen place-items-center bg-bg p-6">
+      <div className="card card-pad max-w-md text-center">
+        <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-warn" />
+        <h1 className="h-display text-2xl">{t('app.errorTitle')}</h1>
+        <p className="mt-2 text-sm text-muted">{t('app.errorText')}</p>
+        <p className="mt-2 font-mono text-xs text-faint">{error.message}</p>
+        <button className="btn-primary mt-5" onClick={retry}><RefreshCw className="h-4 w-4" />{t('app.retry')}</button>
+      </div>
+    </div>
+  );
+}
+
+function NotFound() {
+  const { t } = useT();
+  return (
+    <div className="card card-pad mx-auto mt-10 max-w-md text-center">
+      <h1 className="h-display text-3xl">404</h1>
+      <p className="mt-2 text-muted">{t('app.notFound')}</p>
+      <Link to="/" className="btn-primary mt-5">{t('nav.dashboard')}</Link>
+    </div>
+  );
+}
+
+export default function App() {
+  useThemeSync();
+  const init = useAuth((s) => s.init);
+  useEffect(() => { init(); }, [init]);
+  return (
+    <BrowserRouter>
+      <AtlasProvider fallback={<Splash />} error={(e, retry) => <LoadError error={e} retry={retry} />}>
+        <Shell>
+          <Suspense fallback={<div className="grid min-h-[50vh] place-items-center"><Spinner /></div>}>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/atlas" element={<Atlas />} />
+              <Route path="/quizzes" element={<Quizzes />} />
+              <Route path="/discover" element={<Discover />} />
+              <Route path="/learn" element={<Learn />} />
+              <Route path="/compare" element={<Compare />} />
+              <Route path="/daily" element={<Daily />} />
+              <Route path="/progress" element={<ProgressPage />} />
+              <Route path="/achievements" element={<Achievements />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </Shell>
+      </AtlasProvider>
+      <Toaster />
+    </BrowserRouter>
+  );
+}

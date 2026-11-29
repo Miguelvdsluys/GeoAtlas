@@ -1,0 +1,567 @@
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
+import { geoCircle, geoGraticule10, geoPath, type GeoPath, type GeoProjection } from 'd3-geo';
+import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
+import { select } from 'd3-selection';
+import 'd3-transition';
+import type { Feature } from 'geojson';
+import { useAtlas, useClimate, usePhysical } from '@/data/atlas';
+import type { PhysFeature } from '@/data/types';
+import { useProgress } from '@/state/progress';
+import { useReducedMotion, type ProjectionId } from '@/state/settings';
+import { countryMastery } from '@/lib/srs';
+import { subsolarPoint, zoneOffsetMinutes, koppenColor } from '@/lib/geo';
+import {
+  makeProjection, focusGeometry, politicalColoring, MASTERY_COLORS, ramp, DENSITY_STOPS, ELEV_STOPS, TZ_COLORS,
+  densityT, elevT, tzBand,
+} from '@/lib/mapUtil';
+import { useT } from '@/i18n';
+
+export type MapLayer = 'political' | 'physical' | 'density' | 'terrain' | 'climate' | 'timezones' | 'water' | 'mountains' | 'knowledge' | 'plain';
+export type CountryMark = 'correct' | 'wrong' | 'target' | 'hint' | 'dim' | 'chosen' | 'route' | 'start' | 'end';
+
+export interface MapMarker {
+  id?: string; lng: number; lat: number;
+  kind: 'pin' | 'target' | 'dot' | 'capital' | 'city' | 'peak' | 'guess';
+  label?: string; color?: string; onClick?: () => void;
+}
+export interface MapLine { from: [number, number]; to: [number, number]; color?: string; dashed?: boolean }
+export interface MapHandle {
+  flyTo: (ids: string[] | null, opts?: { maxZoom?: number; duration?: number; padRight?: number }) => void;
+  flyToPoint: (lng: number, lat: number, k?: number) => void;
+  reset: () => void;
+  zoomBy: (f: number) => void;
+}
+
+export interface WorldMapProps {
+  layer?: MapLayer;
+  projection?: ProjectionId;
+  fills?: Record<string, string>;
+  marks?: Record<string, CountryMark>;
+  selected?: string | null;
+  onCountryClick?: (id: string, lngLat: [number, number]) => void;
+  onMapClick?: (lngLat: [number, number]) => void;
+  onHover?: (id: string | null) => void;
+  markers?: MapMarker[];
+  lines?: MapLine[];
+  showLabels?: boolean;
+  showCapitals?: boolean;
+  interactive?: boolean;
+  focusIds?: string[] | null;
+  focusMaxZoom?: number;
+  restrict?: Set<string> | null;
+  quiz?: boolean;
+  highlightFeature?: string | null;
+  physicalOverlay?: boolean;
+  dayNight?: boolean;
+  graticule?: boolean;
+  tooltip?: (id: string) => ReactNode;
+  className?: string;
+  ariaLabel?: string;
+  children?: ReactNode;
+}
+
+interface Projected { id: string; d: string; cx: number; cy: number; areaPx: number; small: boolean; playable: boolean }
+
+const MARK_FILL: Record<CountryMark, string> = {
+  correct: 'var(--good-fill)', wrong: 'var(--bad-fill)', target: 'var(--target-fill)', hint: 'var(--hint-fill)', dim: 'var(--dim-fill)',
+  chosen: 'var(--chosen-fill)', route: 'var(--route-fill)', start: 'var(--start-fill)', end: 'var(--end-fill)',
+};
+
+function useSize<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+      setSize((s) => (s.w === w && s.h === h ? s : { w, h }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+export function buildProjection(id: ProjectionId, w: number, h: number): GeoProjection {
+  const p = makeProjection(id === 'orthographic' ? 'naturalEarth' : id);
+  if (id === 'mercator') {
+    p.fitExtent([[4, 4], [w - 4, h - 4]], { type: 'MultiPoint', coordinates: [[-179.9, -58], [179.9, 82]] } as never);
+  } else {
+    p.fitExtent([[6, 6], [w - 6, h - 6]], { type: 'Sphere' });
+  }
+  return p;
+}
+
+const CountryLayer = memo(function CountryLayer({
+  paths, fill, marks, restrict, onEnter, onLeave, onClick,
+}: {
+  paths: Projected[];
+  fill: (id: string) => string;
+  marks?: Record<string, CountryMark>;
+  restrict?: Set<string> | null;
+  onEnter: (id: string, e: React.PointerEvent) => void;
+  onLeave: () => void;
+  onClick: (id: string, e: React.MouseEvent) => void;
+}) {
+  return (
+    <g className="countries">
+      {paths.map((p) => {
+        const m = marks?.[p.id];
+        const off = restrict && !restrict.has(p.id);
+        return (
+          <path
+            key={p.id}
+            d={p.d}
+            className={`country${off ? ' off' : ''}${m ? ` mark-${m}` : ''}`}
+            fill={m ? MARK_FILL[m] : fill(p.id)}
+            onPointerEnter={off ? undefined : (e) => onEnter(p.id, e)}
+            onPointerLeave={off ? undefined : onLeave}
+            onClick={off ? undefined : (e) => onClick(p.id, e)}
+            data-id={p.id}
+          />
+        );
+      })}
+    </g>
+  );
+});
+
+export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(props, ref) {
+  const {
+    layer = 'political', projection: projId = 'naturalEarth', fills, marks, selected, onCountryClick, onMapClick, onHover,
+    markers, lines, showLabels = true, showCapitals = false, interactive = true, focusIds, focusMaxZoom = 8, restrict, quiz = false,
+    highlightFeature, physicalOverlay, dayNight = false, graticule = true, tooltip, className = '', ariaLabel, children,
+  } = props;
+  const atlas = useAtlas();
+  const { t, name, fname, lang } = useT();
+  const reduced = useReducedMotion();
+  const [wrapRef, { w, h }] = useSize<HTMLDivElement>();
+  const svgRef = useRef<SVGSVGElement>(null);
+  const gRef = useRef<SVGGElement>(null);
+  const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+  const [k, setK] = useState(1);
+  const transformRef = useRef<ZoomTransform>(zoomIdentity);
+  const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
+  const items = useProgress((s) => (layer === 'knowledge' ? s.items : null));
+
+  const needsPhys = physicalOverlay || !!highlightFeature || ['physical', 'terrain', 'water', 'mountains'].includes(layer);
+  const { phys } = usePhysicalMaybe(needsPhys);
+  const climate = useClimate(layer === 'climate');
+
+  const projection = useMemo(() => (w && h ? buildProjection(projId, w, h) : null), [projId, w, h]);
+  const path = useMemo<GeoPath | null>(() => (projection ? geoPath(projection) : null), [projection]);
+
+  const paths = useMemo<Projected[]>(() => {
+    if (!path) return [];
+    return atlas.shapes.map((s) => {
+      const c = atlas.byId.get(s.id);
+      const focus = focusGeometry(s);
+      const [cx, cy] = path.centroid(focus);
+      const areaPx = path.area(focus);
+      return { id: s.id, d: path(s) || '', cx, cy, areaPx, small: (c?.area ?? Infinity) < 3000 || areaPx < 2, playable: !!c?.sovereign };
+    }).filter((p) => p.d);
+  }, [atlas, path]);
+  const pathById = useMemo(() => new Map(paths.map((p) => [p.id, p])), [paths]);
+
+  const coloring = useMemo(() => politicalColoring(atlas.countries), [atlas]);
+  const fillFn = useMemo(() => {
+    const masteryCache = new Map<string, number>();
+    if (items) for (const c of atlas.playable) masteryCache.set(c.id, countryMastery(items, c.id).level);
+    const now = new Date();
+    return (id: string): string => {
+      if (fills?.[id]) return fills[id];
+      const c = atlas.byId.get(id);
+      if (!c || c.status === 'special') return 'var(--land-special)';
+      switch (layer) {
+        case 'plain': return 'var(--land)';
+        case 'political': return c.sovereign ? `var(--pol-${coloring.get(id) ?? 0})` : 'var(--land-territory)';
+        case 'knowledge': return c.sovereign ? MASTERY_COLORS[masteryCache.get(id) ?? 0] : 'var(--land-territory)';
+        case 'density': return c.density != null ? ramp(DENSITY_STOPS, densityT(c.density)) : 'var(--land-territory)';
+        case 'terrain': return c.highest ? ramp(ELEV_STOPS, elevT(c.highest.elevation)) : 'var(--land-territory)';
+        case 'timezones': {
+          const off = c.capitalTz ? zoneOffsetMinutes(c.capitalTz, now) : c.timezones[0] ?? null;
+          return off == null ? 'var(--land-territory)' : TZ_COLORS[tzBand(off)];
+        }
+        case 'physical': return c.climate[0] ? `color-mix(in srgb, ${koppenColor(c.climate[0].k)} 55%, var(--land-physical))` : 'var(--land-physical)';
+        case 'climate': return 'transparent';
+        case 'water': case 'mountains': return 'var(--land-muted)';
+        default: return 'var(--land)';
+      }
+    };
+  }, [atlas, layer, fills, coloring, items]);
+
+  // ---- zoom ---------------------------------------------------------------------------------
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || !w || !h) return;
+    const z = d3zoom<SVGSVGElement, unknown>()
+      .scaleExtent([1, 80])
+      .translateExtent([[-w * 0.25, -h * 0.25], [w * 1.25, h * 1.25]])
+      .clickDistance(5)
+      .filter((ev: Event & { button?: number; ctrlKey?: boolean; type: string }) => interactive && (!ev.ctrlKey || ev.type === 'wheel') && !ev.button)
+      .on('zoom', (ev) => {
+        transformRef.current = ev.transform;
+        gRef.current?.setAttribute('transform', ev.transform.toString());
+        setK((prev) => (Math.abs(prev - ev.transform.k) / prev > 0.04 ? ev.transform.k : prev));
+      })
+      .on('end', (ev) => setK(ev.transform.k));
+    zoomRef.current = z;
+    const sel = select(svg);
+    sel.call(z);
+    if (!interactive) sel.on('dblclick.zoom', null);
+    sel.call(z.transform, transformRef.current);
+    return () => { sel.on('.zoom', null); };
+  }, [w, h, interactive]);
+
+  const dur = reduced ? 0 : 750;
+  const flyTo = useCallback((ids: string[] | null, opts: { maxZoom?: number; duration?: number; padRight?: number } = {}) => {
+    const svg = svgRef.current, z = zoomRef.current;
+    if (!svg || !z || !path) return;
+    let tr = zoomIdentity;
+    if (ids && ids.length) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const id of ids) {
+        const s = atlas.shapeById.get(id);
+        if (!s) continue;
+        const [[a, b], [c, d]] = path.bounds(focusGeometry(s));
+        x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d);
+      }
+      if (Number.isFinite(x0)) {
+        const pad = 0.12;
+        const bw = Math.max(x1 - x0, 4), bh = Math.max(y1 - y0, 4);
+        const pr = opts.padRight && w > 900 ? opts.padRight : 0;
+        const ew = w - pr;
+        const scale = Math.max(1, Math.min(opts.maxZoom ?? focusMaxZoom, (1 - pad * 2) / Math.max(bw / ew, bh / h)));
+        tr = zoomIdentity.translate(ew / 2, h / 2).scale(scale).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+      }
+    }
+    select(svg).transition().duration(opts.duration ?? dur).call(z.transform, tr);
+  }, [atlas, path, w, h, dur, focusMaxZoom]);
+
+  const flyToPoint = useCallback((lng: number, lat: number, kk = 5) => {
+    const svg = svgRef.current, z = zoomRef.current;
+    if (!svg || !z || !projection) return;
+    const p = projection([lng, lat]);
+    if (!p) return;
+    select(svg).transition().duration(dur).call(z.transform, zoomIdentity.translate(w / 2, h / 2).scale(kk).translate(-p[0], -p[1]));
+  }, [projection, w, h, dur]);
+
+  useImperativeHandle(ref, () => ({
+    flyTo, flyToPoint,
+    reset: () => flyTo(null),
+    zoomBy: (f: number) => { const svg = svgRef.current, z = zoomRef.current; if (svg && z) select(svg).transition().duration(reduced ? 0 : 300).call(z.scaleBy, f); },
+  }), [flyTo, flyToPoint, reduced]);
+
+  const focusKey = focusIds?.join(',') ?? '';
+  useEffect(() => {
+    if (!path) return;
+    if (focusIds && focusIds.length) flyTo(focusIds);
+    else if (focusIds === null) flyTo(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey, path]);
+
+  // ---- interaction --------------------------------------------------------------------------
+  const toLngLat = useCallback((clientX: number, clientY: number): [number, number] | null => {
+    const svg = svgRef.current;
+    if (!svg || !projection?.invert) return null;
+    const r = svg.getBoundingClientRect();
+    const [x, y] = transformRef.current.invert([clientX - r.left, clientY - r.top]);
+    const ll = projection.invert([x, y]);
+    return ll && Number.isFinite(ll[0]) ? [ll[0], ll[1]] : null;
+  }, [projection]);
+
+  const cbRef = useRef({ onCountryClick, onHover, onMapClick, toLngLat });
+  cbRef.current = { onCountryClick, onHover, onMapClick, toLngLat };
+  const onEnter = useCallback((id: string, e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') return;
+    const r = svgRef.current!.getBoundingClientRect();
+    setHover({ id, x: e.clientX - r.left, y: e.clientY - r.top });
+    cbRef.current.onHover?.(id);
+  }, []);
+  const onLeave = useCallback(() => { setHover(null); cbRef.current.onHover?.(null); }, []);
+  const onClick = useCallback((id: string, e: React.MouseEvent) => {
+    const { onCountryClick: cc, onMapClick: mc, toLngLat: tl } = cbRef.current;
+    if (mc) return; // handled by svg click
+    e.stopPropagation();
+    const ll = tl(e.clientX, e.clientY) ?? [0, 0];
+    cc?.(id, ll);
+  }, []);
+  const onSvgClick = (e: React.MouseEvent) => {
+    if (e.defaultPrevented) return;
+    if (!onMapClick) return;
+    const ll = toLngLat(e.clientX, e.clientY);
+    if (ll) onMapClick(ll);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    if (!hover) return;
+    const r = svgRef.current!.getBoundingClientRect();
+    setHover((hv) => (hv ? { ...hv, x: e.clientX - r.left, y: e.clientY - r.top } : hv));
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    const svg = svgRef.current, z = zoomRef.current;
+    if (!svg || !z || !interactive) return;
+    const step = 60;
+    const map: Record<string, () => void> = {
+      ArrowLeft: () => select(svg).call(z.translateBy, step / transformRef.current.k, 0),
+      ArrowRight: () => select(svg).call(z.translateBy, -step / transformRef.current.k, 0),
+      ArrowUp: () => select(svg).call(z.translateBy, 0, step / transformRef.current.k),
+      ArrowDown: () => select(svg).call(z.translateBy, 0, -step / transformRef.current.k),
+      '+': () => select(svg).call(z.scaleBy, 1.4), '=': () => select(svg).call(z.scaleBy, 1.4),
+      '-': () => select(svg).call(z.scaleBy, 1 / 1.4), '0': () => flyTo(null),
+    };
+    if (map[e.key]) { e.preventDefault(); map[e.key](); }
+  };
+
+  // ---- derived overlays ---------------------------------------------------------------------
+  const sphereD = useMemo(() => (path ? path({ type: 'Sphere' }) || '' : ''), [path]);
+  const gratD = useMemo(() => (path && graticule ? path(geoGraticule10()) || '' : ''), [path, graticule]);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!dayNight && layer !== 'timezones') return;
+    const id = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(id);
+  }, [dayNight, layer]);
+  const nightD = useMemo(() => {
+    if (!path || !dayNight) return null;
+    const [slng, slat] = subsolarPoint(now);
+    const anti: [number, number] = [slng + 180, -slat];
+    return {
+      night: path(geoCircle().center(anti).radius(90)()) || '',
+      twilight: path(geoCircle().center(anti).radius(96)()) || '',
+      sun: projection?.([slng, slat]) ?? null,
+    };
+  }, [path, projection, dayNight, now]);
+
+  const climateImg = useClimateImage(layer === 'climate' ? climate : null, projection, w, h, projId);
+
+  const physFeatures = useMemo(() => {
+    if (!phys || !path) return null;
+    const show = layer === 'physical' || layer === 'water' || layer === 'mountains' || layer === 'terrain' || physicalOverlay;
+    const meta = atlas.featureById;
+    const rivers = show && layer !== 'mountains' ? phys.rivers.map((f) => ({ id: String(f.id), d: path(f) || '', rank: meta.get(String(f.id))?.rank ?? 6 })) : [];
+    const lakes = show && layer !== 'mountains' ? phys.lakes.map((f) => ({ id: String(f.id), d: path(f) || '' })) : [];
+    const ranges = show && layer !== 'water' ? phys.regions.filter((f) => String(f.id).startsWith('range:')).map((f) => ({ id: String(f.id), d: path(f) || '' })) : [];
+    const deserts = layer === 'physical' ? phys.regions.filter((f) => String(f.id).startsWith('desert:')).map((f) => ({ id: String(f.id), d: path(f) || '' })) : [];
+    let highlight: { d: string; kind: string } | null = null;
+    if (highlightFeature) {
+      const all: Feature[] = [...phys.rivers, ...phys.lakes, ...phys.regions, ...phys.marine];
+      const f = all.find((x) => String(x.id) === highlightFeature);
+      if (f) highlight = { d: path(f) || '', kind: highlightFeature.split(':')[0] };
+    }
+    return { rivers, lakes, ranges, deserts, highlight };
+  }, [phys, path, layer, physicalOverlay, highlightFeature, atlas]);
+
+  const marineLabels = useMemo(() => {
+    if (!projection || quiz || !(layer === 'physical' || layer === 'water')) return [];
+    return atlas.features.filter((f) => (f.kind === 'ocean' || f.kind === 'sea') && (f.rank ?? 9) <= 3).map((f) => {
+      const p = projection([f.lng, f.lat]);
+      return p ? { id: f.id, x: p[0], y: p[1], text: fname(f), ocean: f.kind === 'ocean' } : null;
+    }).filter(Boolean) as { id: string; x: number; y: number; text: string; ocean: boolean }[];
+  }, [projection, atlas, layer, quiz, fname]);
+
+  const peaks = useMemo(() => {
+    if (!projection || !(layer === 'terrain' || layer === 'mountains')) return [];
+    return atlas.features.filter((f): f is PhysFeature & { elevation: number } => f.kind === 'peak' && !!f.elevation && f.elevation > 3000).map((f) => {
+      const p = projection([f.lng, f.lat]);
+      return p ? { id: f.id, x: p[0], y: p[1], name: fname(f), elev: f.elevation } : null;
+    }).filter(Boolean) as { id: string; x: number; y: number; name: string; elev: number }[];
+  }, [projection, atlas, layer, fname]);
+
+  const tzLines = useMemo(() => {
+    if (!path || !projection || layer !== 'timezones') return null;
+    const lines: { d: string; label: string; x: number; y: number }[] = [];
+    for (let lon = -172.5; lon <= 180; lon += 15) {
+      const d = path({ type: 'LineString', coordinates: Array.from({ length: 37 }, (_, i) => [lon, -85 + i * (170 / 36)]) }) || '';
+      const off = Math.round((lon + 7.5) / 15);
+      const p = projection([lon + 7.5, 78]);
+      lines.push({ d, label: off === 0 ? 'UTC' : `${off > 0 ? '+' : '−'}${Math.abs(off)}`, x: p?.[0] ?? 0, y: p?.[1] ?? 0 });
+    }
+    return lines;
+  }, [path, projection, layer]);
+
+  const labelNodes = useMemo(() => {
+    if (!showLabels || quiz) return [];
+    return paths.filter((p) => {
+      const c = atlas.byId.get(p.id);
+      return c && c.status !== 'special' && (c.sovereign || k > 3) && p.areaPx * k * k > 1400;
+    });
+  }, [paths, showLabels, quiz, k, atlas]);
+
+  const capitalNodes = useMemo(() => {
+    if (!showCapitals || !projection) return [];
+    return atlas.playable.flatMap((c) => c.capitals.slice(0, 1).map((cap) => {
+      const p = projection([cap.lng, cap.lat]);
+      return p ? { id: c.id, x: p[0], y: p[1], label: cap[lang] } : null;
+    })).filter(Boolean) as { id: string; x: number; y: number; label: string }[];
+  }, [showCapitals, projection, atlas, lang]);
+
+  const projMarkers = useMemo(() => (projection && markers ? markers.map((m) => ({ ...m, p: projection([m.lng, m.lat]) })).filter((m) => m.p) : []), [projection, markers]);
+  const projLines = useMemo(() => (path && lines ? lines.map((l) => ({ ...l, d: path({ type: 'LineString', coordinates: [l.from, l.to] }) || '' })) : []), [path, lines]);
+
+  const selectedOutline = useMemo(() => {
+    const ids = new Set<string>();
+    if (selected) ids.add(selected);
+    if (marks) for (const [id, m] of Object.entries(marks)) if (m !== 'dim') ids.add(id);
+    return [...ids].map((id) => pathById.get(id)).filter(Boolean) as Projected[];
+  }, [selected, marks, pathById]);
+
+  const inv = 1 / k;
+  const smallNodes = useMemo(() => paths.filter((p) => p.small && p.playable && p.areaPx * k * k < 400 && (!restrict || restrict.has(p.id))), [paths, restrict, k]);
+
+  return (
+    <div ref={wrapRef} className={`worldmap relative h-full w-full overflow-hidden ${className}`} data-layer={layer}>
+      {w > 0 && projection && path && (
+        <svg
+          ref={svgRef}
+          width={w}
+          height={h}
+          className={`block select-none touch-none outline-none ${onMapClick ? 'cursor-crosshair' : interactive ? 'cursor-grab active:cursor-grabbing' : ''}`}
+          role="application"
+          aria-label={ariaLabel ?? t('map.aria')}
+          tabIndex={interactive ? 0 : -1}
+          onKeyDown={onKey}
+          onClick={onSvgClick}
+          onPointerMove={onMove}
+        >
+          <defs>
+            <pattern id="desert-pattern" width="6" height="6" patternUnits="userSpaceOnUse">
+              <circle cx="1.5" cy="1.5" r="0.7" fill="var(--desert-dot)" />
+            </pattern>
+            <filter id="soft-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" /></filter>
+          </defs>
+          <g ref={gRef}>
+            {projId === 'mercator' ? <rect x={-w} y={-h} width={w * 3} height={h * 3} className="ocean" /> : <path d={sphereD} className="ocean" />}
+            {gratD && <path d={gratD} className="graticule" />}
+            {climateImg && <image href={climateImg.href} x={0} y={0} width={w} height={h} opacity={0.92} preserveAspectRatio="none" />}
+            <CountryLayer paths={paths} fill={fillFn} marks={marks} restrict={restrict} onEnter={onEnter} onLeave={onLeave} onClick={onClick} />
+            {physFeatures && (
+              <g className="phys" pointerEvents="none">
+                {physFeatures.deserts.map((f) => <path key={f.id} d={f.d} fill="url(#desert-pattern)" />)}
+                {physFeatures.ranges.map((f) => <path key={f.id} d={f.d} className="range" />)}
+                {physFeatures.lakes.map((f) => <path key={f.id} d={f.d} className="lake" />)}
+                {physFeatures.rivers.map((f) => <path key={f.id} d={f.d} className="river" strokeWidth={Math.max(0.5, 2.2 - f.rank * 0.25)} />)}
+              </g>
+            )}
+            {tzLines && (
+              <g pointerEvents="none">
+                {tzLines.map((l, i) => <path key={i} d={l.d} className="tzline" />)}
+                {tzLines.map((l, i) => <text key={`t${i}`} transform={`translate(${l.x},${l.y}) scale(${inv})`} className="tzlabel" fontSize={10}>{l.label}</text>)}
+              </g>
+            )}
+            {selectedOutline.map((p) => (
+              <path key={`o-${p.id}`} d={p.d} className={`country-outline co-${marks?.[p.id] ?? 'selected'}`} pointerEvents="none" />
+            ))}
+            {physFeatures?.highlight && (
+              <path d={physFeatures.highlight.d} className={`feature-highlight fh-${physFeatures.highlight.kind}`} pointerEvents="none" />
+            )}
+            {nightD && (
+              <g pointerEvents="none">
+                <path d={nightD.twilight} className="twilight" />
+                <path d={nightD.night} className="night" />
+                {nightD.sun && <circle cx={nightD.sun[0]} cy={nightD.sun[1]} r={7 * inv} className="sun" />}
+              </g>
+            )}
+            {smallNodes.map((p) => (
+              <circle
+                key={`s-${p.id}`}
+                cx={p.cx} cy={p.cy} r={4.5 * inv}
+                className={`small-country${marks?.[p.id] ? ` mark-${marks[p.id]}` : ''}${selected === p.id ? ' is-selected' : ''}`}
+                fill={marks?.[p.id] ? MARK_FILL[marks[p.id]] : fillFn(p.id)}
+                onPointerEnter={(e) => onEnter(p.id, e)}
+                onPointerLeave={onLeave}
+                onClick={(e) => onClick(p.id, e)}
+              />
+            ))}
+            {marineLabels.map((l) => (
+              <text key={l.id} transform={`translate(${l.x},${l.y}) scale(${inv})`} className={l.ocean ? 'marine-label ocean-label' : 'marine-label'} fontSize={l.ocean ? 13 : 9.5}>{l.text}</text>
+            ))}
+            {peaks.map((p) => (
+              <g key={p.id} transform={`translate(${p.x},${p.y}) scale(${inv})`} pointerEvents="none">
+                <path d="M0,-6 L5,3 L-5,3 Z" className="peak" />
+                {k > 2.5 && <text y={13} className="peak-label">{p.name} · {p.elev} m</text>}
+              </g>
+            ))}
+            {labelNodes.map((p) => {
+              const c = atlas.byId.get(p.id)!;
+              return (
+                <text key={`l-${p.id}`} transform={`translate(${p.cx},${p.cy}) scale(${inv})`} className={`country-label${c.sovereign ? '' : ' minor'}`} fontSize={Math.min(13, 9 + Math.sqrt(p.areaPx) / 40)} pointerEvents="none">
+                  {name(c)}
+                </text>
+              );
+            })}
+            {capitalNodes.map((c) => (
+              <g key={`c-${c.id}`} transform={`translate(${c.x},${c.y}) scale(${inv})`} pointerEvents="none">
+                <rect x={-2.6} y={-2.6} width={5.2} height={5.2} className="capital-dot" transform="rotate(45)" />
+                {k > 2.2 && <text x={6} y={3.5} className="capital-label">{c.label}</text>}
+              </g>
+            ))}
+            {projLines.map((l, i) => <path key={`ln${i}`} d={l.d} className={`map-line${l.dashed ? ' dashed' : ''}`} stroke={l.color} pointerEvents="none" />)}
+            {projMarkers.map((m, i) => (
+              <g key={m.id ?? i} transform={`translate(${m.p![0]},${m.p![1]}) scale(${inv})`} className={`marker marker-${m.kind}`} onClick={m.onClick ? (e) => { e.stopPropagation(); m.onClick!(); } : undefined} style={m.onClick ? { cursor: 'pointer' } : undefined}>
+                {m.kind === 'pin' || m.kind === 'guess' ? (
+                  <>
+                    <circle r={3} className="pin-dot" />
+                    <path d="M0,0 C-7,-10 -7,-20 0,-20 C7,-20 7,-10 0,0 Z" transform="translate(0,-1)" className="pin-head" fill={m.color} />
+                  </>
+                ) : m.kind === 'target' ? (
+                  <>
+                    <circle r={10} className="target-ring" />
+                    <circle r={4} className="target-dot" fill={m.color} />
+                  </>
+                ) : m.kind === 'peak' ? (
+                  <path d="M0,-7 L6,4 L-6,4 Z" className="peak" />
+                ) : (
+                  <circle r={m.kind === 'capital' ? 4.5 : m.kind === 'city' ? 3.5 : 4} className={`dot dot-${m.kind}`} fill={m.color} />
+                )}
+                {m.label && <text x={9} y={4} className="marker-label">{m.label}</text>}
+              </g>
+            ))}
+          </g>
+        </svg>
+      )}
+      {hover && !quiz && (
+        <div className="pointer-events-none absolute z-10 max-w-[240px] -translate-x-1/2 rounded-lg bg-navy/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lift" style={{ left: hover.x, top: hover.y - 44 }}>
+          {tooltip ? tooltip(hover.id) : (() => { const c = atlas.byId.get(hover.id); return c ? <span className="flex items-center gap-1.5">{c.cca2 && <img src={`/flags/${c.cca2.toLowerCase()}.svg`} alt="" className="h-3 w-4 rounded-[2px] object-cover" />}{name(c)}</span> : null; })()}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+});
+
+function usePhysicalMaybe(enabled: boolean) {
+  const r = usePhysical();
+  return enabled ? r : { phys: null, error: null };
+}
+
+/** Renders the Köppen grid into an image aligned with the projection (cached per size/projection). */
+function useClimateImage(grid: ReturnType<typeof useClimate>, projection: GeoProjection | null, w: number, h: number, projId: string) {
+  const [img, setImg] = useState<{ href: string; key: string } | null>(null);
+  useEffect(() => {
+    if (!grid || !projection || !w || !h) return;
+    const key = `${projId}:${w}x${h}`;
+    if (img?.key === key) return;
+    const id = requestAnimationFrame(() => {
+      const scale = Math.min(2, (window.devicePixelRatio || 1) * 1.5);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.scale(scale, scale);
+      const p = geoPath(projection, ctx);
+      const { cells, classes } = grid;
+      for (let i = 0; i < cells.length; i += 3) {
+        const lon = cells[i], lat = cells[i + 1];
+        ctx.beginPath();
+        p({ type: 'Polygon', coordinates: [[[lon, lat], [lon, lat + 1], [lon + 1, lat + 1], [lon + 1, lat], [lon, lat]]] });
+        ctx.fillStyle = koppenColor(classes[cells[i + 2]]);
+        ctx.fill();
+      }
+      setImg({ href: canvas.toDataURL('image/png'), key });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [grid, projection, w, h, projId, img?.key]);
+  return img;
+}
+
+export default WorldMap;

@@ -1,0 +1,161 @@
+import { create } from 'zustand';
+import type { FirebaseApp } from 'firebase/app';
+import type { Auth, User } from 'firebase/auth';
+import type { Firestore } from 'firebase/firestore';
+import { mergeProgress, progressSnapshot, useProgress, type ProgressData } from './progress';
+import { useSettings } from './settings';
+
+const env = import.meta.env;
+export const firebaseConfig = {
+  apiKey: env.VITE_FIREBASE_API_KEY as string | undefined,
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined,
+  projectId: env.VITE_FIREBASE_PROJECT_ID as string | undefined,
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET as string | undefined,
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined,
+  appId: env.VITE_FIREBASE_APP_ID as string | undefined,
+};
+export const cloudEnabled = !!(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
+
+interface FB { app: FirebaseApp; auth: Auth; db: Firestore }
+let fbPromise: Promise<FB> | null = null;
+async function fb(): Promise<FB> {
+  if (!cloudEnabled) throw new Error('cloud-disabled');
+  if (!fbPromise) {
+    fbPromise = (async () => {
+      const [{ initializeApp }, { getAuth }, { getFirestore }] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
+      const app = initializeApp(firebaseConfig as Record<string, string>);
+      return { app, auth: getAuth(app), db: getFirestore(app) };
+    })();
+  }
+  return fbPromise;
+}
+
+export interface AuthUser { uid: string; email: string | null; name: string | null; photo: string | null }
+interface AuthState {
+  user: AuthUser | null;
+  status: 'idle' | 'loading' | 'ready';
+  sync: 'off' | 'syncing' | 'synced' | 'error';
+  lastSync: number | null;
+  error: string | null;
+  init: () => void;
+  signUp: (email: string, password: string, name: string) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<void>;
+  signInGoogle: () => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  signOut: () => Promise<void>;
+  syncNow: () => Promise<void>;
+  updateName: (name: string) => Promise<void>;
+}
+
+const toUser = (u: User): AuthUser => ({ uid: u.uid, email: u.email, name: u.displayName, photo: u.photoURL });
+function errCode(e: unknown): string {
+  const code = (e as { code?: string })?.code ?? (e as Error)?.message ?? 'unknown';
+  return code.replace('auth/', '');
+}
+
+let pushTimer: ReturnType<typeof setTimeout> | null = null;
+let unsubProgress: (() => void) | null = null;
+
+export const useAuth = create<AuthState>((set, get) => ({
+  user: null, status: 'idle', sync: 'off', lastSync: null, error: null,
+  init: () => {
+    if (!cloudEnabled || get().status !== 'idle') { set({ status: 'ready' }); return; }
+    set({ status: 'loading' });
+    fb().then(async ({ auth }) => {
+      const { onAuthStateChanged } = await import('firebase/auth');
+      onAuthStateChanged(auth, async (u) => {
+        set({ user: u ? toUser(u) : null, status: 'ready' });
+        unsubProgress?.();
+        unsubProgress = null;
+        if (u) {
+          await get().syncNow();
+          // auto-save: debounce pushes after local changes
+          unsubProgress = useProgress.subscribe(() => {
+            if (pushTimer) clearTimeout(pushTimer);
+            pushTimer = setTimeout(() => { void push(); }, 4000);
+          });
+        } else set({ sync: 'off' });
+      });
+    }).catch((e) => set({ status: 'ready', error: errCode(e) }));
+  },
+  signUp: async (email, password, name) => {
+    set({ error: null });
+    try {
+      const { auth } = await fb();
+      const { createUserWithEmailAndPassword, updateProfile } = await import('firebase/auth');
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      if (name) await updateProfile(cred.user, { displayName: name });
+      set({ user: toUser(cred.user) });
+    } catch (e) { set({ error: errCode(e) }); throw e; }
+  },
+  signIn: async (email, password) => {
+    set({ error: null });
+    try {
+      const { auth } = await fb();
+      const { signInWithEmailAndPassword } = await import('firebase/auth');
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (e) { set({ error: errCode(e) }); throw e; }
+  },
+  signInGoogle: async () => {
+    set({ error: null });
+    try {
+      const { auth } = await fb();
+      const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
+      await signInWithPopup(auth, new GoogleAuthProvider());
+    } catch (e) { set({ error: errCode(e) }); throw e; }
+  },
+  resetPassword: async (email) => {
+    const { auth } = await fb();
+    const { sendPasswordResetEmail } = await import('firebase/auth');
+    await sendPasswordResetEmail(auth, email);
+  },
+  signOut: async () => {
+    const { auth } = await fb();
+    const { signOut } = await import('firebase/auth');
+    await push();
+    await signOut(auth);
+  },
+  updateName: async (name) => {
+    const { auth } = await fb();
+    const { updateProfile } = await import('firebase/auth');
+    if (auth.currentUser) { await updateProfile(auth.currentUser, { displayName: name }); set({ user: toUser(auth.currentUser) }); }
+  },
+  /** Pull remote progress, merge with local (guest progress is kept), then push the merged result. */
+  syncNow: async () => {
+    const u = get().user;
+    if (!u) return;
+    set({ sync: 'syncing' });
+    try {
+      const { db } = await fb();
+      const { doc, getDoc } = await import('firebase/firestore');
+      const snap = await getDoc(doc(db, 'users', u.uid));
+      if (snap.exists()) {
+        const data = snap.data() as { progress?: string; settings?: Record<string, unknown> };
+        if (data.progress) {
+          const remote = JSON.parse(data.progress) as ProgressData;
+          useProgress.getState().replace(mergeProgress(progressSnapshot(), remote));
+        }
+        if (data.settings) useSettings.getState().set(data.settings as never);
+      }
+      await push();
+    } catch (e) { set({ sync: 'error', error: errCode(e) }); }
+  },
+}));
+
+async function push() {
+  const u = useAuth.getState().user;
+  if (!u) return;
+  try {
+    useAuth.setState({ sync: 'syncing' });
+    const { db } = await fb();
+    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
+    const { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp } = useSettings.getState();
+    // stored as a JSON string to stay well within Firestore's field/nesting limits
+    await setDoc(doc(db, 'users', u.uid), {
+      progress: JSON.stringify(progressSnapshot()),
+      settings: { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp },
+      updatedAt: serverTimestamp(), email: u.email ?? null,
+    });
+    useAuth.setState({ sync: 'synced', lastSync: Date.now() });
+  } catch (e) { useAuth.setState({ sync: 'error', error: errCode(e) }); }
+}
