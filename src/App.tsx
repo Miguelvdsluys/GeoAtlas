@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Route, Routes, Link } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { BrowserRouter, Route, Routes, Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { AtlasProvider } from '@/data/atlas';
 import { Shell } from '@/components/layout/Shell';
@@ -8,6 +8,7 @@ import { useSettings, prefersReducedMotion } from '@/state/settings';
 import { useAuth } from '@/state/auth';
 import { useT, translate } from '@/i18n';
 import Dashboard from '@/pages/Dashboard';
+import { initNative, setStatusBar } from '@/lib/native';
 
 const Atlas = lazy(() => import('@/pages/Atlas'));
 const Quizzes = lazy(() => import('@/pages/Quizzes'));
@@ -29,6 +30,7 @@ function useThemeSync() {
       const dark = theme === 'dark' || (theme === 'system' && mq.matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#07131f' : '#0b1b2b');
+      void setStatusBar(dark);
     };
     apply();
     mq.addEventListener('change', apply);
@@ -36,6 +38,24 @@ function useThemeSync() {
   }, [theme]);
   useEffect(() => { document.documentElement.dataset.motion = prefersReducedMotion(motion) ? 'reduce' : 'full'; }, [motion]);
   useEffect(() => { document.documentElement.lang = lang; document.title = translate(lang, 'app.title'); }, [lang]);
+}
+
+/** Wires the Android back button to in-app navigation. */
+function NativeBridge() {
+  const navigate = useNavigate();
+  const loc = useLocation();
+  const locRef = useRef(loc);
+  locRef.current = loc;
+  useEffect(() => {
+    void initNative(() => {
+      if (document.querySelector('[role="dialog"]')) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return true; }
+      const l = locRef.current;
+      if (l.pathname === '/' && !l.search) return false;
+      if (window.history.length > 1) navigate(-1); else navigate('/');
+      return true;
+    });
+  }, [navigate]);
+  return null;
 }
 
 function Splash() {
@@ -83,6 +103,7 @@ export default function App() {
   useEffect(() => { init(); }, [init]);
   return (
     <BrowserRouter>
+      <NativeBridge />
       <AtlasProvider fallback={<Splash />} error={(e, retry) => <LoadError error={e} retry={retry} />}>
         <Shell>
           <Suspense fallback={<div className="grid min-h-[50vh] place-items-center"><Spinner /></div>}>

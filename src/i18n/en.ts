@@ -299,7 +299,7 @@ export const en: Dict = {
   'auth.title': 'Account and sync', 'auth.guest': 'Guest', 'auth.guestMode': 'You are using GeoAtlas in guest mode. Your progress is stored locally on this device.',
   'auth.notConfigured': 'Cloud sync is not configured in this installation (Firebase keys missing). Use Export/Import to move your progress.',
   'auth.pitch': 'Create a free account to save your progress automatically and sync it across devices. Your current guest progress will be linked to your account.',
-  'auth.google': 'Continue with Google', 'auth.mergeNote': 'When you sign in we merge local and online progress; nothing is lost.',
+  'auth.google': 'Continue with Google', 'auth.nativeGoogle': 'In the app you sign in with email and password. Used Google on the website before? Use ‘Forgot password?’ with the same email address to set a password.', 'auth.mergeNote': 'When you sign in we merge local and online progress; nothing is lost.',
   'auth.signIn': 'Sign in', 'auth.signUp': 'Sign up', 'auth.name': 'Name', 'auth.email': 'Email', 'auth.password': 'Password', 'auth.forgot': 'Forgot password?', 'auth.resetSent': 'Check your email for a reset link.',
   'auth.signOut': 'Sign out', 'auth.syncNow': 'Sync now', 'auth.syncing': 'Syncing…', 'auth.synced': 'Synced at {time}', 'auth.syncReady': 'Auto-save active', 'auth.syncError': 'Sync failed – we will retry later',
   'authErr.generic': 'Something went wrong ({code}).', 'authErr.invalid-credential': 'Email or password is incorrect.', 'authErr.email-already-in-use': 'An account with this email already exists.',

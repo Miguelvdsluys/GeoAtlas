@@ -190,6 +190,18 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
     };
   }, [atlas, layer, fills, coloring, items]);
 
+  // On tall, narrow containers (phones) start zoomed in so the map fills the height.
+  const baseTransform = useMemo(() => {
+    if (!projection || !path || !w || !h || h < w * 0.75) return zoomIdentity;
+    let y0: number, y1: number;
+    if (projId === 'mercator') { y0 = projection([0, 82])![1]; y1 = projection([0, -58])![1]; }
+    else [[, y0], [, y1]] = path.bounds({ type: 'Sphere' });
+    const k0 = Math.min(3.2, (h * 0.96) / Math.max(1, y1 - y0));
+    if (k0 <= 1.05) return zoomIdentity;
+    const c = projection([15, 20])!;
+    return zoomIdentity.translate(w / 2, h / 2).scale(k0).translate(-c[0], -(y0 + y1) / 2);
+  }, [projection, path, w, h, projId]);
+
   // ---- zoom ---------------------------------------------------------------------------------
   useEffect(() => {
     const svg = svgRef.current;
@@ -209,15 +221,16 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
     const sel = select(svg);
     sel.call(z);
     if (!interactive) sel.on('dblclick.zoom', null);
-    sel.call(z.transform, transformRef.current);
+    const cur = transformRef.current;
+    sel.call(z.transform, cur.k === 1 && cur.x === 0 && cur.y === 0 ? baseTransform : cur);
     return () => { sel.on('.zoom', null); };
-  }, [w, h, interactive]);
+  }, [w, h, interactive, baseTransform]);
 
   const dur = reduced ? 0 : 750;
   const flyTo = useCallback((ids: string[] | null, opts: { maxZoom?: number; duration?: number; padRight?: number } = {}) => {
     const svg = svgRef.current, z = zoomRef.current;
     if (!svg || !z || !path) return;
-    let tr = zoomIdentity;
+    let tr = baseTransform;
     if (ids && ids.length) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const id of ids) {
@@ -236,7 +249,7 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
       }
     }
     select(svg).transition().duration(opts.duration ?? dur).call(z.transform, tr);
-  }, [atlas, path, w, h, dur, focusMaxZoom]);
+  }, [atlas, path, w, h, dur, focusMaxZoom, baseTransform]);
 
   const flyToPoint = useCallback((lng: number, lat: number, kk = 5) => {
     const svg = svgRef.current, z = zoomRef.current;
@@ -464,7 +477,7 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
             {smallNodes.map((p) => (
               <circle
                 key={`s-${p.id}`}
-                cx={p.cx} cy={p.cy} r={4.5 * inv}
+                cx={p.cx} cy={p.cy} r={(w < 600 ? 3 : 4.5) * inv}
                 className={`small-country${marks?.[p.id] ? ` mark-${marks[p.id]}` : ''}${selected === p.id ? ' is-selected' : ''}`}
                 fill={marks?.[p.id] ? MARK_FILL[marks[p.id]] : fillFn(p.id)}
                 onPointerEnter={(e) => onEnter(p.id, e)}

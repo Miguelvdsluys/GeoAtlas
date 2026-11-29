@@ -39,7 +39,7 @@ function HintButton({ onClick, used, disabled }: { onClick: () => void; used: bo
   );
 }
 
-const MAP_H = 'h-[46vh] min-h-[280px] sm:h-[52vh]';
+const MAP_H = 'h-[56vh] min-h-[300px] sm:h-[52vh]';
 
 export function PromptView({ prompt, onSkip, physMap }: { prompt: Prompt; onSkip?: () => void; physMap?: boolean }) {
   const atlas = useAtlas();

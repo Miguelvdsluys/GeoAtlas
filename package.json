@@ -9,9 +9,22 @@
     "preview": "vite preview",
     "test": "vitest run",
     "data": "node scripts/build-data.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:app": "tsc --noEmit && vite build --mode app",
+    "app:sync": "npm run build:app && cap sync",
+    "app:android": "npm run app:sync && cap open android",
+    "app:ios": "npm run app:sync && cap open ios",
+    "app:assets": "capacitor-assets generate --iconBackgroundColor \"#0b1b2b\" --iconBackgroundColorDark \"#07131f\" --splashBackgroundColor \"#0b1b2b\" --splashBackgroundColorDark \"#07131f\""
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
     "d3-geo": "^3.1.2",
     "d3-geo-projection": "^4.0.1",
     "d3-scale": "^4.0.3",
@@ -30,6 +43,8 @@
     "zustand": "^4.5.7"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
@@ -63,5 +78,8 @@
     "vitest": "^2.1.9",
     "world-atlas": "^2.0.2",
     "world-countries": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

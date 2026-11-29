@@ -198,3 +198,8 @@ body {
 .no-scrollbar { scrollbar-width: none; }
 
 .flag-img { @apply rounded-[3px] object-cover shadow-[0_0_0_1px_rgb(0_0_0/0.08)]; }
+
+/* native app (Capacitor) */
+html.native, html.native body { overscroll-behavior: none; }
+html.native body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.native input, html.native textarea { -webkit-user-select: text; user-select: text; }

@@ -4,6 +4,7 @@ import type { Auth, User } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { mergeProgress, progressSnapshot, useProgress, type ProgressData } from './progress';
 import { useSettings } from './settings';
+import { isNative } from '@/lib/native';
 
 const env = import.meta.env;
 export const firebaseConfig = {
@@ -22,9 +23,11 @@ async function fb(): Promise<FB> {
   if (!cloudEnabled) throw new Error('cloud-disabled');
   if (!fbPromise) {
     fbPromise = (async () => {
-      const [{ initializeApp }, { getAuth }, { getFirestore }] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
+      const [{ initializeApp }, authMod, { getFirestore }] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
       const app = initializeApp(firebaseConfig as Record<string, string>);
-      return { app, auth: getAuth(app), db: getFirestore(app) };
+      // In the native app WebView the default persistence detection can hang; use IndexedDB explicitly.
+      const auth = isNative ? authMod.initializeAuth(app, { persistence: authMod.indexedDBLocalPersistence }) : authMod.getAuth(app);
+      return { app, auth, db: getFirestore(app) };
     })();
   }
   return fbPromise;
