@@ -1,0 +1,59 @@
+/// <reference types="vitest" />
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+import path from 'node:path';
+
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg', 'icons/*.png'],
+      manifest: {
+        name: 'GeoAtlas – ontdek en leer de wereld',
+        short_name: 'GeoAtlas',
+        description: 'Interactieve wereldatlas, quizzen en slimme leermodus voor geografie.',
+        lang: 'nl',
+        theme_color: '#0b1b2b',
+        background_color: '#07131f',
+        display: 'standalone',
+        start_url: '/',
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        runtimeCaching: [
+          { urlPattern: /\/data\/.*\.json$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'geo-data' } },
+          { urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//, handler: 'CacheFirst', options: { cacheName: 'fonts', expiration: { maxEntries: 20 } } },
+          { urlPattern: /^https:\/\/(en|nl)\.wikipedia\.org\/api\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'wiki-api', expiration: { maxEntries: 300 } } },
+          { urlPattern: /^https:\/\/upload\.wikimedia\.org\//, handler: 'CacheFirst', options: { cacheName: 'wiki-img', expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 60 } } },
+        ],
+      },
+    }),
+  ],
+  resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
+  build: {
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          d3: ['d3-geo', 'd3-geo-projection', 'd3-zoom', 'd3-selection', 'd3-scale', 'd3-scale-chromatic', 'topojson-client'],
+          charts: ['recharts'],
+          motion: ['framer-motion'],
+        },
+      },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/test/setup.ts'],
+  },
+});

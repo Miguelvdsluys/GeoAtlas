@@ -1,0 +1,342 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle } from 'lucide-react';
+import type { Geometry } from 'geojson';
+import { useAtlas, usePhysical } from '@/data/atlas';
+import { useT } from '@/i18n';
+import { useProgress } from '@/state/progress';
+import { useReducedMotion } from '@/state/settings';
+import { nextQuestion, quizPool, type GenContext } from '@/lib/quiz/engine';
+import { MODE_META, type AnswerResult, type Question, type QuizConfig } from '@/lib/quiz/types';
+import { randomRng, seeded, dayKey } from '@/lib/random';
+import { answerXp, quizBonusXp } from '@/lib/xp';
+import { sfx } from '@/lib/sound';
+import { QuestionView } from './Questions';
+import { checkAchievements } from './rewards';
+import { AnimatedNumber, Confetti, ProgressBar, Ring, Spinner } from '@/components/ui';
+
+interface Done { q: Question; r: AnswerResult; xp: number }
+const INFINITE = new Set(['survival', 'marathon', 'time-attack']);
+
+export interface QuizSummary { correct: number; total: number; accuracy: number; xp: number; points: number; newRecord: boolean }
+
+export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = false }: {
+  cfg: QuizConfig; onExit: () => void; onRestart?: (cfg: QuizConfig) => void; onFinished?: (s: QuizSummary) => void; embedded?: boolean;
+}) {
+  const atlas = useAtlas();
+  const tx = useT();
+  const { t } = tx;
+  const reduced = useReducedMotion();
+  const needsPhys = !!MODE_META[cfg.mode as keyof typeof MODE_META]?.physical || !!cfg.daily;
+  const { phys, error: physError } = usePhysical();
+  const physGeoms = useMemo(() => {
+    if (!phys) return null;
+    const m = new Map<string, Geometry>();
+    for (const list of [phys.rivers, phys.lakes, phys.regions, phys.marine]) for (const f of list) m.set(String(f.id), f.geometry);
+    return m;
+  }, [phys]);
+  const ready = !needsPhys || !!physGeoms || !!physError;
+
+  const ctxRef = useRef<GenContext | null>(null);
+  const [current, setCurrent] = useState<Question | null>(null);
+  const [answer, setAnswer] = useState<AnswerResult | null>(null);
+  const [done, setDone] = useState<Done[]>([]);
+  const [lives, setLives] = useState(3);
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
+  const [finished, setFinished] = useState(false);
+  const [empty, setEmpty] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [startTs] = useState(() => Date.now());
+  const qStart = useRef(Date.now());
+  const [timeLeft, setTimeLeft] = useState(cfg.gameMode === 'time-attack' ? cfg.timeLimit || 90 : 0);
+  const [elapsed, setElapsed] = useState(0);
+  const [summary, setSummary] = useState<{ xp: number; bonus: number; newRecord: boolean; prev: number | null; unlocked: string[] } | null>(null);
+  const practice = cfg.gameMode === 'practice';
+  const total = INFINITE.has(cfg.gameMode) ? Infinity : cfg.count;
+  const regionFocus = useMemo(() => {
+    if (cfg.region === 'world') return null;
+    return quizPool(atlas, cfg, useProgress.getState().items, useProgress.getState().mistakes).map((c) => c.id);
+  }, [atlas, cfg]);
+
+  const generate = useCallback(() => {
+    const ctx = ctxRef.current!;
+    const q = nextQuestion(ctx);
+    ctx.index += 1;
+    return q;
+  }, []);
+
+  // init
+  useEffect(() => {
+    if (!ready || ctxRef.current) return;
+    const st = useProgress.getState();
+    ctxRef.current = {
+      atlas, physGeoms, items: st.items, mistakes: st.mistakes, tx, rng: cfg.seed ? seeded(cfg.seed) : randomRng(), cfg, used: new Set(), index: 0,
+    };
+    const q = generate();
+    if (!q) setEmpty(true);
+    setCurrent(q);
+    qStart.current = Date.now();
+  }, [ready, atlas, physGeoms, tx, cfg, generate]);
+
+  // timers
+  useEffect(() => {
+    if (finished || !current) return;
+    const id = setInterval(() => {
+      setElapsed(Date.now() - startTs);
+      if (cfg.gameMode === 'time-attack') setTimeLeft((s) => Math.max(0, s - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [finished, current, cfg.gameMode, startTs]);
+
+  const finish = useCallback((list: Done[]) => {
+    if (finished) return;
+    setFinished(true);
+    const st = useProgress.getState();
+    const n = list.length;
+    const correct = list.filter((d) => d.r.correct).length;
+    const accuracy = n ? list.reduce((a, d) => a + d.r.score, 0) / n : 0;
+    const xpAnswers = list.reduce((a, d) => a + d.xp, 0);
+    const bonus = cfg.gameMode === 'practice' ? 0 : quizBonusXp(accuracy, n) + (cfg.daily ? 50 + Math.min(10, st.streak.current) * 5 : 0);
+    const points = cfg.mode === 'pinpoint' ? list.reduce((a, d) => a + (d.r.points ?? 0), 0) : INFINITE.has(cfg.gameMode) ? correct : Math.round(accuracy * 1000);
+    let res = { newRecord: false, previous: null as number | null };
+    if (n > 0) {
+      res = st.finishQuiz({
+        id: `${startTs}-${Math.random().toString(36).slice(2, 7)}`, mode: cfg.daily ? 'daily' : cfg.mode, region: cfg.region, difficulty: cfg.difficulty, gameMode: cfg.gameMode,
+        ts: Date.now(), day: dayKey(), questions: n, correct, score: accuracy, points, xp: xpAnswers + bonus, durationMs: Date.now() - startTs,
+        mistakes: list.filter((d) => !d.r.correct).slice(0, 30).map((d) => ({ key: d.q.items[0], prompt: d.q.title, given: d.r.given, expected: d.r.expected })), daily: !!cfg.daily,
+      });
+      st.addXp(xpAnswers + bonus);
+      if (bestStreak > 0) st.setRecord('answers:streak', bestStreak);
+      if (cfg.daily) st.setDaily(cfg.daily, { score: accuracy, correct, total: n, xp: xpAnswers + bonus, ts: Date.now() });
+      if (cfg.journey) {
+        const pass = { lesson: 0, locate: 0.8, capitals: 0.8, flags: 0.8, shapes: 0.7, challenge: 0.75 }[cfg.journey.split(':')[1] as 'lesson'] ?? 0.8;
+        st.setJourney(cfg.journey, accuracy, accuracy >= pass);
+      }
+      for (const d of list) {
+        if (d.q.kind === 'border' && d.r.score > 0) st.bumpCounter('border:done');
+        if (d.q.kind === 'map-point' && (d.r.points ?? 0) >= 950) st.bumpCounter('pin:perfect');
+        if (d.q.kind === 'mystery' && d.r.correct && (d.r.points ?? 0) >= d.q.clues.length - 2) st.bumpCounter('mystery:sharp');
+        if (d.q.kind !== 'map-point' && d.q.title === t('q.shapeRotated') && d.r.correct) st.bumpCounter('rotated:correct');
+      }
+    }
+    const unlocked = checkAchievements(atlas);
+    sfx.finish();
+    setSummary({ xp: xpAnswers, bonus, newRecord: res.newRecord, prev: res.previous, unlocked });
+    onFinished?.({ correct, total: n, accuracy, xp: xpAnswers + bonus, points, newRecord: res.newRecord });
+  }, [finished, cfg, startTs, bestStreak, atlas, onFinished, t]);
+
+  useEffect(() => { if (offline && done.length && !finished) finish(done); }, [offline, done, finished, finish]);
+  useEffect(() => {
+    if (cfg.gameMode === 'time-attack' && timeLeft === 0 && !finished && current) finish(done);
+  }, [timeLeft, cfg.gameMode, finished, current, done, finish]);
+
+  const onAnswer = useCallback((r: Omit<AnswerResult, 'ms'>) => {
+    if (!current || answer) return;
+    const ms = Date.now() - qStart.current;
+    const full: AnswerResult = { ...r, ms };
+    const st = useProgress.getState();
+    for (const key of current.items) st.recordAnswer(key, { score: r.score, ms, hints: r.hints });
+    if (r.itemScores) for (const [k, v] of Object.entries(r.itemScores)) if (!current.items.includes(k)) st.recordAnswer(k, { score: v, ms, hints: 0 });
+    const newStreak = r.correct ? streak + 1 : 0;
+    setStreak(newStreak);
+    setBestStreak((b) => Math.max(b, newStreak));
+    const xp = cfg.gameMode === 'practice' ? Math.round(answerXp(r.score, cfg.difficulty, ms, newStreak, r.hints) * 0.5) : answerXp(r.score, cfg.difficulty, ms, newStreak, r.hints);
+    skips.current = 0;
+    if (r.correct) sfx.correct(); else sfx.wrong();
+    setAnswer(full);
+    const d = [...done, { q: current, r: full, xp }];
+    setDone(d);
+    if (cfg.gameMode === 'survival' && !r.correct) setLives((l) => l - 1);
+  }, [current, answer, streak, cfg, done]);
+
+  const next = useCallback(() => {
+    if (!answer) return;
+    const outOfLives = cfg.gameMode === 'survival' && lives <= 0;
+    if (done.length >= total || outOfLives) { finish(done); return; }
+    const q = generate();
+    if (!q) { finish(done); return; }
+    setAnswer(null);
+    setCurrent(q);
+    qStart.current = Date.now();
+  }, [answer, cfg.gameMode, lives, done, total, finish, generate]);
+
+  const skips = useRef(0);
+  const skip = useCallback(() => {
+    // question cannot be shown (e.g. image failed to load): replace it without penalty
+    skips.current += 1;
+    if (skips.current > 3) { setOffline(true); return; }
+    const q = generate();
+    if (!q) { finish(done); return; }
+    setCurrent(q);
+    setAnswer(null);
+    qStart.current = Date.now();
+  }, [generate, done, finish]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && answer && !finished && (e.target as HTMLElement)?.tagName !== 'INPUT') { e.preventDefault(); next(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [answer, finished, next]);
+
+  if (!ready) return <div className="grid min-h-[50vh] place-items-center"><Spinner label={t('quiz.loadingData')} /></div>;
+  if (empty || (offline && !done.length)) {
+    return (
+      <div className="card card-pad mx-auto max-w-lg text-center">
+        <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-warn" />
+        <div className="h-display text-xl">{offline ? t('quiz.offlineTitle') : t('quiz.emptyTitle')}</div>
+        <p className="mt-2 text-sm text-muted">{offline ? t('quiz.offlineText') : t('quiz.emptyText')}</p>
+        <button className="btn-primary mt-5" onClick={onExit}>{t('common.back')}</button>
+      </div>
+    );
+  }
+  if (finished && summary) return <Results cfg={cfg} done={done} summary={summary} bestStreak={bestStreak} onExit={onExit} onRestart={onRestart} embedded={embedded} />;
+  if (!current) return <div className="grid min-h-[50vh] place-items-center"><Spinner /></div>;
+
+  const n = done.length + (answer ? 0 : 1);
+  const progress = total === Infinity ? (cfg.gameMode === 'time-attack' ? 1 - timeLeft / (cfg.timeLimit || 90) : 0) : (done.length) / total;
+  const scoreSum = done.reduce((a, d) => a + d.r.score, 0);
+  const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+  return (
+    <div className="mx-auto w-full max-w-5xl">
+      {/* top bar */}
+      <div className="mb-4 flex items-center gap-3">
+        <button className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={() => (done.length ? finish(done) : onExit())} aria-label={t('quiz.stop')}><X className="h-5 w-5" /></button>
+        <div className="flex-1"><ProgressBar value={total === Infinity && cfg.gameMode !== 'time-attack' ? 1 : progress} color={cfg.gameMode === 'time-attack' && timeLeft < 10 ? 'bg-bad' : 'bg-accent'} label={t('quiz.progress')} /></div>
+        <div className="flex shrink-0 items-center gap-1.5 text-sm font-bold sm:gap-3">
+          {total !== Infinity && <span className="hidden text-muted sm:inline">{Math.min(n, total)}/{total}</span>}
+          {cfg.gameMode === 'survival' && <span className="flex items-center gap-0.5 text-bad" aria-label={t('quiz.lives', { n: lives })}>{[0, 1, 2].map((i) => <Heart key={i} className={`h-4 w-4 ${i < lives ? 'fill-bad' : 'opacity-25'}`} />)}</span>}
+          {cfg.gameMode === 'time-attack' ? (
+            <span className={`flex items-center gap-1 tabular-nums ${timeLeft < 10 ? 'text-bad' : ''}`}><Timer className="h-4 w-4" />{fmtTime(timeLeft)}</span>
+          ) : cfg.gameMode !== 'untimed' ? (
+            <span className="flex items-center gap-1 tabular-nums text-muted"><Timer className="h-4 w-4" />{fmtTime(elapsed / 1000)}</span>
+          ) : null}
+          <span className={`flex items-center gap-1 ${streak >= 3 ? 'text-warn' : 'text-muted'}`} aria-label={t('quiz.streak')}><Flame className="h-4 w-4" />{streak}</span>
+          <span className="chip chip-on tabular-nums">{Math.round(scoreSum * 10) / 10}</span>
+        </div>
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div key={current.id} initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
+          <h2 className="h-display mb-5 text-center text-2xl leading-tight sm:text-3xl">{current.title}</h2>
+          <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} />
+        </motion.div>
+      </AnimatePresence>
+
+      {/* feedback */}
+      <AnimatePresence>
+        {answer && (
+          <motion.div initial={reduced ? false : { opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            className={`sticky bottom-[72px] z-20 mt-5 flex flex-col gap-3 rounded-2xl border p-4 shadow-lift backdrop-blur sm:bottom-4 sm:flex-row sm:items-center ${answer.correct ? 'border-good/40 bg-surface/95' : answer.score > 0 ? 'border-warn/40 bg-surface/95' : 'border-bad/40 bg-surface/95'}`}
+            role="status">
+            <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${answer.correct ? 'bg-good/15 text-good' : answer.score > 0 ? 'bg-warn/15 text-warn' : 'bg-bad/15 text-bad'}`}>
+              {answer.correct ? <Check className="h-6 w-6" /> : answer.score > 0 ? <Target className="h-6 w-6" /> : <X className="h-6 w-6" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="font-bold">
+                {answer.correct ? t('quiz.correct') : answer.score > 0 ? t('quiz.partial', { pct: Math.round(answer.score * 100) }) : t('quiz.wrong')}
+                {answer.detail && <span className="ml-2 font-semibold text-muted">· {answer.detail}</span>}
+                {done[done.length - 1]?.xp > 0 && <span className="ml-2 text-sm font-bold text-accent">+{done[done.length - 1].xp} XP</span>}
+              </div>
+              {!answer.correct && answer.expected && <div className="text-sm text-muted">{t('quiz.answerWas', { answer: answer.expected })}</div>}
+              {current.explain && <div className="mt-0.5 text-sm text-muted">{current.explain}</div>}
+            </div>
+            <button className="btn-primary shrink-0" onClick={next} autoFocus data-testid="quiz-next">
+              {done.length >= total || (cfg.gameMode === 'survival' && lives <= 0) ? t('quiz.results') : t('quiz.next')}<ArrowRight className="h-4 w-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }: {
+  cfg: QuizConfig; done: Done[]; summary: { xp: number; bonus: number; newRecord: boolean; prev: number | null; unlocked: string[] }; bestStreak: number;
+  onExit: () => void; onRestart?: (c: QuizConfig) => void; embedded: boolean;
+}) {
+  const tx = useT();
+  const { t } = tx;
+  const n = done.length;
+  const correct = done.filter((d) => d.r.correct).length;
+  const acc = n ? done.reduce((a, d) => a + d.r.score, 0) / n : 0;
+  const avgMs = n ? done.reduce((a, d) => a + d.r.ms, 0) / n : 0;
+  const wrong = done.filter((d) => !d.r.correct);
+  const bySkill = new Map<string, { n: number; s: number }>();
+  for (const d of done) { const v = bySkill.get(d.q.skill) ?? { n: 0, s: 0 }; v.n++; v.s += d.r.score; bySkill.set(d.q.skill, v); }
+  const weakest = [...bySkill].map(([k, v]) => ({ k, acc: v.s / v.n })).sort((a, b) => a.acc - b.acc).filter((x) => x.acc < 0.8);
+  const wrongCountries = [...new Set(wrong.flatMap((d) => d.q.items.map((k) => k.split(':').slice(1).join(':'))).filter((id) => /^[A-Z]{3}$/.test(id)))];
+  const grade = acc >= 0.95 ? 'excellent' : acc >= 0.75 ? 'good' : acc >= 0.5 ? 'ok' : 'practice';
+  return (
+    <div className="mx-auto max-w-4xl">
+      <Confetti show={summary.newRecord || acc >= 0.999} />
+      <div className="card overflow-hidden">
+        <div className="topo-bg relative bg-navy px-6 py-8 text-white sm:px-10">
+          <div className="flex flex-col items-center gap-6 sm:flex-row">
+            <Ring value={acc} size={128} stroke={10} color={acc >= 0.75 ? '#34c492' : acc >= 0.5 ? '#f0b84d' : '#f06e64'}>
+              <div><div className="font-display text-3xl font-semibold"><AnimatedNumber value={acc * 100} format={(v) => `${Math.round(v)}%`} /></div><div className="text-[10px] font-bold uppercase tracking-widest text-white/60">{t('quiz.accuracy')}</div></div>
+            </Ring>
+            <div className="flex-1 text-center sm:text-left">
+              <div className="label text-white/60">{cfg.daily ? t('nav.daily') : t(`mode.${cfg.mode}.name` as never)}</div>
+              <h2 className="h-display mt-1 text-3xl">{t(`result.${grade}` as never)}</h2>
+              {summary.newRecord && <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sand/20 px-3 py-1 text-sm font-bold text-sand"><Trophy className="h-4 w-4" />{t('quiz.newRecord')}</div>}
+            </div>
+            <div className="text-center">
+              <div className="font-display text-4xl font-semibold text-[#34c492]">+<AnimatedNumber value={summary.xp + summary.bonus} /> XP</div>
+              {summary.bonus > 0 && <div className="text-xs text-white/60">{t('quiz.bonusXp', { n: summary.bonus })}</div>}
+            </div>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 divide-line border-b border-line sm:grid-cols-4 sm:divide-x">
+          {[
+            [t('quiz.correctCount'), `${correct}/${n}`],
+            [t('quiz.avgTime'), `${tx.num1(avgMs / 1000)} s`],
+            [t('quiz.bestStreak'), String(bestStreak)],
+            [t('quiz.duration'), (() => { const sec = Math.round(done.reduce((a, d) => a + d.r.ms, 0) / 1000); return sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} min`; })()],
+          ].map(([k, v]) => <div key={k} className="p-4 text-center"><div className="label">{k}</div><div className="mt-1 font-display text-2xl font-semibold">{v}</div></div>)}
+        </div>
+        {weakest.length > 0 && (
+          <div className="border-b border-line p-5">
+            <div className="label mb-2 flex items-center gap-1.5"><Zap className="h-3.5 w-3.5" />{t('quiz.improve')}</div>
+            <ul className="space-y-1 text-sm">
+              {weakest.map((w) => <li key={w.k}>• {t(`skill.${w.k}` as never)}: {Math.round(w.acc * 100)}% — {t(`tip.${w.k}` as never)}</li>)}
+            </ul>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2 p-5">
+          {!embedded && <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('quiz.backToLibrary')}</button>}
+          {embedded && <button className="btn-primary" onClick={onExit}>{t('common.continue')}</button>}
+          {onRestart && !cfg.daily && <button className="btn-primary" onClick={() => onRestart(cfg)}><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}
+          {onRestart && wrongCountries.length > 0 && !cfg.daily && (
+            <button className="btn-secondary" onClick={() => onRestart({ ...cfg, focusIds: wrongCountries, region: 'world', gameMode: 'practice', count: Math.min(10, Math.max(3, wrongCountries.length * 2)) })}>
+              <Target className="h-4 w-4" />{t('quiz.practiceMistakes', { n: wrongCountries.length })}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-6">
+        <h3 className="h-display mb-3 text-xl">{t('quiz.review')}</h3>
+        <ol className="space-y-2">
+          {done.map((d, i) => (
+            <li key={d.q.id} className="card flex items-start gap-3 p-3.5">
+              <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${d.r.correct ? 'bg-good/15 text-good' : d.r.score > 0 ? 'bg-warn/15 text-warn' : 'bg-bad/15 text-bad'}`}>{i + 1}</span>
+              <div className="min-w-0 flex-1 text-sm">
+                <div className="font-semibold">{d.q.title}</div>
+                <div className="text-muted">
+                  {d.r.correct ? <span className="text-good">{d.r.expected || d.r.given}</span> : <><span className="text-bad line-through decoration-1">{d.r.given || '—'}</span> → <span className="font-semibold text-ink">{d.r.expected}</span></>}
+                  {d.r.detail && <span> · {d.r.detail}</span>}
+                </div>
+                {d.q.explain && !d.r.correct && <div className="mt-1 text-xs text-muted">{d.q.explain}</div>}
+              </div>
+              <span className="shrink-0 text-xs font-bold text-accent">+{d.xp}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}

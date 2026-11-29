@@ -1,0 +1,162 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { loadTestAtlas, loadPhysGeoms } from './fixtures';
+import { makeT } from '@/i18n';
+import { nextQuestion, quizPool, orderScore, neighborScore, mysteryScore, routeScore, optionCount, regionPool, type GenContext } from '@/lib/quiz/engine';
+import { dailyConfig, dailyTheme } from '@/lib/quiz/daily';
+import type { QuizConfig, QuizModeId, Question } from '@/lib/quiz/types';
+import { seeded } from '@/lib/random';
+import { review } from '@/lib/srs';
+import { useProgress, mergeProgress, emptyProgress, liveStreak, progressSnapshot } from '@/state/progress';
+import { newlyUnlocked } from '@/lib/achievements';
+import { addDays, dayKey } from '@/lib/random';
+
+const atlas = loadTestAtlas();
+const physGeoms = loadPhysGeoms();
+const tx = makeT('nl');
+
+const cfgOf = (mode: QuizModeId, extra: Partial<QuizConfig> = {}): QuizConfig => ({
+  mode, variant: 'mixed', region: 'world', difficulty: 'medium', gameMode: 'normal', count: 10, timeLimit: 90, input: 'choice', ...extra,
+});
+function ctxFor(cfg: QuizConfig, seed = 'test'): GenContext {
+  return { atlas, physGeoms, items: {}, mistakes: [], tx, rng: seeded(seed), cfg, used: new Set(), index: 0 };
+}
+function generate(cfg: QuizConfig, n: number, seed = 'test'): Question[] {
+  const ctx = ctxFor(cfg, seed);
+  const out: Question[] = [];
+  for (let i = 0; i < n; i++) { const q = nextQuestion(ctx); ctx.index++; if (q) out.push(q); }
+  return out;
+}
+
+const MODES: QuizModeId[] = ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master'];
+
+describe('question generators', () => {
+  for (const mode of MODES) {
+    it(`${mode}: produces valid questions`, () => {
+      const qs = generate(cfgOf(mode), 8, mode);
+      expect(qs.length).toBeGreaterThan(0);
+      for (const q of qs) {
+        expect(q.title.length).toBeGreaterThan(3);
+        expect(q.items.length).toBeGreaterThan(0);
+        expect(q.title).not.toMatch(/\{\w+\}/); // all placeholders filled
+        if (q.kind === 'choice') {
+          const ids = q.options.map((o) => o.id);
+          expect(new Set(ids).size).toBe(ids.length);
+          expect(ids).toContain(q.answer);
+          const labels = q.options.map((o) => o.label);
+          expect(new Set(labels).size).toBe(labels.length);
+        }
+        if (q.kind === 'neighbors') expect(q.answer).toEqual(atlas.byId.get(q.country)!.borders);
+        if (q.kind === 'border') {
+          for (let i = 1; i < q.shortest.length; i++) expect(atlas.byId.get(q.shortest[i - 1])!.borders).toContain(q.shortest[i]);
+        }
+        if (q.kind === 'order') {
+          const vals = q.correct.map((id) => q.values[id]);
+          expect(vals).toEqual([...vals].sort((a, b) => b - a));
+        }
+        if (q.kind === 'mystery') expect(q.clues.length).toBeGreaterThanOrEqual(8);
+      }
+    });
+  }
+  it('does not repeat the same country within a quiz', () => {
+    const qs = generate(cfgOf('flags', { variant: 'flag-to-country' }), 20, 'norepeat');
+    const subjects = qs.map((q) => q.items[0]);
+    expect(new Set(subjects).size).toBe(subjects.length);
+  });
+  it('varies questions between runs', () => {
+    const a = generate(cfgOf('capitals', { variant: 'capital-of' }), 10, 'run-a').map((q) => q.items[0]);
+    const b = generate(cfgOf('capitals', { variant: 'capital-of' }), 10, 'run-b').map((q) => q.items[0]);
+    expect(a).not.toEqual(b);
+  });
+  it('respects region and difficulty', () => {
+    const qs = generate(cfgOf('find-country', { region: 'europe', difficulty: 'beginner' }), 10, 'eu');
+    for (const q of qs) expect(atlas.byId.get((q as { target: string }).target)!.continent).toBe('europe');
+    const beginner = quizPool(atlas, cfgOf('flags', { region: 'europe', difficulty: 'beginner' }), {});
+    const expert = quizPool(atlas, cfgOf('flags', { region: 'europe', difficulty: 'expert' }), {});
+    expect(beginner.length).toBeLessThan(expert.length);
+    expect(beginner.map((c) => c.id)).toContain('DEU');
+    expect(optionCount(cfgOf('flags', { difficulty: 'beginner' }))).toBe(3);
+    expect(optionCount(cfgOf('flags', { difficulty: 'expert' }))).toBe(6);
+  });
+  it('expert mode asks for typed answers', () => {
+    const qs = generate(cfgOf('name-country', { difficulty: 'expert', input: 'auto' }), 3, 'typed');
+    expect(qs.every((q) => q.kind === 'type')).toBe(true);
+  });
+  it('weak region targets practised but weak countries', () => {
+    const items: Record<string, ReturnType<typeof review>> = {};
+    for (const id of ['FRA', 'DEU', 'ITA', 'ESP', 'POL', 'SWE', 'NOR']) items[`loc:${id}`] = review(undefined, { score: 0, ms: 3000, hints: 0 });
+    const pool = regionPool(atlas, { region: 'weak' }, items).map((c) => c.id);
+    expect(pool.sort()).toEqual(['DEU', 'ESP', 'FRA', 'ITA', 'NOR', 'POL', 'SWE']);
+  });
+  it('focus ids limit the pool (practise missed countries)', () => {
+    const pool = quizPool(atlas, cfgOf('find-country', { focusIds: ['NLD', 'BEL'] }), {});
+    expect(pool.map((c) => c.id).sort()).toEqual(['BEL', 'NLD']);
+  });
+});
+
+describe('scoring rules', () => {
+  it('ranking uses pairwise order', () => {
+    expect(orderScore(['a', 'b', 'c'], ['a', 'b', 'c'])).toBe(1);
+    expect(orderScore(['c', 'b', 'a'], ['a', 'b', 'c'])).toBe(0);
+    expect(orderScore(['b', 'a', 'c'], ['a', 'b', 'c'])).toBeCloseTo(2 / 3);
+  });
+  it('neighbours penalise wrong guesses', () => {
+    expect(neighborScore(4, 4, 0)).toBe(1);
+    expect(neighborScore(4, 4, 2)).toBe(0.75);
+    expect(neighborScore(0, 4, 3)).toBe(0);
+  });
+  it('mystery rewards using fewer clues', () => {
+    expect(mysteryScore(1, 10, true)).toBe(1);
+    expect(mysteryScore(5, 10, true)).toBeLessThan(mysteryScore(2, 10, true));
+    expect(mysteryScore(3, 10, false)).toBe(0);
+  });
+  it('border route compares to the shortest route', () => {
+    expect(routeScore(4, 4, true)).toBe(1);
+    expect(routeScore(6, 4, true)).toBeCloseTo(0.67, 2);
+    expect(routeScore(4, 4, false)).toBe(0);
+  });
+});
+
+describe('daily challenge', () => {
+  it('is deterministic per day and differs between days', () => {
+    const a = generate(dailyConfig('2026-11-29'), 5, 'daily:2026-11-29').map((q) => q.title);
+    const b = generate(dailyConfig('2026-11-29'), 5, 'daily:2026-11-29').map((q) => q.title);
+    expect(a).toEqual(b);
+    const themes = new Set(Array.from({ length: 30 }, (_, i) => dailyTheme(addDays('2026-11-01', i)).id));
+    expect(themes.size).toBeGreaterThan(2);
+  });
+});
+
+describe('progress store & achievements', () => {
+  beforeEach(() => useProgress.getState().reset());
+  it('records answers, activity, streak and mistakes', () => {
+    const st = useProgress.getState();
+    st.recordAnswer('cap:NLD', { score: 0, ms: 3000, hints: 0 });
+    st.recordAnswer('cap:BEL', { score: 1, ms: 3000, hints: 0 });
+    const s = useProgress.getState();
+    expect(s.items['cap:NLD'].w).toBe(1);
+    expect(s.mistakes.map((m) => m.key)).toEqual(['cap:NLD']);
+    expect(s.activity[dayKey()].answers).toBe(2);
+    expect(liveStreak(s.streak)).toBe(1);
+    st.recordAnswer('cap:NLD', { score: 1, ms: 3000, hints: 0 });
+    expect(useProgress.getState().mistakes).toEqual([]);
+  });
+  it('tracks records and unlocks achievements based on real results', () => {
+    const st = useProgress.getState();
+    const base = { mode: 'flags', region: 'world', difficulty: 'medium' as const, gameMode: 'normal', ts: Date.now(), day: dayKey(), questions: 5, correct: 5, score: 1, xp: 50, durationMs: 60000, mistakes: [] };
+    expect(newlyUnlocked(progressSnapshot(), atlas)).toEqual([]);
+    const r1 = st.finishQuiz({ ...base, id: 'a', points: 800 });
+    expect(r1.newRecord).toBe(false); // first result is not a "beaten" record
+    const r2 = st.finishQuiz({ ...base, id: 'b', points: 900 });
+    expect(r2).toEqual({ newRecord: true, previous: 800 });
+    const unlocked = newlyUnlocked(progressSnapshot(), atlas);
+    expect(unlocked).toEqual(expect.arrayContaining(['first-quiz', 'perfect-round']));
+  });
+  it('merges guest progress into an account without losing data', () => {
+    const a = { ...emptyProgress(), xp: 100, items: { 'cap:NLD': review(undefined, { score: 1, ms: 1, hints: 0 }) } };
+    const b = { ...emptyProgress(), xp: 250, items: { 'flag:BEL': review(undefined, { score: 1, ms: 1, hints: 0 }) }, achievements: { 'first-quiz': 5 } };
+    const m = mergeProgress(a, b);
+    expect(m.xp).toBe(250);
+    expect(Object.keys(m.items).sort()).toEqual(['cap:NLD', 'flag:BEL']);
+    expect(m.achievements['first-quiz']).toBe(5);
+  });
+});

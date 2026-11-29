@@ -1,0 +1,60 @@
+import type { AtlasData, Continent } from '@/data/types';
+import type { ProgressData } from '@/state/progress';
+import { countryMastery, itemKey, strength } from './srs';
+import { JOURNEY } from './journey';
+
+export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum';
+export interface Achievement {
+  id: string;
+  icon: string;
+  tier: Tier;
+  check: (p: ProgressData, atlas: AtlasData) => number; // progress 0..1 (1 = unlocked)
+}
+
+const ratio = (a: number, b: number) => (b <= 0 ? 0 : Math.min(1, a / b));
+
+function continentMastered(cont: Continent) {
+  return (p: ProgressData, atlas: AtlasData) => {
+    const cs = atlas.playable.filter((c) => c.continent === cont);
+    return ratio(cs.filter((c) => countryMastery(p.items, c.id).level >= 3).length, cs.length);
+  };
+}
+function skillAll(skill: 'flag' | 'cap') {
+  return (p: ProgressData, atlas: AtlasData) => {
+    const cs = atlas.playable;
+    return ratio(cs.filter((c) => { const s = p.items[itemKey(skill, c.id)]; return s && s.n >= 2 && strength(s) >= 0.6; }).length, cs.length);
+  };
+}
+export const passportCount = (p: ProgressData, atlas: AtlasData) => atlas.playable.filter((c) => countryMastery(p.items, c.id).level >= 3).length;
+
+export const ACHIEVEMENTS: Achievement[] = [
+  { id: 'first-quiz', icon: 'Sparkles', tier: 'bronze', check: (p) => ratio(p.counters.quizzes || 0, 1) },
+  { id: 'perfect-round', icon: 'Target', tier: 'silver', check: (p) => ratio(p.counters.perfect || 0, 1) },
+  { id: 'streak-3', icon: 'Flame', tier: 'bronze', check: (p) => ratio(p.streak.best, 3) },
+  { id: 'streak-7', icon: 'Flame', tier: 'silver', check: (p) => ratio(p.streak.best, 7) },
+  { id: 'streak-30', icon: 'Flame', tier: 'gold', check: (p) => ratio(p.streak.best, 30) },
+  { id: 'european-explorer', icon: 'Compass', tier: 'gold', check: continentMastered('europe') },
+  { id: 'asian-explorer', icon: 'Compass', tier: 'gold', check: continentMastered('asia') },
+  { id: 'african-explorer', icon: 'Compass', tier: 'gold', check: continentMastered('africa') },
+  { id: 'americas-explorer', icon: 'Compass', tier: 'gold', check: (p, a) => (continentMastered('north-america')(p, a) + continentMastered('south-america')(p, a)) / 2 },
+  { id: 'oceania-explorer', icon: 'Compass', tier: 'gold', check: continentMastered('oceania') },
+  { id: 'flag-master', icon: 'Flag', tier: 'platinum', check: skillAll('flag') },
+  { id: 'capital-expert', icon: 'Landmark', tier: 'platinum', check: skillAll('cap') },
+  { id: 'border-specialist', icon: 'Route', tier: 'gold', check: (p) => ratio(p.counters['border:done'] || 0, 25) },
+  { id: 'around-the-world', icon: 'Globe2', tier: 'gold', check: (p, a) => ratio(a.playable.filter((c) => ['loc', 'cap', 'flag', 'shape', 'nb', 'fact'].some((s) => (p.items[`${s}:${c.id}`]?.n ?? 0) > 0)).length, a.playable.length) },
+  { id: 'pinpoint-pro', icon: 'Crosshair', tier: 'silver', check: (p) => ratio(p.counters['pin:perfect'] || 0, 5) },
+  { id: 'mystery-solver', icon: 'Search', tier: 'silver', check: (p) => ratio(p.counters['mystery:sharp'] || 0, 10) },
+  { id: 'answer-streak-25', icon: 'Zap', tier: 'silver', check: (p) => ratio(p.records['answers:streak']?.value ?? 0, 25) },
+  { id: 'name-100', icon: 'Keyboard', tier: 'gold', check: (p) => ratio(Math.max(0, ...Object.entries(p.records).filter(([k]) => k.startsWith('all:')).map(([, v]) => v.value)), 100) },
+  { id: 'daily-7', icon: 'CalendarCheck', tier: 'silver', check: (p) => ratio(Object.keys(p.daily).length, 7) },
+  { id: 'quizzes-50', icon: 'Trophy', tier: 'silver', check: (p) => ratio(p.counters.quizzes || 0, 50) },
+  { id: 'xp-1000', icon: 'Star', tier: 'bronze', check: (p) => ratio(p.xp, 1000) },
+  { id: 'xp-10000', icon: 'Star', tier: 'gold', check: (p) => ratio(p.xp, 10000) },
+  { id: 'passport-50', icon: 'Stamp', tier: 'gold', check: (p, a) => ratio(passportCount(p, a), 50) },
+  { id: 'shape-shifter', icon: 'RotateCw', tier: 'silver', check: (p) => ratio(p.counters['rotated:correct'] || 0, 20) },
+  { id: 'journey-complete', icon: 'Map', tier: 'platinum', check: (p) => ratio(JOURNEY.flatMap((c) => c.stages).filter((s) => p.journey[s.id]?.done).length, JOURNEY.flatMap((c) => c.stages).length) },
+];
+
+export function newlyUnlocked(p: ProgressData, atlas: AtlasData): string[] {
+  return ACHIEVEMENTS.filter((a) => !p.achievements[a.id] && a.check(p, atlas) >= 1).map((a) => a.id);
+}

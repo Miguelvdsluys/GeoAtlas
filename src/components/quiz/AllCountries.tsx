@@ -1,0 +1,123 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Timer, X, Check, Target, ChevronLeft, Trophy } from 'lucide-react';
+import { useAtlas } from '@/data/atlas';
+import { useT } from '@/i18n';
+import { useProgress } from '@/state/progress';
+import { WorldMap, type CountryMark } from '@/components/map/WorldMap';
+import { Flag } from '@/components/map/Silhouette';
+import { bestMatch } from '@/lib/fuzzy';
+import { regionPool } from '@/lib/quiz/engine';
+import { dayKey } from '@/lib/random';
+import { sfx } from '@/lib/sound';
+import { itemKey } from '@/lib/srs';
+import type { QuizConfig } from '@/lib/quiz/types';
+import type { Country } from '@/data/types';
+import { checkAchievements } from './rewards';
+import { AnimatedNumber, Confetti, ProgressBar } from '@/components/ui';
+
+const spell = (c: Country) => [c.name.nl, c.name.en, c.official.nl, c.official.en, ...c.alt];
+
+export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onExit: () => void; onRestart: (c: QuizConfig) => void }) {
+  const atlas = useAtlas();
+  const tx = useT();
+  const { t } = tx;
+  const pool = useMemo(() => regionPool(atlas, cfg), [atlas, cfg]);
+  const [named, setNamed] = useState<string[]>([]);
+  const [val, setVal] = useState('');
+  const [flash, setFlash] = useState<'ok' | 'dup' | null>(null);
+  const [left, setLeft] = useState(cfg.timeLimit || 600);
+  const [over, setOver] = useState(false);
+  const [result, setResult] = useState<{ xp: number; record: boolean } | null>(null);
+  const start = useRef(Date.now());
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (over) return;
+    const id = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(id);
+  }, [over]);
+  useEffect(() => { if (left === 0 && !over) end(); });
+
+  const onChange = (v: string) => {
+    setVal(v);
+    const m = bestMatch(v, pool, spell);
+    if (m && m.exact) {
+      if (named.includes(m.item.id)) { setFlash('dup'); return; }
+      const nn = [...named, m.item.id];
+      setNamed(nn);
+      setVal('');
+      setFlash('ok');
+      sfx.correct();
+      setTimeout(() => setFlash(null), 500);
+      if (nn.length === pool.length) end(nn);
+    }
+  };
+  const end = (list = named) => {
+    if (over) return;
+    setOver(true);
+    const st = useProgress.getState();
+    const ms = Date.now() - start.current;
+    for (const id of list) st.recordAnswer(itemKey('loc', id), { score: 1, ms: 6000, hints: 0 });
+    const xp = list.length * 4 + (list.length === pool.length ? 100 : 0);
+    const recKey = `all:${cfg.region}:${cfg.timeLimit}`;
+    const record = st.setRecord(recKey, list.length);
+    st.finishQuiz({ id: `${start.current}`, mode: 'all-countries', region: cfg.region, difficulty: cfg.difficulty, gameMode: 'time-attack', ts: Date.now(), day: dayKey(), questions: pool.length, correct: list.length, score: list.length / pool.length, points: list.length, xp, durationMs: ms, mistakes: [] });
+    st.addXp(xp);
+    checkAchievements(atlas);
+    sfx.finish();
+    setResult({ xp, record });
+  };
+
+  const marks: Record<string, CountryMark> = {};
+  named.forEach((id) => (marks[id] = 'correct'));
+  if (over) pool.filter((c) => !named.includes(c.id)).forEach((c) => (marks[c.id] = 'wrong'));
+  const missing = pool.filter((c) => !named.includes(c.id)).sort((a, b) => tx.name(a).localeCompare(tx.name(b)));
+  const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <Confetti show={!!result?.record} />
+      <div className="mb-4 flex items-center gap-3">
+        <button className="btn-ghost h-10 w-10 p-0" onClick={() => (over ? onExit() : end())} aria-label={t('quiz.stop')}><X className="h-5 w-5" /></button>
+        <div className="flex-1"><ProgressBar value={named.length / pool.length} /></div>
+        <span className="font-display text-xl font-semibold tabular-nums">{named.length}<span className="text-muted">/{pool.length}</span></span>
+        <span className={`flex items-center gap-1 font-bold tabular-nums ${left < 30 && !over ? 'text-bad' : ''}`}><Timer className="h-4 w-4" />{fmt(left)}</span>
+      </div>
+      {!over ? (
+        <div className="mx-auto mb-4 max-w-md">
+          <input ref={inputRef} autoFocus className={`input text-center text-lg transition ${flash === 'ok' ? 'border-good ring-2 ring-good/30' : flash === 'dup' ? 'border-warn' : ''}`} value={val} onChange={(e) => onChange(e.target.value)} placeholder={t('all.placeholder')} aria-label={t('all.placeholder')} autoComplete="off" spellCheck={false} />
+          <p className="mt-1.5 text-center text-xs text-muted">{flash === 'dup' ? t('all.duplicate') : t('all.help')}</p>
+          <div className="mt-2 text-center"><button className="btn-ghost text-xs" onClick={() => end()}>{t('all.stop')}</button></div>
+        </div>
+      ) : result && (
+        <div className="card card-pad mb-4 flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
+          <div className="flex-1">
+            <div className="label">{t('mode.all-countries.name')}</div>
+            <div className="h-display text-3xl">{t('all.result', { n: named.length, total: pool.length })}</div>
+            {result.record && <div className="mt-1 inline-flex items-center gap-1 text-sm font-bold text-sand"><Trophy className="h-4 w-4" />{t('quiz.newRecord')}</div>}
+          </div>
+          <div className="font-display text-3xl font-semibold text-accent">+<AnimatedNumber value={result.xp} /> XP</div>
+          <div className="flex gap-2">
+            <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('common.back')}</button>
+            {missing.length > 0 && <button className="btn-primary" onClick={() => onRestart({ ...cfg, mode: 'find-country', variant: 'default', gameMode: 'practice', focusIds: missing.map((c) => c.id), count: Math.min(20, missing.length) })}><Target className="h-4 w-4" />{t('all.practiceMissing')}</button>}
+          </div>
+        </div>
+      )}
+      <div className="h-[48vh] min-h-[300px] overflow-hidden rounded-2xl border border-line">
+        <WorldMap layer="plain" quiz={!over} marks={marks} restrict={new Set(pool.map((c) => c.id))} focusIds={cfg.region === 'world' ? null : pool.map((c) => c.id)} showLabels={over} />
+      </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="card card-pad">
+          <div className="label mb-2 flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" />{t('all.named')} ({named.length})</div>
+          <div className="flex flex-wrap gap-1.5">{named.slice().reverse().map((id) => <span key={id} className="chip"><Flag code={atlas.byId.get(id)?.cca2} className="h-3 w-4" />{tx.name(atlas.byId.get(id))}</span>)}</div>
+        </div>
+        {over && (
+          <div className="card card-pad">
+            <div className="label mb-2 flex items-center gap-1.5"><X className="h-3.5 w-3.5 text-bad" />{t('all.forgotten')} ({missing.length})</div>
+            <div className="flex flex-wrap gap-1.5">{missing.map((c) => <span key={c.id} className="chip"><Flag code={c.cca2} className="h-3 w-4" />{tx.name(c)}</span>)}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
