@@ -17,6 +17,7 @@ const Compare = lazy(() => import('@/pages/Compare'));
 const Daily = lazy(() => import('@/pages/Daily'));
 const ProgressPage = lazy(() => import('@/pages/Progress'));
 const Achievements = lazy(() => import('@/pages/Achievements'));
+const AccountPage = lazy(() => import('@/pages/Account'));
 const Settings = lazy(() => import('@/pages/Settings'));
 
 function useThemeSync() {
@@ -96,6 +97,7 @@ export default function App() {
               <Route path="/daily" element={<Daily />} />
               <Route path="/progress" element={<ProgressPage />} />
               <Route path="/achievements" element={<Achievements />} />
+              <Route path="/account" element={<AccountPage />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
