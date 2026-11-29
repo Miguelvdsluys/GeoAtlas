@@ -68,11 +68,9 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk GeoAtlas.apk
           gh release delete android-app --yes --cleanup-tag 2>/dev/null || true
+          printf 'Nieuwste testversie van de GeoAtlas Android-app (build %s, branch %s). Download GeoAtlas.apk op je telefoon en open het om te installeren.\n\nversionCode: %s\n' "$APP_VERSION_NAME" "$GITHUB_REF_NAME" "$APP_VERSION_CODE" > notes.md
           gh release create android-app GeoAtlas.apk --target "$GITHUB_SHA" --latest \
-            --title "GeoAtlas Android $APP_VERSION_NAME" \
-            --notes "Nieuwste testversie van de GeoAtlas Android-app (build $APP_VERSION_NAME, branch ${GITHUB_REF_NAME}). Download GeoAtlas.apk op je telefoon en open het om te installeren.
-
-versionCode: $APP_VERSION_CODE"
+            --title "GeoAtlas Android $APP_VERSION_NAME" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
 
