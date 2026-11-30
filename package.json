@@ -63,6 +63,7 @@
     "@types/topojson-simplify": "^3.0.3",
     "@types/topojson-specification": "^1.0.5",
     "@vitejs/plugin-react": "^4.7.0",
+    "all-the-cities": "^3.1.0",
     "autoprefixer": "^10.7.1",
     "countries-and-timezones": "^3.11.0",
     "flag-icons": "^7.6.0",

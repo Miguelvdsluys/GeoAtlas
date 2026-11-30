@@ -168,7 +168,7 @@ export const en: Dict = {
   'q.hint.continent': 'Hint: this country is in {continent}.', 'q.hint.letter': 'Hint: the answer starts with "{letter}".', 'q.hint.inCountry': 'Hint: look in {country}.', 'q.hint.near': 'Hint: near {country}.', 'q.hint.colors': 'Hint: the flag contains {colors}.',
   'q.explain.location': '{country} is in {continent} ({region}).', 'q.explain.capital': 'The capital of {country} is {capital}.', 'q.explain.multiCap': 'This country has several capitals; each of them counts as correct.',
   'q.explain.nld': 'Amsterdam is the constitutional capital; the government sits in The Hague.', 'q.explain.flag': 'This is the flag of {country} ({colors}).',
-  'q.explain.neighbors': '{country} borders: {list}.', 'q.explain.city': '{place} is in {country} and has about {pop} inhabitants (urban area).',
+  'q.explain.neighbors': '{country} borders: {list}.', 'q.explain.city': '{place} is in {country} and has about {pop} inhabitants (city proper).',
   'q.explain.feature': '{name} ({kind}) – {countries}.', 'q.explain.compare': '{a}: {va} · {b}: {vb}.', 'q.explain.landscape': 'This is {name} in {country}.',
   'q.explain.climate': 'Climate in {country}: {list}.', 'q.explain.highest': 'The highest point of {country} is {name} ({m} m).',
   'q.explain.border': 'Shortest route ({n} countries in between): {route}.', 'q.explain.mystery': 'The mystery country was {country}.',
@@ -294,7 +294,7 @@ export const en: Dict = {
   'about.answers': 'In open questions, capitalisation, accents and small typos are not marked wrong; English, Dutch, official and local names are all accepted.',
   'about.sources': 'Sources', 'about.generated': 'Database compiled on {date}. Population figures show the year of measurement.',
   'about.images': 'Landscape photos are loaded live from Wikipedia/Wikimedia Commons (free licences); the source is linked on each photo.', 'about.version': 'GeoAtlas 1.0 · works offline as an installed app (PWA).',
-  'source.boundaries': 'Boundaries', 'source.physical': 'Physical geography', 'source.countries': 'Country data', 'source.population': 'Population', 'source.climate': 'Climate', 'source.timezones': 'Time zones', 'source.flags': 'Flags', 'source.highest': 'Highest points',
+  'source.boundaries': 'Boundaries', 'source.physical': 'Physical geography', 'source.countries': 'Country data', 'source.population': 'Population', 'source.climate': 'Climate', 'source.timezones': 'Time zones', 'source.flags': 'Flags', 'source.cities': 'Cities', 'source.highest': 'Highest points',
 
   'syncErr.permission': 'Firebase denied access to your progress. Check that Firestore rules are published for the (default) database in project geoatlas-game.',
   'syncErr.auth': 'Your sign-in has expired. Sign in again and retry syncing.',

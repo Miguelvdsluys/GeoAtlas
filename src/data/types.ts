@@ -7,7 +7,7 @@ export type Lang = 'nl' | 'en';
 export interface LocalName { nl: string; en: string }
 
 export interface Capital { en: string; nl: string; alt: string[]; lat: number; lng: number; approx: boolean }
-export interface City { name: string; lat: number; lng: number; pop: number; cap: boolean }
+export interface City { name: string; nl?: string; lat: number; lng: number; pop: number; popYear?: number; popSource?: string; cap: boolean }
 export interface Landmark { wiki: string; kind: string; nl: string; en: string; lat: number; lng: number }
 
 export interface Country {

@@ -85,7 +85,7 @@ function chooseCountry(ctx: GenContext, pool: Country[], skill: string, filter?:
 }
 
 /** Distractor countries: similar ones (same continent / neighbours) at higher difficulty. */
-function distractors(ctx: GenContext, correct: Country, n: number, filter?: (c: Country) => boolean): Country[] {
+function distractors(ctx: GenContext, correct: Country, n: number, filter?: (c: Country) => boolean, labelOf?: (c: Country) => string): Country[] {
   const { atlas, cfg, rng } = ctx;
   const base = atlas.playable.filter((c) => c.id !== correct.id && (!filter || filter(c)));
   const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
@@ -96,9 +96,13 @@ function distractors(ctx: GenContext, correct: Country, n: number, filter?: (c: 
   else pool = shuffle(sameCont.length >= n ? sameCont : base, rng);
   if (cfg.difficulty === 'beginner') pool = pool.sort((a, b) => fame(b) - fame(a)).slice(0, Math.max(n * 3, 8));
   const out: Country[] = [];
+  // never show two options with the same text (e.g. Mont Nimba is the highest point of both Guinea and Ivory Coast)
+  const labels = new Set(labelOf ? [labelOf(correct).toLowerCase()] : []);
   for (const c of [...shuffle(pool, rng), ...shuffle(base, rng)]) {
     if (out.length >= n) break;
-    if (!out.includes(c)) out.push(c);
+    if (out.includes(c)) continue;
+    if (labelOf) { const l = labelOf(c).toLowerCase(); if (labels.has(l)) continue; labels.add(l); }
+    out.push(c);
   }
   return out;
 }
@@ -184,7 +188,7 @@ const capitals: Gen = (ctx, pool) => {
     };
     return q;
   }
-  const ds = distractors(ctx, c, optionCount(cfg) - 1, withCap);
+  const ds = distractors(ctx, c, optionCount(cfg) - 1, withCap, (x) => tx.capital(x.capitals[0]));
   const q: ChoiceQ = {
     id: nid('cap'), kind: 'choice', skill: 'cap', items: [itemKey('cap', c.id)], prompt: { type: 'flag', code: c.cca2 },
     title: tx.t('q.capOf', { country: tx.name(c) }), answer: c.id, optionStyle: 'text',
@@ -257,15 +261,17 @@ const pinpoint: Gen = (ctx, pool) => {
     const cities = variant === 'capitals'
       ? pool.flatMap((c) => c.capitals.map((cap) => ({ c, x: { name: tx.capital(cap), lat: cap.lat, lng: cap.lng, pop: c.cities.find((ci) => ci.cap)?.pop ?? 0 } })))
       : pool.flatMap((c) => c.cities.filter((x) => x.pop >= minPop).map((x) => ({ c, x })));
-    const cands = cities.filter(({ x, c }) => !ctx.used.has(`pin:${c.id}:${x.name}`));
+    const placeKey = (x: { lat: number; lng: number }) => `pin:${Math.round(x.lat * 4)}:${Math.round(x.lng * 4)}`;
+    const cands = cities.filter(({ x }) => !ctx.used.has(placeKey(x)));
     if (!cands.length) return null;
     const { c, x } = pick(cands, rng);
-    ctx.used.add(`pin:${c.id}:${x.name}`);
+    ctx.used.add(placeKey(x));
+    const placeName = 'nl' in x && x.nl && tx.lang === 'nl' ? String(x.nl) : x.name;
     const q: MapPointQ = {
       id: nid('pin'), kind: 'map-point', skill: 'pin', items: [`pin:city:${c.id}:${x.name}`],
-      title: tx.t('q.pinCity', { place: x.name, country: tx.name(c) }), target: { lng: x.lng, lat: x.lat, name: `${x.name} (${tx.name(c)})` },
+      title: tx.t('q.pinCity', { place: placeName, country: tx.name(c) }), target: { lng: x.lng, lat: x.lat, name: `${placeName} (${tx.name(c)})` },
       tolerance: 50, pointScore: true, hint: tx.t('q.hint.inCountry', { country: tx.name(c) }),
-      explain: variant === 'capitals' ? tx.t('q.explain.capital', { capital: x.name, country: tx.name(c) }) : tx.t('q.explain.city', { place: x.name, country: tx.name(c), pop: tx.compact(x.pop) }),
+      explain: variant === 'capitals' ? tx.t('q.explain.capital', { capital: placeName, country: tx.name(c) }) : tx.t('q.explain.city', { place: placeName, country: tx.name(c), pop: tx.compact(x.pop) }),
     };
     return q;
   }
@@ -377,7 +383,7 @@ const physical: Gen = (ctx, pool) => {
   if (topic === 'highest') {
     const c = chooseCountry(ctx, pool, 'fact-high', (x) => !!x.highest);
     if (!c) return null;
-    const ds = distractors(ctx, c, optionCount(cfg) - 1, (x) => !!x.highest && x.highest.name !== c.highest!.name);
+    const ds = distractors(ctx, c, optionCount(cfg) - 1, (x) => !!x.highest, (x) => x.highest!.name);
     const q: ChoiceQ = {
       id: nid('high'), kind: 'choice', skill: 'fact', items: [itemKey('fact', c.id)], prompt: { type: 'flag', code: c.cca2 },
       title: tx.t('q.highest', { country: tx.name(c) }), answer: c.id, optionStyle: 'text',

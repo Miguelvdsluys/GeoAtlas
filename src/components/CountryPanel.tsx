@@ -178,7 +178,7 @@ export function CountryPanel({ id, actions, onScrollTop, compact = false }: { id
               {meaning && <p className="mt-1">{meaning[lang]}</p>}
             </div>
           </div>
-          {c.cities.length > 0 && <Group label={t('panel.cities')}>{c.cities.map((ci) => <Chip key={ci.name} onClick={() => actions.onPoint(ci.lng, ci.lat, ci.name)}><MapPin className="h-3 w-3" />{ci.name}{ci.pop ? <span className="font-normal text-faint">{tx.compact(ci.pop)}</span> : null}</Chip>)}</Group>}
+          {c.cities.length > 0 && <Group label={t('panel.cities')}>{c.cities.map((ci) => <Chip key={ci.name} title={ci.popYear ? `${ci.popSource} ${ci.popYear}` : 'GeoNames'} onClick={() => actions.onPoint(ci.lng, ci.lat, tx.city(ci))}><MapPin className="h-3 w-3" />{tx.city(ci)}{ci.pop ? <span className="font-normal text-faint">{tx.compact(ci.pop)}</span> : null}</Chip>)}</Group>}
           {rel.length > 0 && (
             <Group label={t('panel.relative')}>
               {rel.map((r) => <Chip key={r.id} onClick={() => actions.onSelectCountry(r.id)}><Navigation className="h-3 w-3" style={{ transform: `rotate(${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].indexOf(r.dir) * 45}deg)` }} />{t('panel.dirOf', { country: name(atlas.byId.get(r.id)), dir: t(`dir.${r.dir}` as never) })}</Chip>)}

@@ -97,8 +97,8 @@ export default function Atlas() {
     for (const c of suggest(q, atlas.countries.filter((x) => x.status !== 'special'), (c) => [c.name.nl, c.name.en, ...c.alt], 6)) out.push({ type: 'country', id: c.id, label: name(c), sub: tx.continent(c.continent), flag: c.cca2 });
     const caps = suggest(q, atlas.playable.flatMap((c) => c.capitals.map((cap) => ({ c, cap }))), ({ cap }) => [cap.nl, cap.en, ...cap.alt], 4);
     for (const { c, cap } of caps) out.push({ type: 'capital', id: c.id, label: tx.capital(cap), sub: t('atlas.capitalOf', { country: name(c) }), lng: cap.lng, lat: cap.lat });
-    const cities = suggest(q, atlas.countries.flatMap((c) => c.cities.filter((ci) => !ci.cap).map((ci) => ({ c, ci }))), ({ ci }) => [ci.name], 4);
-    for (const { c, ci } of cities) out.push({ type: 'city', id: c.id, label: ci.name, sub: name(c), lng: ci.lng, lat: ci.lat });
+    const cities = suggest(q, atlas.countries.flatMap((c) => c.cities.filter((ci) => !ci.cap).map((ci) => ({ c, ci }))), ({ ci }) => [ci.name, ci.nl ?? ''], 4);
+    for (const { c, ci } of cities) out.push({ type: 'city', id: c.id, label: tx.city(ci), sub: name(c), lng: ci.lng, lat: ci.lat });
     for (const f of suggest(q, atlas.features, (f) => [f.name.nl, f.name.en], 6)) out.push({ type: 'feature', f, label: tx.fname(f), sub: tx.kind(f.kind) });
     return out.slice(0, 14);
   }, [q, atlas, name, tx, t]);

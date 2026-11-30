@@ -170,7 +170,7 @@ export const nl = {
   'q.hint.continent': 'Tip: dit land ligt in {continent}.', 'q.hint.letter': 'Tip: het antwoord begint met een "{letter}".', 'q.hint.inCountry': 'Tip: zoek in {country}.', 'q.hint.near': 'Tip: in de buurt van {country}.', 'q.hint.colors': 'Tip: de vlag bevat {colors}.',
   'q.explain.location': '{country} ligt in {continent} ({region}).', 'q.explain.capital': 'De hoofdstad van {country} is {capital}.', 'q.explain.multiCap': 'Dit land heeft meerdere hoofdsteden; elk daarvan wordt goed gerekend.',
   'q.explain.nld': 'Amsterdam is de grondwettelijke hoofdstad; de regering zetelt in Den Haag.', 'q.explain.flag': 'Dit is de vlag van {country} ({colors}).',
-  'q.explain.neighbors': '{country} grenst aan: {list}.', 'q.explain.city': '{place} ligt in {country} en heeft circa {pop} inwoners (stedelijk gebied).',
+  'q.explain.neighbors': '{country} grenst aan: {list}.', 'q.explain.city': '{place} ligt in {country} en heeft circa {pop} inwoners (de stad zelf, zonder omliggende regio).',
   'q.explain.feature': '{name} ({kind}) – {countries}.', 'q.explain.compare': '{a}: {va} · {b}: {vb}.', 'q.explain.landscape': 'Dit is {name} in {country}.',
   'q.explain.climate': 'Klimaat in {country}: {list}.', 'q.explain.highest': 'Het hoogste punt van {country} is {name} ({m} m).',
   'q.explain.border': 'Kortste route ({n} tussenlanden): {route}.', 'q.explain.mystery': 'Het gezochte land was {country}.',
@@ -303,7 +303,7 @@ export const nl = {
   'about.answers': 'Bij open vragen worden hoofdletters, accenten en kleine typefouten niet fout gerekend; ook Engelse, Nederlandse, officiële en lokale namen worden geaccepteerd.',
   'about.sources': 'Bronnen', 'about.generated': 'Database samengesteld op {date}. Inwoneraantallen tonen het jaar van de meting.',
   'about.images': 'Landschapsfoto’s worden live geladen van Wikipedia/Wikimedia Commons (vrije licenties); de bron staat bij elke foto.', 'about.version': 'GeoAtlas 1.0 · werkt offline als geïnstalleerde app (PWA).',
-  'source.boundaries': 'Landsgrenzen', 'source.physical': 'Fysieke geografie', 'source.countries': 'Landgegevens', 'source.population': 'Inwoners', 'source.climate': 'Klimaat', 'source.timezones': 'Tijdzones', 'source.flags': 'Vlaggen', 'source.highest': 'Hoogste punten',
+  'source.boundaries': 'Landsgrenzen', 'source.physical': 'Fysieke geografie', 'source.countries': 'Landgegevens', 'source.population': 'Inwoners', 'source.climate': 'Klimaat', 'source.timezones': 'Tijdzones', 'source.flags': 'Vlaggen', 'source.cities': 'Steden', 'source.highest': 'Hoogste punten',
 
   'syncErr.permission': 'Firebase weigert toegang tot je voortgang. Controleer of de Firestore-regels zijn gepubliceerd voor de database (default) in project geoatlas-game.',
   'syncErr.auth': 'Je aanmelding is verlopen. Log opnieuw in en probeer nogmaals te synchroniseren.',
