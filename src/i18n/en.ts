@@ -122,7 +122,7 @@ export const en: Dict = {
   'mode.capitals.name': 'Capitals', 'mode.capitals.desc': 'Capital for country, country for capital, pin capitals on the map or match them.',
   'mode.flags.name': 'Flags', 'mode.flags.desc': 'Identify the country from its flag – or choose the right flag for a country.',
   'mode.silhouettes.name': 'Country silhouettes', 'mode.silhouettes.desc': 'Only the outline of a country, without names or neighbours. Advanced players get rotated shapes.',
-  'mode.neighbors.name': 'Neighbours', 'mode.neighbors.desc': 'Name or click every country bordering a given country.',
+  'mode.neighbors.name': 'Neighbours', 'mode.neighbors.desc': 'Name every country bordering a given country. You type them yourself; the map shows the ones you have found.',
   'mode.pinpoint.name': 'Pinpoint', 'mode.pinpoint.desc': 'Drop a pin on a city, mountain, lake or river. The closer, the more points.',
   'mode.higher-lower.name': 'Higher or lower', 'mode.higher-lower.desc': 'Which country has more people, a larger area or a higher mountain?',
   'mode.landscape.name': 'Guess the landscape', 'mode.landscape.desc': 'A real photo of a famous landscape. Which country was it taken in?',

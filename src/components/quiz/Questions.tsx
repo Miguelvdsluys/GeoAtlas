@@ -292,10 +292,10 @@ export function NeighborsQuestion({ q, onAnswer, answered }: QProps<NeighborsQ>)
       if (f.length === q.answer.length) finish(f, wrong);
     } else setWrong((w) => [...w, id]);
   };
-  const marks: Record<string, CountryMark> = { [q.country]: 'start' };
+  const marks: Record<string, CountryMark> = { [q.country]: 'end' }; // distinct (orange) from found neighbours (green)
   found.forEach((id) => (marks[id] = 'correct'));
   wrong.forEach((id) => (marks[id] = 'wrong'));
-  if (done) q.answer.filter((id) => !found.includes(id)).forEach((id) => (marks[id] = 'target'));
+  if (done) q.answer.filter((id) => !found.includes(id)).forEach((id) => (marks[id] = 'hint'));
   const remaining = q.answer.length - found.length;
   return (
     <div className="space-y-3">
@@ -306,10 +306,11 @@ export function NeighborsQuestion({ q, onAnswer, answered }: QProps<NeighborsQ>)
         </div>
         {!done && <button type="button" className="btn-secondary px-3 py-1.5 text-xs" onClick={() => finish()}><FlagIcon className="h-4 w-4" />{tx.t('quiz.done')}</button>}
       </div>
+      {!done && <div className="mx-auto max-w-md"><CountryInput autoFocus onPick={(c) => add(c.id)} placeholder={tx.t('quiz.typeNeighbor')} exclude={new Set([...found, ...wrong, q.country])} /></div>}
       <div className={`overflow-hidden rounded-2xl border border-line ${MAP_H}`}>
-        <WorldMap layer="plain" quiz marks={marks} onCountryClick={add} focusIds={[q.country, ...q.answer]} showLabels={false} />
+        {/* Not clickable on purpose: tapping the countries next to the highlighted one would give the answers away. */}
+        <WorldMap layer="plain" quiz marks={marks} focusIds={[q.country, ...q.answer]} showLabels={false} />
       </div>
-      {!done && <div className="mx-auto max-w-md"><CountryInput onPick={(c) => add(c.id)} placeholder={tx.t('quiz.typeNeighbor')} exclude={new Set([...found, ...wrong, q.country])} /></div>}
       {(found.length > 0 || wrong.length > 0) && (
         <div className="flex flex-wrap gap-1.5">
           {found.map((id) => <span key={id} className="chip border-good/40 bg-good/10 text-good"><Flag code={atlas.byId.get(id)?.cca2} className="h-3 w-4" />{tx.name(atlas.byId.get(id))}</span>)}

@@ -124,7 +124,7 @@ export const nl = {
   'mode.capitals.name': 'Hoofdsteden', 'mode.capitals.desc': 'Hoofdstad bij land, land bij hoofdstad, hoofdsteden aanwijzen op de kaart of koppelen.',
   'mode.flags.name': 'Vlaggen', 'mode.flags.desc': 'Herken het land bij een vlag – of kies de juiste vlag bij een land.',
   'mode.silhouettes.name': 'Landsilhouetten', 'mode.silhouettes.desc': 'Alleen de omtrek van een land, zonder namen of buren. Gevorderden krijgen gedraaide silhouetten.',
-  'mode.neighbors.name': 'Buurlanden', 'mode.neighbors.desc': 'Benoem of klik alle landen die aan een gegeven land grenzen.',
+  'mode.neighbors.name': 'Buurlanden', 'mode.neighbors.desc': 'Noem alle landen die aan een gegeven land grenzen. Je typt ze zelf in; de kaart toont welke je al hebt gevonden.',
   'mode.pinpoint.name': 'Pinpoint', 'mode.pinpoint.desc': 'Plaats een speld op de kaart bij een stad, berg, meer of rivier. Hoe dichterbij, hoe meer punten.',
   'mode.higher-lower.name': 'Groter of kleiner', 'mode.higher-lower.desc': 'Welk land heeft meer inwoners, een grotere oppervlakte of een hogere berg?',
   'mode.landscape.name': 'Raad het landschap', 'mode.landscape.desc': 'Een echte foto van een bekend landschap. In welk land is hij genomen?',
