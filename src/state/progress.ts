@@ -101,10 +101,11 @@ export const useProgress = create<ProgressData & ProgressActions>()(
       }),
       finishQuiz: (r) => {
         const s = get();
-        const recKey = `quiz:${r.mode}:${r.region}:${r.difficulty}:${r.gameMode}`;
+        const recKey = recordKey(r.mode, r.region, r.difficulty, r.gameMode);
         const prev = s.records[recKey]?.value ?? null;
         const value = r.points;
-        const newRecord = r.questions > 0 && value > 0 && (prev === null || value > prev);
+        // practice rounds (with hints) never count as records
+        const newRecord = r.gameMode !== 'practice' && r.questions > 0 && value > 0 && (prev === null || value > prev);
         const today = r.day;
         const d = { ...(s.activity[today] || emptyDay()) };
         d.quizzes += 1;
@@ -203,4 +204,27 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     session: a.session ?? b.session,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
+}
+
+/**
+ * Smaller copy of the progress for cloud sync (one Firestore document, max ~900 KB by our rules):
+ * rounds numbers, keeps the 150 most recent quizzes and only the mistakes of the 20 most recent.
+ * Local progress on the device is never trimmed.
+ */
+export function compactForSync(p: ProgressData, maxBytes = 850_000): string {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const items: ProgressData['items'] = {};
+  for (const [k, v] of Object.entries(p.items)) items[k] = { ...v, ef: r2(v.ef), iv: r2(v.iv), hist: v.hist.map(r2) };
+  let keep = 150;
+  for (;;) {
+    const quizzes = p.quizzes.slice(0, keep).map((q, i) => (i < 20 ? q : { ...q, mistakes: [] }));
+    const json = JSON.stringify({ ...p, items, quizzes, mistakes: p.mistakes.slice(0, 100) });
+    if (json.length <= maxBytes || keep === 0) return json;
+    keep = Math.floor(keep / 2);
+  }
+}
+
+/** Record bucket for a quiz; "beat your record" competes with normal play. */
+export function recordKey(mode: string, region: string, difficulty: string, gameMode: string): string {
+  return `quiz:${mode}:${region}:${difficulty}:${gameMode === 'record' ? 'normal' : gameMode}`;
 }

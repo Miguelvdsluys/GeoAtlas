@@ -15,6 +15,7 @@ export const CAPITAL_NL = {
 };
 // Extra accepted spellings for capitals (lower-case comparison happens at runtime).
 export const CAPITAL_ALT = {
+  Copenhagen: ['København', 'Kopenhagen'], "St. George's": ["Saint George's"], Reykjavik: ['Reykjavík'],
   Kyiv: ['Kiev', 'Kiew'], Beijing: ['Beijing', 'Peking'], 'Ulan Bator': ['Ulaanbaatar', 'Oelan Bator'],
   'Washington, D.C.': ['Washington', 'Washington DC'], 'Mexico City': ['Mexico', 'Ciudad de México'],
   Amsterdam: ['Den Haag'], Sucre: ['La Paz'], 'Sri Jayawardenepura Kotte': ['Kotte', 'Colombo'],

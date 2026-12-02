@@ -8,8 +8,10 @@ const auth = vi.hoisted(() => ({
   signUp: vi.fn().mockResolvedValue(undefined),
   signInGoogle: vi.fn().mockResolvedValue(undefined),
   resetPassword: vi.fn().mockResolvedValue(undefined),
+  init: vi.fn(),
 }));
 vi.mock('@/state/auth', () => ({ cloudEnabled: true, useAuth: () => auth }));
+vi.mock('@/lib/native', () => ({ isNative: false, nativeGoogleAvailable: false, platform: 'web', openExternal: () => {} }));
 beforeEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('account access', () => {

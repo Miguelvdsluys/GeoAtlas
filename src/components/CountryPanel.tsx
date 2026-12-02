@@ -12,7 +12,7 @@ import { FLAG_MEANINGS } from '@/data/curated';
 import { Flag, Silhouette } from './map/Silhouette';
 import { WikiImage } from './quiz/WikiImage';
 import { Ring } from './ui';
-import { quizUrl } from '@/pages/Quizzes';
+import { quizUrl } from '@/lib/quiz/url';
 import { MASTERY_COLORS } from '@/lib/mapUtil';
 
 export interface PanelActions {
@@ -44,7 +44,7 @@ function Chip({ children, onClick, title }: { children: ReactNode; onClick?: () 
   ) : <span className="chip">{children}</span>;
 }
 
-export function CountryPanel({ id, actions }: { id: string; actions: PanelActions }) {
+export function CountryPanel({ id, actions, onScrollTop, compact = false }: { id: string; actions: PanelActions; onScrollTop?: (top: number) => void; compact?: boolean }) {
   const atlas = useAtlas();
   const tx = useT();
   const { t, name, lang } = tx;
@@ -78,7 +78,7 @@ export function CountryPanel({ id, actions }: { id: string; actions: PanelAction
 
   return (
     <article className="flex h-full flex-col" aria-label={name(c)}>
-      <div className="relative h-44 shrink-0 overflow-hidden bg-navy sm:h-52">
+      <div className={`relative shrink-0 overflow-hidden bg-navy transition-[height] duration-300 ${compact ? 'h-24' : 'h-44 sm:h-52'}`}>
         {landmark ? (
           <WikiImage key={landmark.wiki} title={landmark.wiki} className="h-full w-full" alt={lang === 'nl' ? landmark.nl : landmark.en} fallback={hero} />
         ) : hero}
@@ -93,7 +93,7 @@ export function CountryPanel({ id, actions }: { id: string; actions: PanelAction
         </div>
       </div>
 
-      <div className="thin-scroll flex-1 overflow-y-auto">
+      <div className="thin-scroll flex-1 overflow-y-auto overscroll-contain" onScroll={onScrollTop ? (e) => onScrollTop(e.currentTarget.scrollTop) : undefined}>
         <div className="flex items-center gap-4 px-5 py-4">
           <Ring value={m.value} size={58} stroke={6} color={MASTERY_COLORS[m.level]}><span className="text-xs font-bold">{m.attempts ? `${Math.round(m.value * 100)}%` : '—'}</span></Ring>
           <div className="min-w-0 flex-1">
@@ -178,7 +178,7 @@ export function CountryPanel({ id, actions }: { id: string; actions: PanelAction
               {meaning && <p className="mt-1">{meaning[lang]}</p>}
             </div>
           </div>
-          {c.cities.length > 0 && <Group label={t('panel.cities')}>{c.cities.map((ci) => <Chip key={ci.name} onClick={() => actions.onPoint(ci.lng, ci.lat, ci.name)}><MapPin className="h-3 w-3" />{ci.name}{ci.pop ? <span className="font-normal text-faint">{tx.compact(ci.pop)}</span> : null}</Chip>)}</Group>}
+          {c.cities.length > 0 && <Group label={t('panel.cities')}>{c.cities.map((ci) => <Chip key={ci.name} title={ci.popYear ? `${ci.popSource} ${ci.popYear}` : 'GeoNames'} onClick={() => actions.onPoint(ci.lng, ci.lat, tx.city(ci))}><MapPin className="h-3 w-3" />{tx.city(ci)}{ci.pop ? <span className="font-normal text-faint">{tx.compact(ci.pop)}</span> : null}</Chip>)}</Group>}
           {rel.length > 0 && (
             <Group label={t('panel.relative')}>
               {rel.map((r) => <Chip key={r.id} onClick={() => actions.onSelectCountry(r.id)}><Navigation className="h-3 w-3" style={{ transform: `rotate(${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].indexOf(r.dir) * 45}deg)` }} />{t('panel.dirOf', { country: name(atlas.byId.get(r.id)), dir: t(`dir.${r.dir}` as never) })}</Chip>)}

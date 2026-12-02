@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { nl, type Dict } from './nl';
 import { en } from './en';
 import { useSettings } from '@/state/settings';
-import type { Capital, Continent, Country, Lang, PhysFeature } from '@/data/types';
+import type { Capital, City, Continent, Country, Lang, PhysFeature } from '@/data/types';
 
 export type TKey = keyof Dict;
 const DICTS: Record<Lang, Dict> = { nl, en };
@@ -31,6 +31,7 @@ export function makeT(lang: Lang) {
       t, lang, locale,
       name: (c: Country | undefined | null) => (c ? c.name[lang] : ''),
       official: (c: Country) => c.official[lang],
+      city: (ci: City) => (lang === 'nl' && ci.nl ? ci.nl : ci.name),
       capital: (cap: Capital | undefined) => (cap ? cap[lang] : '—'),
       capitals: (c: Country) => c.capitals.map((x) => x[lang]).join(', ') || '—',
       fname: (f: PhysFeature | undefined | null) => (f ? f.name[lang] : ''),

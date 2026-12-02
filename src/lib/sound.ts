@@ -1,4 +1,5 @@
 import { useSettings } from '@/state/settings';
+import { haptic } from './native';
 
 let ctx: AudioContext | null = null;
 function tone(freqs: number[], dur = 0.12, type: OscillatorType = 'sine', gain = 0.05) {
@@ -19,8 +20,8 @@ function tone(freqs: number[], dur = 0.12, type: OscillatorType = 'sine', gain =
   } catch { /* audio unavailable */ }
 }
 export const sfx = {
-  correct: () => tone([660, 880], 0.11, 'sine'),
-  wrong: () => tone([220, 180], 0.16, 'triangle', 0.04),
+  correct: () => { tone([660, 880], 0.11, 'sine'); void haptic('success'); },
+  wrong: () => { tone([220, 180], 0.16, 'triangle', 0.04); void haptic('error'); },
   finish: () => tone([523, 659, 784, 1046], 0.13, 'sine'),
-  unlock: () => tone([784, 988, 1175], 0.14, 'triangle', 0.05),
+  unlock: () => { tone([784, 988, 1175], 0.14, 'triangle', 0.05); void haptic('light'); },
 };

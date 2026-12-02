@@ -26,7 +26,8 @@ export interface MapMarker {
 }
 export interface MapLine { from: [number, number]; to: [number, number]; color?: string; dashed?: boolean }
 export interface MapHandle {
-  flyTo: (ids: string[] | null, opts?: { maxZoom?: number; duration?: number; padRight?: number }) => void;
+  flyTo: (ids: string[] | null, opts?: { maxZoom?: number; duration?: number; padRight?: number; padBottom?: number }) => void;
+  flyToPoints: (pts: [number, number][], opts?: { maxZoom?: number; duration?: number }) => void;
   flyToPoint: (lng: number, lat: number, k?: number) => void;
   reset: () => void;
   zoomBy: (f: number) => void;
@@ -58,6 +59,14 @@ export interface WorldMapProps {
   className?: string;
   ariaLabel?: string;
   children?: ReactNode;
+}
+
+const PATH_CACHE = new Map<string, { atlas: object; paths: Projected[] }>();
+const COLORING = new WeakMap<object, Map<string, number>>();
+function cachedColoring(atlas: ReturnType<typeof useAtlas>) {
+  let c = COLORING.get(atlas);
+  if (!c) { c = politicalColoring(atlas.countries); COLORING.set(atlas, c); }
+  return c;
 }
 
 interface Projected { id: string; d: string; cx: number; cy: number; areaPx: number; small: boolean; playable: boolean }
@@ -153,17 +162,25 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
 
   const paths = useMemo<Projected[]>(() => {
     if (!path) return [];
-    return atlas.shapes.map((s) => {
+    // Projecting ~250 detailed countries is the most expensive step; it is cached per projection + size so
+    // remounting a map (e.g. every quiz question) costs nothing.
+    const key = `${projId}:${w}x${h}`;
+    const hit = PATH_CACHE.get(key);
+    if (hit && hit.atlas === atlas) return hit.paths;
+    const res = atlas.shapes.map((s) => {
       const c = atlas.byId.get(s.id);
       const focus = focusGeometry(s);
       const [cx, cy] = path.centroid(focus);
       const areaPx = path.area(focus);
       return { id: s.id, d: path(s) || '', cx, cy, areaPx, small: (c?.area ?? Infinity) < 3000 || areaPx < 2, playable: !!c?.sovereign };
     }).filter((p) => p.d);
-  }, [atlas, path]);
+    PATH_CACHE.set(key, { atlas, paths: res });
+    if (PATH_CACHE.size > 8) PATH_CACHE.delete(PATH_CACHE.keys().next().value!);
+    return res;
+  }, [atlas, path, projId, w, h]);
   const pathById = useMemo(() => new Map(paths.map((p) => [p.id, p])), [paths]);
 
-  const coloring = useMemo(() => politicalColoring(atlas.countries), [atlas]);
+  const coloring = useMemo(() => cachedColoring(atlas), [atlas]);
   const fillFn = useMemo(() => {
     const masteryCache = new Map<string, number>();
     if (items) for (const c of atlas.playable) masteryCache.set(c.id, countryMastery(items, c.id).level);
@@ -190,6 +207,18 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
     };
   }, [atlas, layer, fills, coloring, items]);
 
+  // On tall, narrow containers (phones) start zoomed in so the map fills the height.
+  const baseTransform = useMemo(() => {
+    if (!projection || !path || !w || !h || h < w * 0.75) return zoomIdentity;
+    let y0: number, y1: number;
+    if (projId === 'mercator') { y0 = projection([0, 82])![1]; y1 = projection([0, -58])![1]; }
+    else [[, y0], [, y1]] = path.bounds({ type: 'Sphere' });
+    const k0 = Math.min(3.2, (h * 0.96) / Math.max(1, y1 - y0));
+    if (k0 <= 1.05) return zoomIdentity;
+    const c = projection([15, 20])!;
+    return zoomIdentity.translate(w / 2, h / 2).scale(k0).translate(-c[0], -(y0 + y1) / 2);
+  }, [projection, path, w, h, projId]);
+
   // ---- zoom ---------------------------------------------------------------------------------
   useEffect(() => {
     const svg = svgRef.current;
@@ -209,34 +238,54 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
     const sel = select(svg);
     sel.call(z);
     if (!interactive) sel.on('dblclick.zoom', null);
-    sel.call(z.transform, transformRef.current);
+    const cur = transformRef.current;
+    sel.call(z.transform, cur.k === 1 && cur.x === 0 && cur.y === 0 ? baseTransform : cur);
     return () => { sel.on('.zoom', null); };
-  }, [w, h, interactive]);
+  }, [w, h, interactive, baseTransform]);
 
   const dur = reduced ? 0 : 750;
-  const flyTo = useCallback((ids: string[] | null, opts: { maxZoom?: number; duration?: number; padRight?: number } = {}) => {
+  type FlyOpts = { maxZoom?: number; duration?: number; padRight?: number; padBottom?: number };
+  /** Animate so that the projected box [x0,y0]-[x1,y1] fits the free part of the map. */
+  const fitBox = useCallback((x0: number, y0: number, x1: number, y1: number, opts: FlyOpts) => {
     const svg = svgRef.current, z = zoomRef.current;
-    if (!svg || !z || !path) return;
-    let tr = zoomIdentity;
-    if (ids && ids.length) {
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const id of ids) {
-        const s = atlas.shapeById.get(id);
-        if (!s) continue;
-        const [[a, b], [c, d]] = path.bounds(focusGeometry(s));
-        x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d);
-      }
-      if (Number.isFinite(x0)) {
-        const pad = 0.12;
-        const bw = Math.max(x1 - x0, 4), bh = Math.max(y1 - y0, 4);
-        const pr = opts.padRight && w > 900 ? opts.padRight : 0;
-        const ew = w - pr;
-        const scale = Math.max(1, Math.min(opts.maxZoom ?? focusMaxZoom, (1 - pad * 2) / Math.max(bw / ew, bh / h)));
-        tr = zoomIdentity.translate(ew / 2, h / 2).scale(scale).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
-      }
+    if (!svg || !z) return;
+    let tr = baseTransform;
+    if (Number.isFinite(x0)) {
+      const pad = 0.12;
+      const bw = Math.max(x1 - x0, 4), bh = Math.max(y1 - y0, 4);
+      const pr = opts.padRight && w > 900 ? opts.padRight : 0;
+      const pb = opts.padBottom ? Math.min(opts.padBottom, h * 0.7) : 0;
+      const ew = w - pr, eh = h - pb;
+      const scale = Math.max(1, Math.min(opts.maxZoom ?? focusMaxZoom, (1 - pad * 2) / Math.max(bw / ew, bh / eh)));
+      tr = zoomIdentity.translate(ew / 2, eh / 2).scale(scale).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
     }
     select(svg).transition().duration(opts.duration ?? dur).call(z.transform, tr);
-  }, [atlas, path, w, h, dur, focusMaxZoom]);
+  }, [w, h, dur, focusMaxZoom, baseTransform]);
+
+  const flyTo = useCallback((ids: string[] | null, opts: FlyOpts = {}) => {
+    if (!path) return;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const id of ids ?? []) {
+      const s = atlas.shapeById.get(id);
+      if (!s) continue;
+      const [[a, b], [c, d]] = path.bounds(focusGeometry(s));
+      x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d);
+    }
+    fitBox(x0, y0, x1, y1, opts);
+  }, [atlas, path, fitBox]);
+
+  /** Frame a set of [lng, lat] points (e.g. a pinpoint guess and the answer). */
+  const flyToPoints = useCallback((pts: [number, number][], opts: FlyOpts = {}) => {
+    if (!projection) return;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const ll of pts) {
+      const p = projection(ll);
+      if (!p) continue;
+      x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]);
+    }
+    const m = 18; // keep pins away from the edges
+    fitBox(x0 - m, y0 - m, x1 + m, y1 + m, { maxZoom: 6, ...opts });
+  }, [projection, fitBox]);
 
   const flyToPoint = useCallback((lng: number, lat: number, kk = 5) => {
     const svg = svgRef.current, z = zoomRef.current;
@@ -247,10 +296,10 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
   }, [projection, w, h, dur]);
 
   useImperativeHandle(ref, () => ({
-    flyTo, flyToPoint,
+    flyTo, flyToPoint, flyToPoints,
     reset: () => flyTo(null),
     zoomBy: (f: number) => { const svg = svgRef.current, z = zoomRef.current; if (svg && z) select(svg).transition().duration(reduced ? 0 : 300).call(z.scaleBy, f); },
-  }), [flyTo, flyToPoint, reduced]);
+  }), [flyTo, flyToPoint, flyToPoints, reduced]);
 
   const focusKey = focusIds?.join(',') ?? '';
   useEffect(() => {
@@ -464,7 +513,7 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
             {smallNodes.map((p) => (
               <circle
                 key={`s-${p.id}`}
-                cx={p.cx} cy={p.cy} r={4.5 * inv}
+                cx={p.cx} cy={p.cy} r={(w < 600 ? 3 : 4.5) * inv}
                 className={`small-country${marks?.[p.id] ? ` mark-${marks[p.id]}` : ''}${selected === p.id ? ' is-selected' : ''}`}
                 fill={marks?.[p.id] ? MARK_FILL[marks[p.id]] : fillFn(p.id)}
                 onPointerEnter={(e) => onEnter(p.id, e)}

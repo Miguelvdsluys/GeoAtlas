@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Timer, X, Check, Target, ChevronLeft, Trophy } from 'lucide-react';
+import { useGameScreen } from '@/hooks/useGameScreen';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
@@ -27,6 +28,7 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
   const [flash, setFlash] = useState<'ok' | 'dup' | null>(null);
   const [left, setLeft] = useState(cfg.timeLimit || 600);
   const [over, setOver] = useState(false);
+  useGameScreen(!over);
   const [result, setResult] = useState<{ xp: number; record: boolean } | null>(null);
   const start = useRef(Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
@@ -68,14 +70,19 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
     setResult({ xp, record });
   };
 
-  const marks: Record<string, CountryMark> = {};
-  named.forEach((id) => (marks[id] = 'correct'));
-  if (over) pool.filter((c) => !named.includes(c.id)).forEach((c) => (marks[c.id] = 'wrong'));
+  const marks = useMemo(() => {
+    const m: Record<string, CountryMark> = {};
+    named.forEach((id) => (m[id] = 'correct'));
+    if (over) pool.filter((c) => !named.includes(c.id)).forEach((c) => (m[c.id] = 'wrong'));
+    return m;
+  }, [named, over, pool]);
+  const restrict = useMemo(() => new Set(pool.map((c) => c.id)), [pool]);
+  const focus = useMemo(() => (cfg.region === 'world' ? null : pool.map((c) => c.id)), [cfg.region, pool]);
   const missing = pool.filter((c) => !named.includes(c.id)).sort((a, b) => tx.name(a).localeCompare(tx.name(b)));
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="all-countries-game mx-auto max-w-6xl">
       <Confetti show={!!result?.record} />
       <div className="mb-4 flex items-center gap-3">
         <button className="btn-ghost h-10 w-10 p-0" onClick={() => (over ? onExit() : end())} aria-label={t('quiz.stop')}><X className="h-5 w-5" /></button>
@@ -103,8 +110,8 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
           </div>
         </div>
       )}
-      <div className="h-[48vh] min-h-[300px] overflow-hidden rounded-2xl border border-line">
-        <WorldMap layer="plain" quiz={!over} marks={marks} restrict={new Set(pool.map((c) => c.id))} focusIds={cfg.region === 'world' ? null : pool.map((c) => c.id)} showLabels={over} />
+      <div className="all-countries-map h-[48vh] min-h-[300px] overflow-hidden rounded-2xl border border-line">
+        <WorldMap layer="plain" quiz={!over} marks={marks} restrict={restrict} focusIds={focus} showLabels={over} />
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <div className="card card-pad">

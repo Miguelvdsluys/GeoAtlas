@@ -3,8 +3,192 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid
-        && (request.resource == null || request.resource.size() < 900000);
+      function ownsProgress() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      allow read, delete: if ownsProgress();
+      // Progress is stored as JSON text. Validate that field rather than calling
+      // size() on a Resource, which has no such method in Firestore rules.
+      allow create, update: if ownsProgress()
+        && request.resource.data.progress is string
+        && request.resource.data.progress.size() < 900000;
+    }
+
+    function signedIn() { return request.auth != null; }
+    function active(uid) {
+      return exists(/databases/$(database)/documents/socialProfiles/$(uid))
+        && get(/databases/$(database)/documents/socialProfiles/$(uid)).data.active == true;
+    }
+    function accepted(a, b) {
+      let path = /databases/$(database)/documents/friendships/$(a + '~' + b);
+      return exists(path) && get(path).data.status == 'accepted';
+    }
+    match /socialProfiles/{uid} {
+      // Exact friend-code lookups only; no directory of users or email addresses.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'active', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+      match /stats/{statId} {
+        allow get: if signedIn() && (request.auth.uid == uid ||
+          (active(uid) && active(request.auth.uid) &&
+            (accepted(uid, request.auth.uid) || accepted(request.auth.uid, uid))));
+        allow create, update: if signedIn() && request.auth.uid == uid && statId == 'current'
+          && getAfter(/databases/$(database)/documents/socialProfiles/$(uid)).data.active == true
+          && request.resource.data.keys().hasOnly(['xp','week','weekXp','day','dailyScore','answers','correct','quizzes','badges','streak','lastDay','updatedAt'])
+          && request.resource.data.xp is number && request.resource.data.xp >= 0
+          && request.resource.data.weekXp is number && request.resource.data.weekXp >= 0
+          && request.resource.data.week is string && request.resource.data.week.size() == 10
+          && request.resource.data.day is string && request.resource.data.day.size() == 10
+          && request.resource.data.dailyScore is int && request.resource.data.dailyScore >= -1 && request.resource.data.dailyScore <= 100
+          && request.resource.data.answers is int && request.resource.data.answers >= 0
+          && request.resource.data.correct is int && request.resource.data.correct >= 0 && request.resource.data.correct <= request.resource.data.answers
+          && request.resource.data.quizzes is int && request.resource.data.quizzes >= 0
+          && request.resource.data.badges is int && request.resource.data.badges >= 0
+          && request.resource.data.streak is int && request.resource.data.streak >= 0
+          && request.resource.data.lastDay is string && request.resource.data.lastDay.size() <= 10
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+    match /friendships/{id} {
+      allow read: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'status', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && id == request.auth.uid + '~' + request.resource.data.to
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && active(request.auth.uid) && active(request.resource.data.to)
+        && !exists(/databases/$(database)/documents/friendships/$(request.resource.data.to + '~' + request.auth.uid));
+      allow update: if signedIn() && resource.data.to == request.auth.uid
+        && resource.data.status == 'pending' && request.resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && active(resource.data.from) && active(resource.data.to);
+      allow delete: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+    match /multiplayer/{code} {
+      function room() { return get(/databases/$(database)/documents/multiplayer/$(code)).data; }
+      function member() { return signedIn() && exists(/databases/$(database)/documents/multiplayer/$(code)/players/$(request.auth.uid)); }
+      function host() { return signedIn() && room().host == request.auth.uid; }
+      function changedOnly(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['host','mode','totalRounds','seconds','playerCount','status','phase','round','createdAt','updatedAt'])
+        && request.resource.data.host == request.auth.uid
+        && request.resource.data.mode in ['capitals','flags','neighbors','continents','population','area','mixed']
+        && request.resource.data.totalRounds in [5,10]
+        && request.resource.data.seconds == 20 && request.resource.data.playerCount == 1
+        && request.resource.data.status == 'lobby' && request.resource.data.phase == 'lobby' && request.resource.data.round == -1
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/multiplayer/$(code)/players/$(request.auth.uid));
+      allow update: if signedIn() && request.resource.data.updatedAt == request.time && (
+        // Joining and leaving the lobby must atomically change one's membership.
+        (resource.data.status == 'lobby' && changedOnly(['playerCount','updatedAt']) && (
+          (request.resource.data.playerCount == resource.data.playerCount + 1 && resource.data.playerCount < 8
+            && !exists(/databases/$(database)/documents/multiplayer/$(code)/players/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/multiplayer/$(code)/players/$(request.auth.uid))) ||
+          (request.auth.uid != resource.data.host && request.resource.data.playerCount == resource.data.playerCount - 1
+            && exists(/databases/$(database)/documents/multiplayer/$(code)/players/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/multiplayer/$(code)/players/$(request.auth.uid)))
+        )) ||
+        (resource.data.host == request.auth.uid && changedOnly(['status','phase','round','updatedAt']) && (
+          (resource.data.status in ['lobby','playing'] && request.resource.data.status == 'closed' && request.resource.data.phase == 'closed' && request.resource.data.round == resource.data.round) ||
+          (resource.data.status == 'lobby' && resource.data.playerCount >= 2 && request.resource.data.status == 'playing' && request.resource.data.phase == 'question' && request.resource.data.round == 0
+            && existsAfter(/databases/$(database)/documents/multiplayer/$(code)/rounds/0)) ||
+          (resource.data.status == 'playing' && resource.data.phase == 'question' && request.resource.data.status == 'playing' && request.resource.data.phase == 'review' && request.resource.data.round == resource.data.round
+            && getAfter(/databases/$(database)/documents/multiplayer/$(code)/rounds/$(string(resource.data.round))).data.correct != null) ||
+          (resource.data.status == 'playing' && resource.data.phase == 'review' && resource.data.round < resource.data.totalRounds - 1
+            && request.resource.data.status == 'playing' && request.resource.data.phase == 'question' && request.resource.data.round == resource.data.round + 1
+            && existsAfter(/databases/$(database)/documents/multiplayer/$(code)/rounds/$(string(request.resource.data.round)))) ||
+          (resource.data.status == 'playing' && resource.data.phase == 'review' && resource.data.round == resource.data.totalRounds - 1
+            && request.resource.data.status == 'finished' && request.resource.data.phase == 'finished' && request.resource.data.round == resource.data.round)
+        ))
+      );
+      match /players/{uid} {
+        allow get: if signedIn() && (request.auth.uid == uid || member());
+        allow list: if member();
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name','ready','active','lastAnswer','joinedAt','updatedAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
+          && request.resource.data.active == true && request.resource.data.lastAnswer == -1
+          && request.resource.data.joinedAt == request.time && request.resource.data.updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.status == 'lobby'
+          && ((getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.host == uid && request.resource.data.ready == true)
+            || (request.resource.data.ready == false && room().playerCount < 8
+              && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.playerCount == room().playerCount + 1));
+        allow update: if signedIn() && request.auth.uid == uid && request.resource.data.updatedAt == request.time && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ready','updatedAt']) && room().status == 'lobby' && request.resource.data.ready is bool) ||
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','updatedAt']) && request.resource.data.active is bool) ||
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastAnswer','updatedAt']) && room().phase == 'question'
+            && request.resource.data.lastAnswer == room().round
+            && existsAfter(/databases/$(database)/documents/multiplayer/$(code)/rounds/$(string(room().round))/answers/$(uid)))
+        );
+        allow delete: if signedIn() && request.auth.uid == uid && room().status == 'lobby' && room().host != uid
+          && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.playerCount == room().playerCount - 1;
+      }
+      match /questions/{index} {
+        allow read: if host();
+        allow create: if signedIn() && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.host == request.auth.uid
+          && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.status == 'lobby'
+          && request.resource.data.keys().hasOnly(['kind','country','flag','prompt','options','correct'])
+          && request.resource.data.kind in ['capitals','flags','neighbors','continents','population','area']
+          && request.resource.data.country is string && request.resource.data.flag is string
+          && request.resource.data.prompt.keys().hasOnly(['nl','en'])
+          && request.resource.data.prompt.nl is string && request.resource.data.prompt.en is string
+          && request.resource.data.options is list && request.resource.data.options.size() == 4
+          && request.resource.data.correct is int && request.resource.data.correct >= 0 && request.resource.data.correct < 4;
+      }
+      match /rounds/{index} {
+        function question() { return get(/databases/$(database)/documents/multiplayer/$(code)/questions/$(index)).data; }
+        allow read: if member();
+        allow create: if host() && request.resource.data.keys().hasOnly(['kind','country','flag','prompt','options','correct','index','startedAt','revealedAt'])
+          && ((room().phase == 'lobby' && request.resource.data.index == 0) || (room().phase == 'review' && request.resource.data.index == room().round + 1))
+          && index == string(request.resource.data.index) && request.resource.data.index < room().totalRounds
+          && request.resource.data.correct == null && request.resource.data.revealedAt == null
+          && request.resource.data.startedAt == request.time
+          && request.resource.data.kind == question().kind && request.resource.data.country == question().country
+          && request.resource.data.flag == question().flag && request.resource.data.prompt == question().prompt && request.resource.data.options == question().options
+          && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.phase == 'question'
+          && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.round == request.resource.data.index;
+        allow update: if host() && room().phase == 'question' && index == string(room().round)
+          && resource.data.correct == null && request.resource.data.correct == question().correct
+          && request.resource.data.revealedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['correct','revealedAt'])
+          && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.phase == 'review';
+        match /points/{uid} {
+          function answer() { return get(/databases/$(database)/documents/multiplayer/$(code)/rounds/$(index)/answers/$(uid)).data; }
+          function publicRound() { return get(/databases/$(database)/documents/multiplayer/$(code)/rounds/$(index)).data; }
+          function earnedPoints() {
+            let elapsed = answer().submittedAt.toMillis() - publicRound().startedAt.toMillis();
+            return answer().choice == question().correct ? 1000 + int(math.floor(500.0 * (1.0 - elapsed / (room().seconds * 1000.0)))) : 0;
+          }
+          allow read: if member();
+          allow create: if host() && request.resource.data.keys().hasOnly(['points','createdAt'])
+            && request.resource.data.points is int && request.resource.data.points == earnedPoints()
+            && request.resource.data.createdAt == request.time;
+        }
+        match /answers/{uid} {
+          function round() { return get(/databases/$(database)/documents/multiplayer/$(code)/rounds/$(index)).data; }
+          allow get: if member() && (request.auth.uid == uid || host() || round().correct != null);
+          allow list: if member() && (host() || round().correct != null);
+          allow create: if member() && request.auth.uid == uid && room().status == 'playing' && room().phase == 'question'
+            && index == string(room().round) && get(/databases/$(database)/documents/multiplayer/$(code)/players/$(uid)).data.active == true
+            && request.resource.data.keys().hasOnly(['choice','submittedAt'])
+            && request.resource.data.choice is int && request.resource.data.choice >= 0 && request.resource.data.choice < round().options.size()
+            && request.resource.data.submittedAt == request.time
+            && request.time >= round().startedAt && request.time <= round().startedAt + duration.value(room().seconds, 's')
+            && getAfter(/databases/$(database)/documents/multiplayer/$(code)/players/$(uid)).data.lastAnswer == room().round;
+        }
+      }
     }
   }
 }

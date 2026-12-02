@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import type { FirebaseApp } from 'firebase/app';
 import type { Auth, User } from 'firebase/auth';
-import type { Firestore } from 'firebase/firestore';
-import { mergeProgress, progressSnapshot, useProgress, type ProgressData } from './progress';
+import type { Firestore } from 'firebase/firestore/lite';
+import { compactForSync, mergeProgress, progressSnapshot, useProgress, type ProgressData } from './progress';
 import { useSettings } from './settings';
+import { isNative, nativeGoogleAvailable } from '@/lib/native';
 
 const env = import.meta.env;
 export const firebaseConfig = {
@@ -22,13 +23,17 @@ async function fb(): Promise<FB> {
   if (!cloudEnabled) throw new Error('cloud-disabled');
   if (!fbPromise) {
     fbPromise = (async () => {
-      const [{ initializeApp }, { getAuth }, { getFirestore }] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
+      const [{ initializeApp }, authMod, { getFirestore }] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore/lite')]);
       const app = initializeApp(firebaseConfig as Record<string, string>);
-      return { app, auth: getAuth(app), db: getFirestore(app) };
+      // In the native app WebView the default persistence detection can hang; use IndexedDB explicitly.
+      const auth = isNative ? authMod.initializeAuth(app, { persistence: authMod.indexedDBLocalPersistence }) : authMod.getAuth(app);
+      return { app, auth, db: getFirestore(app) };
     })();
   }
   return fbPromise;
 }
+
+export { fb as firebaseServices };
 
 export interface AuthUser { uid: string; email: string | null; name: string | null; photo: string | null }
 interface AuthState {
@@ -59,7 +64,8 @@ let unsubProgress: (() => void) | null = null;
 export const useAuth = create<AuthState>((set, get) => ({
   user: null, status: 'idle', sync: 'off', lastSync: null, error: null,
   init: () => {
-    if (!cloudEnabled || get().status !== 'idle') { set({ status: 'ready' }); return; }
+    if (get().status !== 'idle') return; // already initialising or initialised
+    if (!cloudEnabled) { set({ status: 'ready' }); return; }
     set({ status: 'loading' });
     fb().then(async ({ auth }) => {
       const { onAuthStateChanged } = await import('firebase/auth');
@@ -100,8 +106,19 @@ export const useAuth = create<AuthState>((set, get) => ({
     set({ error: null });
     try {
       const { auth } = await fb();
-      const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
-      await signInWithPopup(auth, new GoogleAuthProvider());
+      const { GoogleAuthProvider, signInWithPopup, signInWithCredential } = await import('firebase/auth');
+      if (isNative) {
+        // Pop-ups are blocked inside the app WebView: use the native Google account picker,
+        // then hand the Google ID token to the Firebase JS SDK.
+        if (!nativeGoogleAvailable) throw Object.assign(new Error('google-unavailable'), { code: 'google-unavailable' });
+        const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+        const res = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+        const idToken = res.credential?.idToken;
+        if (!idToken) throw Object.assign(new Error('no-id-token'), { code: 'popup-closed-by-user' });
+        await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+      } else {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+      }
     } catch (e) { set({ error: errCode(e) }); throw e; }
   },
   resetPassword: async (email) => {
@@ -114,6 +131,9 @@ export const useAuth = create<AuthState>((set, get) => ({
     const { signOut } = await import('firebase/auth');
     await push();
     await signOut(auth);
+    if (nativeGoogleAvailable) {
+      try { const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication'); await FirebaseAuthentication.signOut(); } catch { /* not signed in natively */ }
+    }
   },
   updateName: async (name) => {
     const { auth } = await fb();
@@ -124,10 +144,10 @@ export const useAuth = create<AuthState>((set, get) => ({
   syncNow: async () => {
     const u = get().user;
     if (!u) return;
-    set({ sync: 'syncing' });
+    set({ sync: 'syncing', error: null });
     try {
       const { db } = await fb();
-      const { doc, getDoc } = await import('firebase/firestore');
+      const { doc, getDoc } = await import('firebase/firestore/lite');
       const snap = await getDoc(doc(db, 'users', u.uid));
       if (snap.exists()) {
         const data = snap.data() as { progress?: string; settings?: Record<string, unknown> };
@@ -148,14 +168,16 @@ async function push() {
   try {
     useAuth.setState({ sync: 'syncing' });
     const { db } = await fb();
-    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
+    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore/lite');
     const { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp } = useSettings.getState();
     // stored as a JSON string to stay well within Firestore's field/nesting limits
     await setDoc(doc(db, 'users', u.uid), {
-      progress: JSON.stringify(progressSnapshot()),
+      progress: compactForSync(progressSnapshot()),
       settings: { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp },
       updatedAt: serverTimestamp(), email: u.email ?? null,
     });
-    useAuth.setState({ sync: 'synced', lastSync: Date.now() });
+    useAuth.setState({ sync: 'synced', lastSync: Date.now(), error: null });
+    // Social sharing is opt-in and must never prevent private progress syncing.
+    void import('./social').then(m => m.publishSocialStats()).catch(() => {});
   } catch (e) { useAuth.setState({ sync: 'error', error: errCode(e) }); }
 }

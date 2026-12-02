@@ -13,7 +13,7 @@ import { MASTERY_COLORS } from '@/lib/mapUtil';
 import { PageHeader, ProgressBar, StatCard, EmptyState } from '@/components/ui';
 import { WorldMap } from '@/components/map/WorldMap';
 import { Flag } from '@/components/map/Silhouette';
-import { quizUrl } from './Quizzes';
+import { quizUrl } from '@/lib/quiz/url';
 
 const tip = { background: 'rgb(var(--surface))', border: '1px solid rgb(var(--line))', borderRadius: 12, fontSize: 12 };
 const SKILL_MODE: Record<string, string> = { loc: 'find-country', cap: 'capitals', flag: 'flags', shape: 'silhouettes', nb: 'neighbors', fact: 'higher-lower', phys: 'physical', pin: 'pinpoint' };

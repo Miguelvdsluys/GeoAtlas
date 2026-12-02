@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutDashboard, Map, Puzzle, Compass, GraduationCap, Scale, CalendarDays, LineChart, Award, Settings, PanelLeftClose, PanelLeftOpen,
-  MoreHorizontal, LogIn, UserRound, Flame, Sun, Moon, Cloud, X, type LucideIcon,
+  MoreHorizontal, Gamepad2, Users, LogIn, UserRound, Flame, Sun, Moon, Cloud, X, type LucideIcon,
 } from 'lucide-react';
 import { useT, type TKey } from '@/i18n';
 import { useSettings, useReducedMotion } from '@/state/settings';
@@ -21,6 +21,8 @@ export const NAV: { to: string; key: TKey; icon: LucideIcon }[] = [
   { to: '/daily', key: 'nav.daily', icon: CalendarDays },
   { to: '/progress', key: 'nav.progress', icon: LineChart },
   { to: '/achievements', key: 'nav.achievements', icon: Award },
+  { to: '/multiplayer', key: 'multi.title', icon: Gamepad2 },
+  { to: '/friends', key: 'friends.title', icon: Users },
   { to: '/settings', key: 'nav.settings', icon: Settings },
 ];
 const MOBILE_MAIN = ['/', '/atlas', '/quizzes', '/learn'];
@@ -132,7 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-navy px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
+      <header className="app-mobile-header sticky top-0 z-30 flex items-center justify-between bg-navy px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
         <Logo />
         <div className="flex items-center gap-1"><NavLink to="/account" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-white">{user ? <UserRound className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}<span>{t(user ? 'auth.title' : 'auth.signIn')}</span></NavLink><ThemeToggle compact /></div>
       </header>
@@ -147,7 +149,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </main>
 
       {/* mobile bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-navy/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('nav.main')}>
+      <nav className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-navy/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('nav.main')}>
         <div className="grid grid-cols-5">
           {NAV.filter((n) => MOBILE_MAIN.includes(n.to)).map(({ to, key, icon: I }) => (
             <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-[10px] font-bold ${isActive ? 'text-accent' : 'text-white/55'}`}>

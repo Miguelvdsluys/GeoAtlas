@@ -9,9 +9,25 @@
     "preview": "vite preview",
     "test": "vitest run",
     "data": "node scripts/build-data.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:app": "tsc --noEmit && vite build --mode app",
+    "app:sync": "npm run build:app && cap sync",
+    "app:android": "npm run app:sync && cap open android",
+    "app:ios": "npm run app:sync && cap open ios",
+    "app:assets": "capacitor-assets generate --iconBackgroundColor \"#0b1b2b\" --iconBackgroundColorDark \"#07131f\" --splashBackgroundColor \"#0b1b2b\" --splashBackgroundColorDark \"#07131f\"",
+    "test:rules": "npx --yes --package firebase-tools@15.37.0 firebase emulators:exec --only firestore --project demo-geoatlas --config firebase.test.json 'node --test scripts/test-social-rules.mjs && vitest run --config vite.multiplayer-tests.config.ts'"
   },
   "dependencies": {
+    "@capacitor-firebase/authentication": "^8.6.0",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
+    "@capawesome/capacitor-live-update": "^8.10.0",
     "d3-geo": "^3.1.2",
     "d3-geo-projection": "^4.0.1",
     "d3-scale": "^4.0.3",
@@ -19,7 +35,7 @@
     "d3-selection": "^3.0.1",
     "d3-transition": "^3.0.2",
     "d3-zoom": "^3.0.1",
-    "firebase": "^11.10.0",
+    "firebase": "^12.19.0",
     "framer-motion": "^11.18.2",
     "lucide-react": "^1.84.0",
     "react": "^18.3.1",
@@ -30,6 +46,9 @@
     "zustand": "^4.5.7"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
+    "@firebase/rules-unit-testing": "5.0.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
@@ -47,6 +66,7 @@
     "@types/topojson-simplify": "^3.0.3",
     "@types/topojson-specification": "^1.0.5",
     "@vitejs/plugin-react": "^4.7.0",
+    "all-the-cities": "^3.1.0",
     "autoprefixer": "^10.7.1",
     "countries-and-timezones": "^3.11.0",
     "flag-icons": "^7.6.0",
@@ -63,5 +83,8 @@
     "vitest": "^2.1.9",
     "world-atlas": "^2.0.2",
     "world-countries": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

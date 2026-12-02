@@ -60,3 +60,28 @@ Bij het inloggen wordt lokale gastvoortgang samengevoegd met de online voortgang
 
 React 18 · TypeScript · Vite · Tailwind CSS · Framer Motion · Lucide · D3-geo/zoom (SVG-kaart) · Canvas-wereldbol ·
 Recharts · Zustand · Firebase (lazy geladen) · vite-plugin-pwa · Vitest + Testing Library.
+
+## Mobiele app (Android en iOS)
+
+GeoAtlas is met [Capacitor](https://capacitorjs.com) ook een echte app (`android/`, `ios/`, app-id `com.geoatlas.game`).
+De app bevat alle kaarten en gegevens zelf en werkt dus offline; alleen landschapsfoto's en synchronisatie gebruiken internet.
+
+**APK downloaden zonder Android Studio:** elke push start de workflow *Android app* (tabblad *Actions* op GitHub).
+Open de laatste groene run en download onder *Artifacts* `GeoAtlas-debug-apk`. Zet het `.apk`-bestand op je telefoon en
+installeer het (sta "installeren uit onbekende bronnen" toe).
+
+**Voor Google Play** heb je een ondertekende `.aab` nodig. Maak eenmalig een sleutel:
+
+```bash
+keytool -genkey -v -keystore geoatlas-release.jks -alias geoatlas -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Voeg in GitHub onder *Settings › Secrets and variables › Actions* toe: `ANDROID_KEYSTORE_BASE64` (uitvoer van
+`base64 -w0 geoatlas-release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`geoatlas`) en `ANDROID_KEY_PASSWORD`.
+Daarna levert de workflow ook `GeoAtlas-release` met een ondertekende APK en AAB. Bewaar de `.jks` goed: zonder die sleutel
+kun je geen updates meer publiceren.
+
+**Lokaal bouwen:** `npm run app:android` (opent Android Studio) of `npm run app:ios` (opent Xcode, alleen op een Mac).
+Na wijzigingen in de webcode: `npm run app:sync`. Iconen en splashscreen staan in `assets/` (`npm run app:assets`).
+
+In de app log je in met e-mail en wachtwoord; Google-login via een pop-up werkt alleen in de webversie.

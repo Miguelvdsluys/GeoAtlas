@@ -197,21 +197,30 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
   }, []);
   useEffect(() => { schedule(); }, [draw, schedule]);
 
-  // auto-rotation
+  // auto-rotation: low-detail geometry at ~30 fps, paused while the globe is off-screen or the tab is hidden
   const dragging = useRef(false);
+  const visible = useRef(true);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => { visible.current = e.isIntersecting; });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   useEffect(() => {
     if (!autoRotate || reduced) return;
-    let last = performance.now(), id = 0;
+    let lastDraw = performance.now(), id = 0;
     const tick = (now: number) => {
-      if (!dragging.current && !animating.current) {
-        rot.current = [rot.current[0] + (now - last) * 0.006, rot.current[1], 0];
+      if (!dragging.current && !animating.current && visible.current && !document.hidden && now - lastDraw >= 33) {
+        rot.current = [rot.current[0] + Math.min(100, now - lastDraw) * 0.006, rot.current[1], 0];
+        lastDraw = now;
+        busy.current = true;
         drawRef.current();
       }
-      last = now;
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
+    return () => { cancelAnimationFrame(id); busy.current = false; drawRef.current(); };
   }, [autoRotate, reduced]);
 
   const animating = useRef(false);

@@ -1,0 +1,244 @@
+// Real Firestore emulator tests. Run with npm run test:rules (Java 21 required).
+import { before, after, beforeEach, test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} from '@firebase/rules-unit-testing';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+let env;
+const profile = (name = 'Atlas') => ({
+  name,
+  active: true,
+  updatedAt: serverTimestamp(),
+});
+const stats = () => ({
+  xp: 100,
+  week: '2026-11-30',
+  weekXp: 50,
+  day: '2026-12-02',
+  dailyScore: 80,
+  answers: 10,
+  correct: 8,
+  quizzes: 1,
+  badges: 0,
+  streak: 1,
+  lastDay: '2026-12-02',
+  updatedAt: serverTimestamp(),
+});
+const db = (uid) => env.authenticatedContext(uid).firestore();
+const request = (from, to, status = 'pending') => ({
+  from,
+  to,
+  status,
+  createdAt: serverTimestamp(),
+});
+async function seed(status = null) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const store = ctx.firestore();
+    for (const id of ['alice', 'bob', 'eve']) {
+      await setDoc(doc(store, 'socialProfiles', id), profile(id));
+      await setDoc(
+        doc(store, 'socialProfiles', id, 'stats', 'current'),
+        stats(),
+      );
+      await setDoc(doc(store, 'users', id), {
+        progress: '{"xp":100}',
+        email: `${id}@example.com`,
+      });
+    }
+    if (status)
+      await setDoc(
+        doc(store, 'friendships', 'alice~bob'),
+        request('alice', 'bob', status),
+      );
+  });
+}
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-geoatlas',
+    firestore: {
+      host: '127.0.0.1',
+      port: 8185,
+      rules: readFileSync('firestore.rules', 'utf8'),
+    },
+  });
+});
+after(async () => {
+  await env?.cleanup();
+});
+beforeEach(async () => {
+  await env.clearFirestore();
+});
+
+test('opt-in atomically creates a profile and summary, without exposing extra private fields', async () => {
+  const a = db('alice');
+  const b = writeBatch(a);
+  b.set(doc(a, 'socialProfiles', 'alice'), profile());
+  b.set(doc(a, 'socialProfiles', 'alice', 'stats', 'current'), stats());
+  await assertSucceeds(b.commit());
+  await assertFails(
+    updateDoc(doc(a, 'socialProfiles', 'alice'), {
+      email: 'private@example.com',
+    }),
+  );
+  await assertFails(
+    updateDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'current'), {
+      email: 'private@example.com',
+    }),
+  );
+});
+test('anonymous access and public user enumeration are denied', async () => {
+  await seed();
+  await assertFails(
+    getDoc(
+      doc(env.unauthenticatedContext().firestore(), 'socialProfiles', 'alice'),
+    ),
+  );
+  await assertFails(getDocs(collection(db('bob'), 'socialProfiles')));
+  await assertSucceeds(getDoc(doc(db('bob'), 'socialProfiles', 'alice')));
+  await assertFails(
+    getDoc(doc(db('bob'), 'socialProfiles', 'alice', 'stats', 'current')),
+  );
+});
+test('only the recipient can accept; accepting unlocks summaries in both directions', async () => {
+  await seed();
+  const a = db('alice'),
+    b = db('bob');
+  await assertSucceeds(
+    setDoc(doc(a, 'friendships', 'alice~bob'), request('alice', 'bob')),
+  );
+  await assertFails(
+    getDoc(doc(b, 'socialProfiles', 'alice', 'stats', 'current')),
+  );
+  await assertFails(
+    updateDoc(doc(a, 'friendships', 'alice~bob'), { status: 'accepted' }),
+  );
+  await assertFails(
+    updateDoc(doc(db('eve'), 'friendships', 'alice~bob'), {
+      status: 'accepted',
+    }),
+  );
+  await assertFails(
+    updateDoc(doc(b, 'friendships', 'alice~bob'), {
+      status: 'accepted',
+      from: 'eve',
+    }),
+  );
+  await assertSucceeds(
+    updateDoc(doc(b, 'friendships', 'alice~bob'), { status: 'accepted' }),
+  );
+  await assertSucceeds(
+    getDoc(doc(b, 'socialProfiles', 'alice', 'stats', 'current')),
+  );
+  await assertSucceeds(
+    getDoc(doc(a, 'socialProfiles', 'bob', 'stats', 'current')),
+  );
+  await assertFails(getDoc(doc(b, 'users', 'alice')));
+  await assertFails(
+    getDoc(doc(db('eve'), 'socialProfiles', 'alice', 'stats', 'current')),
+  );
+});
+test('forged requests, self requests, reverse duplicates and writes to another summary are denied', async () => {
+  await seed('pending');
+  const a = db('alice'),
+    b = db('bob');
+  await assertFails(
+    setDoc(doc(db('eve'), 'friendships', 'eve~bob'), request('alice', 'bob')),
+  );
+  await assertFails(
+    setDoc(
+      doc(a, 'friendships', 'alice~eve'),
+      request('alice', 'eve', 'accepted'),
+    ),
+  );
+  await assertFails(
+    setDoc(doc(a, 'friendships', 'alice~alice'), request('alice', 'alice')),
+  );
+  await assertFails(
+    setDoc(doc(b, 'friendships', 'bob~alice'), request('bob', 'alice')),
+  );
+  await assertFails(
+    setDoc(doc(b, 'socialProfiles', 'alice', 'stats', 'current'), stats()),
+  );
+  await assertFails(
+    updateDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'current'), {
+      correct: 99,
+    }),
+  );
+});
+test('friendship queries require the signed-in user as a participant', async () => {
+  await seed('pending');
+  const a = db('alice');
+  await assertSucceeds(
+    getDocs(query(collection(a, 'friendships'), where('from', '==', 'alice'))),
+  );
+  await assertSucceeds(
+    getDocs(query(collection(a, 'friendships'), where('to', '==', 'alice'))),
+  );
+  await assertFails(getDocs(collection(a, 'friendships')));
+  await assertFails(
+    getDocs(
+      query(collection(db('eve'), 'friendships'), where('to', '==', 'bob')),
+    ),
+  );
+});
+test('removing a friend immediately revokes both summary reads', async () => {
+  await seed('accepted');
+  await assertFails(deleteDoc(doc(db('eve'), 'friendships', 'alice~bob')));
+  await assertSucceeds(deleteDoc(doc(db('bob'), 'friendships', 'alice~bob')));
+  await assertFails(
+    getDoc(doc(db('bob'), 'socialProfiles', 'alice', 'stats', 'current')),
+  );
+  await assertFails(
+    getDoc(doc(db('alice'), 'socialProfiles', 'bob', 'stats', 'current')),
+  );
+});
+test('stopping and resuming sharing preserves private progress and controls access', async () => {
+  await seed('accepted');
+  const a = db('alice'),
+    b = db('bob');
+  const stop = writeBatch(a);
+  stop.update(doc(a, 'socialProfiles', 'alice'), {
+    active: false,
+    updatedAt: serverTimestamp(),
+  });
+  stop.delete(doc(a, 'socialProfiles', 'alice', 'stats', 'current'));
+  await assertSucceeds(stop.commit());
+  await assertFails(
+    getDoc(doc(b, 'socialProfiles', 'alice', 'stats', 'current')),
+  );
+  await assertSucceeds(getDoc(doc(a, 'users', 'alice')));
+  const resume = writeBatch(a);
+  resume.set(doc(a, 'socialProfiles', 'alice'), profile());
+  resume.set(doc(a, 'socialProfiles', 'alice', 'stats', 'current'), stats());
+  await assertSucceeds(resume.commit());
+  await assertSucceeds(
+    getDoc(doc(b, 'socialProfiles', 'alice', 'stats', 'current')),
+  );
+});
+test('private progress remains owner-only with a size bound', async () => {
+  const a = db('alice');
+  await assertSucceeds(
+    setDoc(doc(a, 'users', 'alice'), { progress: '{"xp":1}' }),
+  );
+  await assertFails(
+    setDoc(doc(db('bob'), 'users', 'alice'), { progress: '{}' }),
+  );
+  await assertFails(
+    updateDoc(doc(a, 'users', 'alice'), { progress: 'x'.repeat(900001) }),
+  );
+});

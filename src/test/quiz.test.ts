@@ -77,8 +77,8 @@ describe('question generators', () => {
     expect(optionCount(cfgOf('flags', { difficulty: 'beginner' }))).toBe(3);
     expect(optionCount(cfgOf('flags', { difficulty: 'expert' }))).toBe(6);
   });
-  it('expert mode asks for typed answers', () => {
-    const qs = generate(cfgOf('name-country', { difficulty: 'expert', input: 'auto' }), 3, 'typed');
+  it('expert mode respects explicitly requested typing', () => {
+    const qs = generate(cfgOf('name-country', { difficulty: 'expert', input: 'type' }), 3, 'typed');
     expect(qs.every((q) => q.kind === 'type')).toBe(true);
   });
   it('weak region targets practised but weak countries', () => {
@@ -158,5 +158,36 @@ describe('progress store & achievements', () => {
     expect(m.xp).toBe(250);
     expect(Object.keys(m.items).sort()).toEqual(['cap:NLD', 'flag:BEL']);
     expect(m.achievements['first-quiz']).toBe(5);
+  });
+});
+
+describe('cloud sync payload', () => {
+  it('stays below the Firestore document limit for heavy users', async () => {
+    const { compactForSync } = await import('@/state/progress');
+    const base = emptyProgress();
+    for (let i = 0; i < 1600; i++) base.items[`loc:X${i}`] = review(undefined, { score: 1, ms: 1234, hints: 0 });
+    base.quizzes = Array.from({ length: 300 }, (_, i) => ({ id: String(i), mode: 'flags', region: 'world', difficulty: 'medium' as const, gameMode: 'normal', ts: i, day: '2026-11-29', questions: 30, correct: 0, score: 0, points: 0, xp: 0, durationMs: 1,
+      mistakes: Array.from({ length: 30 }, () => ({ key: 'cap:NLD', prompt: 'Wat is de hoofdstad van Bosnië en Herzegovina? '.repeat(3), given: 'x', expected: 'Sarajevo' })) }));
+    const json = compactForSync(base);
+    expect(json.length).toBeLessThan(900_000);
+    const back = JSON.parse(json);
+    expect(Object.keys(back.items).length).toBe(1600);
+    expect(back.quizzes[0].mistakes.length).toBe(30);
+  });
+});
+
+describe('explicit answer input', () => {
+  it('preserves choice and typing when starting a quiz via a URL', async () => {
+    const { quizUrl, configFromParams } = await import('@/lib/quiz/url');
+    for (const input of ['choice', 'type'] as const) {
+      const url = quizUrl({ mode: 'capitals', input, difficulty: 'expert' });
+      expect(configFromParams(new URLSearchParams(url.split('?')[1]))?.input).toBe(input);
+    }
+  });
+  it('never silently changes the default or multiple-choice input to typing at expert level', async () => {
+    const { useTyping } = await import('@/lib/quiz/engine');
+    expect(useTyping({ input: 'auto', difficulty: 'expert' } as QuizConfig)).toBe(false);
+    expect(useTyping({ input: 'choice', difficulty: 'expert' } as QuizConfig)).toBe(false);
+    expect(useTyping({ input: 'type', difficulty: 'beginner' } as QuizConfig)).toBe(true);
   });
 });

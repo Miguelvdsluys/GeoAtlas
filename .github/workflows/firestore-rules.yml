@@ -1,0 +1,49 @@
+name: Validate and deploy Firestore rules
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['firestore.rules', 'firebase.test.json', 'scripts/test-social-rules.mjs', '.github/workflows/firestore-rules.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run test:rules
+      - name: Deploy validated rules
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GEOATLAS_GAME }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/geoatlas-firebase.json
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; if (!process.env.FIREBASE_SERVICE_ACCOUNT) throw new Error("Firebase deployment credential is missing"); fs.writeFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, process.env.FIREBASE_SERVICE_ACCOUNT, { mode: 0o600 });'
+          set +e
+          npx --yes --package firebase-tools@15.37.0 firebase deploy --only firestore:rules --project geoatlas-game --non-interactive --json > "$RUNNER_TEMP/rules-result.json" 2> "$RUNNER_TEMP/rules-error.txt"
+          deploy_status=$?
+          set -e
+          if [ "$deploy_status" -ne 0 ]; then
+            node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const output = ['rules-result.json', 'rules-error.txt'].map(f => fs.readFileSync(`${process.env.RUNNER_TEMP}/${f}`, 'utf8')).join('\n');
+          // Emit only a fixed diagnosis, never the service account or raw CLI output.
+          const reason = /403|permission|forbidden|not authorized/i.test(output) ? 'Firebase denied deployment authorization. Publish firestore.rules manually in the Firebase console.'
+            : /401|invalid.grant|invalid.credential|authentication/i.test(output) ? 'Firebase deployment authentication failed. Check the existing service account binding.'
+            : /not.found|does not exist|404/i.test(output) ? 'Firebase could not find a required project or database resource.'
+            : 'Firebase rules deployment failed. Inspect the private step logs for the underlying error.';
+          console.log(`::error title=Firestore publication::${reason}`);
+          JS
+            exit "$deploy_status"
+          fi
+      - name: Remove deployment credential
+        if: always()
+        run: rm -f "$RUNNER_TEMP/geoatlas-firebase.json"

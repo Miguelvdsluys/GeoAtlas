@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "697361408169",
+    "project_id": "geoatlas-game",
+    "storage_bucket": "geoatlas-game.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:697361408169:android:2a94f300b2778e601c89b8",
+        "android_client_info": {
+          "package_name": "com.geoatlas.game"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "697361408169-t09hq2sdglauavesfb4dgqlhslv2t3f3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.geoatlas.game",
+            "certificate_hash": "a5c25d3b18dc13bf386d1b1575d909759f056913"
+          }
+        },
+        {
+          "client_id": "697361408169-j8v0sened73btv0011vipt1gj7iraf4f.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC0nAzTmhDhDwk5bMkeGzVEgByxc0qV5mg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "697361408169-j8v0sened73btv0011vipt1gj7iraf4f.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -39,16 +39,16 @@ function HintButton({ onClick, used, disabled }: { onClick: () => void; used: bo
   );
 }
 
-const MAP_H = 'h-[46vh] min-h-[280px] sm:h-[52vh]';
+const MAP_H = 'quiz-map h-[56vh] min-h-[300px] sm:h-[52vh]';
 
 export function PromptView({ prompt, onSkip, physMap }: { prompt: Prompt; onSkip?: () => void; physMap?: boolean }) {
   const atlas = useAtlas();
   const { t } = useT();
   switch (prompt.type) {
     case 'flag':
-      return <div className="flex justify-center"><Flag code={prompt.code} className="h-36 w-48 shadow-lift sm:h-44 sm:w-60" alt={t('quiz.flagAlt')} /></div>;
+      return <div className="quiz-prompt-flag flex justify-center"><Flag code={prompt.code} className="h-36 w-48 shadow-lift sm:h-44 sm:w-60" alt={t('quiz.flagAlt')} /></div>;
     case 'silhouette':
-      return <div className="mx-auto h-56 w-56 text-ink sm:h-64 sm:w-64"><Silhouette id={prompt.id} rotate={prompt.rotate} size={260} title={t('quiz.shapeAlt')} /></div>;
+      return <div className="quiz-prompt-shape mx-auto h-56 w-56 text-ink sm:h-64 sm:w-64"><Silhouette id={prompt.id} rotate={prompt.rotate} size={260} title={t('quiz.shapeAlt')} /></div>;
     case 'map': {
       const c = atlas.byId.get(prompt.countryId);
       const ctx = c ? [c.id, ...c.borders] : [];
@@ -65,7 +65,7 @@ export function PromptView({ prompt, onSkip, physMap }: { prompt: Prompt; onSkip
         </div>
       );
     case 'image':
-      return <WikiImage title={prompt.wiki} className="aspect-[16/10] w-full rounded-2xl" onError={onSkip} hideCaption={false} alt={t('quiz.landscapeAlt')} />;
+      return <WikiImage title={prompt.wiki} className="quiz-prompt-image aspect-[16/10] w-full rounded-2xl" onError={onSkip} hideCaption={false} alt={t('quiz.landscapeAlt')} />;
     default:
       return null;
   }
@@ -101,9 +101,9 @@ export function ChoiceQuestion({ q, onAnswer, answered, practice, onSkip }: QPro
   const flagStyle = q.optionStyle === 'flag';
   const max = q.compare ? Math.max(...Object.values(q.compare.values)) : 1;
   return (
-    <div className="space-y-5">
+    <div className="question-body space-y-5">
       <PromptView prompt={q.prompt} onSkip={onSkip} physMap />
-      <div className={`grid gap-2.5 ${flagStyle ? 'grid-cols-2 sm:grid-cols-3' : q.options.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
+      <div className={`quiz-options grid gap-2.5 ${flagStyle ? 'grid-cols-2 sm:grid-cols-3' : q.options.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
         {q.options.map((o, i) => {
           const isAns = o.id === q.answer, isChosen = o.id === chosen;
           const state = answered ? (isAns ? 'correct' : isChosen ? 'wrong' : 'idle') : 'live';
@@ -155,7 +155,7 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
     onAnswer({ score: ok ? 1 : 0, correct: ok, given: text, expected: q.display, hints: hintUsed ? 1 : 0 });
   };
   return (
-    <div className="space-y-5">
+    <div className="question-body space-y-5">
       <PromptView prompt={q.prompt} onSkip={onSkip} />
       <div className="mx-auto max-w-md space-y-2">
         {q.suggestFrom === 'countries' ? (
@@ -229,9 +229,8 @@ export function MapPointQuestion({ q, onAnswer, answered, practice, regionFocus,
     const score = q.pointScore ? Math.max(pinpointScore(Math.max(0, d - q.tolerance), difficulty), d <= q.tolerance ? 1 : 0) : d <= q.tolerance ? 1 : d <= q.tolerance * 3 ? 0.5 : 0;
     const ok = q.pointScore ? score >= 0.7 : score >= 1;
     onAnswer({ score, correct: ok, given: tx.t('quiz.kmAway', { km: tx.num(Math.round(d)) }), expected: q.target.name, hints: hintUsed ? 1 : 0, points: Math.round(score * 1000), detail: tx.t('quiz.kmAway', { km: tx.num(Math.round(d)) }) });
-    setTimeout(() => {
-      if (guess) mapRef.current?.flyTo(null);
-    }, 100);
+    // show both the guess and the answer
+    setTimeout(() => mapRef.current?.flyToPoints([guess, [q.target.lng, q.target.lat]]), 100);
   };
   const markers: MapMarker[] = [];
   if (guess) markers.push({ lng: guess[0], lat: guess[1], kind: answered ? 'guess' : 'pin' });
@@ -293,10 +292,10 @@ export function NeighborsQuestion({ q, onAnswer, answered }: QProps<NeighborsQ>)
       if (f.length === q.answer.length) finish(f, wrong);
     } else setWrong((w) => [...w, id]);
   };
-  const marks: Record<string, CountryMark> = { [q.country]: 'start' };
+  const marks: Record<string, CountryMark> = { [q.country]: 'end' }; // distinct (orange) from found neighbours (green)
   found.forEach((id) => (marks[id] = 'correct'));
   wrong.forEach((id) => (marks[id] = 'wrong'));
-  if (done) q.answer.filter((id) => !found.includes(id)).forEach((id) => (marks[id] = 'target'));
+  if (done) q.answer.filter((id) => !found.includes(id)).forEach((id) => (marks[id] = 'hint'));
   const remaining = q.answer.length - found.length;
   return (
     <div className="space-y-3">
@@ -307,10 +306,11 @@ export function NeighborsQuestion({ q, onAnswer, answered }: QProps<NeighborsQ>)
         </div>
         {!done && <button type="button" className="btn-secondary px-3 py-1.5 text-xs" onClick={() => finish()}><FlagIcon className="h-4 w-4" />{tx.t('quiz.done')}</button>}
       </div>
+      {!done && <div className="mx-auto max-w-md"><CountryInput autoFocus onPick={(c) => add(c.id)} placeholder={tx.t('quiz.typeNeighbor')} exclude={new Set([...found, ...wrong, q.country])} /></div>}
       <div className={`overflow-hidden rounded-2xl border border-line ${MAP_H}`}>
-        <WorldMap layer="plain" quiz marks={marks} onCountryClick={add} focusIds={[q.country, ...q.answer]} showLabels={false} />
+        {/* Not clickable on purpose: tapping the countries next to the highlighted one would give the answers away. */}
+        <WorldMap layer="plain" quiz marks={marks} focusIds={[q.country, ...q.answer]} showLabels={false} />
       </div>
-      {!done && <div className="mx-auto max-w-md"><CountryInput onPick={(c) => add(c.id)} placeholder={tx.t('quiz.typeNeighbor')} exclude={new Set([...found, ...wrong, q.country])} /></div>}
       {(found.length > 0 || wrong.length > 0) && (
         <div className="flex flex-wrap gap-1.5">
           {found.map((id) => <span key={id} className="chip border-good/40 bg-good/10 text-good"><Flag code={atlas.byId.get(id)?.cca2} className="h-3 w-4" />{tx.name(atlas.byId.get(id))}</span>)}

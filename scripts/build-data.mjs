@@ -27,6 +27,7 @@ import sharp from 'sharp';
 import { HIGHEST_POINTS } from './curated/highest-points.mjs';
 import { CAPITAL_NL, CAPITAL_ALT, RIVER_NL, RIVER_CANON, RIVER_LENGTHS } from './curated/names-nl.mjs';
 import { LANDMARKS } from './curated/landmarks.mjs';
+import { CITY_POPULATION, CITY_RENAMES, CITY_NL } from './curated/city-population.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -388,6 +389,59 @@ for (const f of readJSON('ne_10m_geography_regions_points.geojson').features) {
   features.push({ id, kind, name: { nl: clean(p.name_nl) || en, en }, countries: country ? [country] : [], lng: round(lng, 3), lat: round(lat, 3), rank: p.scalerank, point: true });
 }
 
+// --- De-duplicate physical features ------------------------------------------------------------
+// Natural Earth splits some features into parts, mistranslates a few Dutch names, and has different places
+// with the same name. Same name + close together -> merge; different English names -> use the English name;
+// far apart -> add the country to the name so they can be told apart.
+{
+  const geomList = (id) => [physGeoms.rivers, physGeoms.lakes, physGeoms.regions, physGeoms.marine].find((l) => l.some((f) => f.id === id));
+  const byKey = new Map();
+  for (const f of features) {
+    if (f.kind === 'river') continue;
+    const k = `${f.kind}:${f.name.nl.toLowerCase()}`;
+    byKey.set(k, [...(byKey.get(k) || []), f]);
+  }
+  const remove = new Set();
+  for (const group of byKey.values()) {
+    if (group.length < 2) continue;
+    group.sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9));
+    const [first, ...rest] = group;
+    for (const f of rest) {
+      const km = geoDistance([first.lng, first.lat], [f.lng, f.lat]) * 6371;
+      if (slug(f.name.en) !== slug(first.name.en) && !f.name.en.toLowerCase().includes(first.name.en.toLowerCase()) && !first.name.en.toLowerCase().includes(f.name.en.toLowerCase())) {
+        // different features sharing one (mis)translated Dutch name: fall back to their English names
+        f.name.nl = f.name.en;
+        first.name.nl = first.name.en;
+        continue;
+      }
+      if (km < 1500) {
+        // same feature split into parts: merge into the first
+        first.countries = [...new Set([...first.countries, ...f.countries])];
+        const la = geomList(first.id), lb = geomList(f.id);
+        const ga = la?.find((x) => x.id === first.id), gb = lb?.find((x) => x.id === f.id);
+        if (ga && gb && la === lb) {
+          ga.geometry = { type: 'MultiPolygon', coordinates: [...polygonsOf(ga.geometry), ...polygonsOf(gb.geometry)] };
+          lb.splice(lb.indexOf(gb), 1);
+        }
+        remove.add(f.id);
+      } else {
+        // different places with the same name
+        for (const g of [first, f]) {
+          const c = g.countries[0] && wcById.get(g.countries[0]);
+          if (c && !g.name.nl.includes('(')) {
+            g.name = { nl: `${g.name.nl} (${c.translations?.nld?.common || c.name.common})`, en: `${g.name.en} (${c.name.common})` };
+          }
+        }
+      }
+    }
+  }
+  for (let i = features.length - 1; i >= 0; i--) if (remove.has(features[i].id)) features.splice(i, 1);
+  // hand-checked Dutch names where the source had none or a wrong one
+  const FEATURE_NL = { 'islands:queen-elizabeth-islands': 'Koningin Elizabetheilanden', 'islands:parry-islands': 'Parry-eilanden' };
+  for (const f of features) if (FEATURE_NL[f.id]) f.name.nl = FEATURE_NL[f.id];
+  log('merged duplicate features', remove.size);
+}
+
 let phys = topoServer.topology({
   rivers: { type: 'FeatureCollection', features: physGeoms.rivers },
   lakes: { type: 'FeatureCollection', features: physGeoms.lakes },
@@ -417,7 +471,27 @@ for (const f of readJSON('ne_10m_populated_places_simple.geojson').features) {
   else id = locate(p.longitude, p.latitude, 20);
   if (!id) continue;
   if (!placesByCountry.has(id)) placesByCountry.set(id, []);
-  placesByCountry.get(id).push({ name: clean(p.name), lat: round(p.latitude, 3), lng: round(p.longitude, 3), pop: p.pop_max || 0, cap: p.featurecla.startsWith('Admin-0 capital'), mega: !!p.megacity });
+  placesByCountry.get(id).push({ name: CITY_RENAMES[clean(p.name)] || clean(p.name), lat: round(p.latitude, 3), lng: round(p.longitude, 3), pop: p.pop_max || 0, cap: p.featurecla === 'Admin-0 capital', mega: !!p.megacity });
+}
+
+// City lists come from GeoNames (population of the city itself, not the metropolitan area),
+// via the all-the-cities package (GeoNames, CC BY 4.0), with recent figures for outdated entries.
+// Strip only unusual transliteration marks (e.g. "LeẔiyyon" -> "LeZiyyon"), keep normal accents like São Paulo.
+function tidyCityName(n) {
+  return n.replace(/[\u1E00-\u1EFF\u0180-\u024F]/g, (ch) => ch.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+}
+const GEO_CODES = new Set(['PPL', 'PPLA', 'PPLA2', 'PPLA3', 'PPLA4', 'PPLC', 'PPLG']);
+const geoByCountry = new Map();
+for (const c of require('all-the-cities')) {
+  if (!GEO_CODES.has(c.featureCode) || !c.population) continue;
+  const w = wcByA2.get(c.country);
+  if (!w) continue;
+  const id = w.cca3 === 'UNK' ? 'XKX' : w.cca3;
+  const name = tidyCityName(CITY_RENAMES[c.name] || c.name);
+  const o = CITY_POPULATION[`${c.country}:${name}`];
+  const rec = { name, lat: round(c.loc.coordinates[1], 3), lng: round(c.loc.coordinates[0], 3), pop: o ? o[0] : c.population, popYear: o ? o[1] : null, popSource: o ? o[2] : 'GeoNames', pplc: c.featureCode === 'PPLC' };
+  if (!geoByCountry.has(id)) geoByCountry.set(id, []);
+  geoByCountry.get(id).push(rec);
 }
 
 // ---------------------------------------------------------------------------
@@ -503,21 +577,37 @@ for (const [id, feat] of featById) {
   const places = (placesByCountry.get(id) || []).sort((a, b) => b.pop - a.pop);
   const capitals = (w.capital || []).map((capEn) => {
     const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
-    const hit = places.find((p) => norm(p.name) === norm(capEn)) || places.find((p) => p.cap && (norm(p.name).includes(norm(capEn)) || norm(capEn).includes(norm(p.name)))) || places.find((p) => p.cap);
+    const names = [capEn, ...(CAPITAL_ALT[capEn] || [])].map(norm);
+    const hit = places.find((p) => norm(p.name) === norm(capEn)) || places.find((p) => names.includes(norm(p.name)))
+      || places.find((p) => p.cap && (norm(p.name).includes(norm(capEn)) || norm(capEn).includes(norm(p.name))));
     return {
       en: capEn, nl: CAPITAL_NL[capEn] || capEn, alt: CAPITAL_ALT[capEn] || [],
       lat: hit ? hit.lat : round(w.latlng[0]), lng: hit ? hit.lng : round(w.latlng[1]), approx: !hit,
     };
   });
-  const capNames = new Set(capitals.map((c) => c.en.toLowerCase()));
+  // A city only counts as capital when it is one of the official capitals (not a former or de facto seat).
+  const normName = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const capNames = new Set(capitals.flatMap((c) => [c.en, c.nl]).map(normName));
+  const geo = (geoByCountry.get(id) || []).sort((a, b) => b.pop - a.pop);
   const cities = [];
   const seen = new Set();
-  for (const p of places) {
-    const k = p.name.toLowerCase();
+  const isCap = (n) => capNames.has(normName(n)) || capitals.some((c) => c.alt.map(normName).includes(normName(n)));
+  for (const p of geo) {
+    const k = normName(p.name);
     if (seen.has(k)) continue;
+    // boroughs/districts of a larger city already listed (Brooklyn, Queens, Soweto, …) are not separate cities
+    if (cities.some((c) => geoDistance([c.lng, c.lat], [p.lng, p.lat]) * 6371 < 22)) continue;
     seen.add(k);
-    cities.push({ name: p.name, lat: p.lat, lng: p.lng, pop: p.pop, cap: p.cap || capNames.has(k) });
+    cities.push({ name: p.name, ...(CITY_NL[p.name] || CAPITAL_NL[p.name] ? { nl: CITY_NL[p.name] || CAPITAL_NL[p.name] } : {}), lat: p.lat, lng: p.lng, pop: p.pop, ...(p.popYear ? { popYear: p.popYear, popSource: p.popSource } : {}), cap: isCap(p.name) });
     if (cities.length >= 8) break;
+  }
+  // make sure the (first) capital is listed even when it is not among the largest cities
+  if (!cities.some((c) => c.cap)) {
+    const capCity = geo.find((p) => isCap(p.name)) || geo.find((p) => p.pplc);
+    if (capCity) {
+      if (cities.length >= 8) cities.pop();
+      cities.push({ name: capCity.name, ...(CAPITAL_NL[capCity.name] ? { nl: CAPITAL_NL[capCity.name] } : {}), lat: capCity.lat, lng: capCity.lng, pop: capCity.pop, cap: true });
+    }
   }
   let population = null;
   const wb = pop.get(id);
@@ -612,6 +702,7 @@ const meta = {
     timezones: 'IANA tz database via countries-and-timezones 3.x',
     flags: 'flag-icons 7.x (MIT)',
     highest: 'Wikipedia – List of elevation extremes by country; CIA World Factbook',
+    cities: 'GeoNames (city population, via all-the-cities 3.1, CC BY 4.0); CBS 2024 for Dutch cities',
   },
   koppen: KCLASSES,
 };

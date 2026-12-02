@@ -17,7 +17,7 @@ import { Flag, Silhouette } from '@/components/map/Silhouette';
 import { WorldMap } from '@/components/map/WorldMap';
 import type { QuizConfig, RegionId } from '@/lib/quiz/types';
 import type { Country } from '@/data/types';
-import { quizUrl } from './Quizzes';
+import { quizUrl } from '@/lib/quiz/url';
 
 type Tab = 'session' | 'cards' | 'goals' | 'journey';
 const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania'];
@@ -78,7 +78,7 @@ function SessionTab() {
     return () => { if (tick.current) clearInterval(tick.current); };
   }, [run, setSession]);
 
-  if (run) return <QuizRunner cfg={run} embedded onExit={() => setRun(null)} onFinished={() => { setSession(null); useProgress.getState().addMinutes(0); }} />;
+  if (run) return <QuizRunner cfg={run} embedded onExit={() => setRun(null)} onFinished={() => setSession(null)} />;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
