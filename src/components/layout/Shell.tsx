@@ -29,12 +29,12 @@ const MOBILE_MAIN = ['/', '/atlas', '/quizzes', '/learn'];
 
 function Logo({ collapsed }: { collapsed?: boolean }) {
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
       <img src="/favicon.svg" alt="" className="h-9 w-9 shrink-0" />
       {!collapsed && (
-        <div className="leading-none">
+        <div className="min-w-0 leading-none">
           <div className="font-display text-[1.35rem] font-semibold tracking-tight text-white">Geo<span className="text-sand">Atlas</span></div>
-          <div className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.28em] text-white/40">Atlas · Quiz · Leer</div>
+          <div className="mt-0.5 truncate text-[9px] font-bold uppercase tracking-[0.28em] text-white/40">Atlas · Quiz · Leer</div>
         </div>
       )}
     </div>
@@ -134,16 +134,16 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* mobile top bar */}
-      <header className="app-mobile-header sticky top-0 z-30 flex items-center justify-between bg-navy px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
+      <header className="app-mobile-header sticky top-0 z-30 flex items-center justify-between gap-2 bg-navy px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
         <Logo />
-        <div className="flex items-center gap-1">{user ? (
+        <div className="flex shrink-0 items-center gap-1">{user ? (
           <NavLink to="/account" aria-label={t('auth.title')} title={user.name || user.email || undefined} className="grid h-10 w-10 place-items-center rounded-full">
             {user.photo
               ? <img src={user.photo} alt="" className="h-8 w-8 rounded-full object-cover ring-2 ring-white/15" referrerPolicy="no-referrer" />
               : <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-accent to-ocean text-sm font-bold text-white">{(user.name || user.email || '?').trim().charAt(0).toUpperCase() || <UserRound className="h-4 w-4" />}</span>}
           </NavLink>
         ) : (
-          <NavLink to="/account" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-white"><LogIn className="h-4 w-4" /><span>{t('auth.signIn')}</span></NavLink>
+          <NavLink to="/account" aria-label={t('auth.signIn')} className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-white"><LogIn className="h-4 w-4" /><span className="hidden min-[400px]:inline">{t('auth.signIn')}</span></NavLink>
         )}<ThemeToggle compact /></div>
       </header>
 

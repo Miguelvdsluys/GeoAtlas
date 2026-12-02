@@ -84,6 +84,10 @@
 }
 
 html, body, #root { height: 100%; }
+/* grid and flex children may shrink below their content width, so larger system fonts never push cards past the screen */
+.grid > *, main .flex > .min-w-0 { min-width: 0; }
+h1, h2, h3 { overflow-wrap: anywhere; hyphens: auto; }
+main { overflow-x: clip; }
 body {
   @apply bg-bg font-sans text-ink antialiased;
   font-feature-settings: 'ss01', 'cv11';

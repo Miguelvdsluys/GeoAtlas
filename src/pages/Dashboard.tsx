@@ -57,18 +57,18 @@ export default function Dashboard() {
             <h1 className="h-display mt-2 text-3xl leading-tight sm:text-4xl">{t('dash.title')}</h1>
             <p className="mt-2 max-w-lg text-white/65">{stats.answers ? t('dash.subtitle', { n: stats.practised, total: atlas.playable.length }) : t('dash.subtitleNew')}</p>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Link to={quizUrl(rec.cfg)} className="btn-primary"><Play className="h-4 w-4" />{t('dash.recommendedCta')}</Link>
-              <Link to="/learn" className="btn border border-white/15 bg-white/5 text-white hover:bg-white/10"><GraduationCap className="h-4 w-4" />{p.session ? t('dash.continueLearning') : t('dash.startLearning')}</Link>
+              <Link to={quizUrl(rec.cfg)} className="btn-primary grow sm:grow-0"><Play className="h-4 w-4" />{t('dash.recommendedCta')}</Link>
+              <Link to="/learn" className="btn grow sm:grow-0 border border-white/15 bg-white/5 text-white hover:bg-white/10"><GraduationCap className="h-4 w-4" />{p.session ? t('dash.continueLearning') : t('dash.startLearning')}</Link>
             </div>
           </div>
-          <div className="flex items-center gap-5 rounded-2xl bg-white/[0.06] p-5 backdrop-blur">
-            <Ring value={progress} size={96} stroke={8} color="#34c492">
+          <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-white/[0.06] p-4 backdrop-blur sm:gap-5 sm:p-5">
+            <Ring value={progress} size={84} stroke={8} color="#34c492">
               <div><div className="font-display text-2xl font-semibold">{level}</div><div className="text-[9px] font-bold uppercase tracking-widest text-white/50">{t('common.level')}</div></div>
             </Ring>
-            <div className="min-w-0">
-              <div className="font-display text-xl font-semibold text-sand">{t(`rank.${rank.id}` as never)}</div>
+            <div className="min-w-[8.5rem] flex-1">
+              <div className="font-display text-lg font-semibold leading-tight text-sand [hyphens:auto] sm:text-xl">{t(`rank.${rank.id}` as never)}</div>
               <div className="text-sm text-white/60">{t('dash.toNext', { n: tx.num(span - into) })}</div>
-              <div className="mt-2 flex items-center gap-3 text-sm font-bold">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold">
                 <span className="flex items-center gap-1"><Star className="h-4 w-4 text-sand" /><AnimatedNumber value={p.xp} format={(v) => tx.num(Math.round(v))} /> XP</span>
                 <span className={`flex items-center gap-1 ${streak ? 'text-warn' : 'text-white/40'}`}><Flame className="h-4 w-4" />{t('dash.streakDays', { n: streak })}</span>
               </div>
