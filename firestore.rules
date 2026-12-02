@@ -13,5 +13,66 @@ service cloud.firestore {
         && request.resource.data.progress is string
         && request.resource.data.progress.size() < 900000;
     }
+
+    function signedIn() { return request.auth != null; }
+    function active(uid) {
+      return exists(/databases/$(database)/documents/socialProfiles/$(uid))
+        && get(/databases/$(database)/documents/socialProfiles/$(uid)).data.active == true;
+    }
+    function accepted(a, b) {
+      let path = /databases/$(database)/documents/friendships/$(a + '~' + b);
+      return exists(path) && get(path).data.status == 'accepted';
+    }
+    match /socialProfiles/{uid} {
+      // Exact friend-code lookups only; no directory of users or email addresses.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'active', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+      match /stats/{statId} {
+        allow get: if signedIn() && (request.auth.uid == uid ||
+          (active(uid) && active(request.auth.uid) &&
+            (accepted(uid, request.auth.uid) || accepted(request.auth.uid, uid))));
+        allow create, update: if signedIn() && request.auth.uid == uid && statId == 'current'
+          && getAfter(/databases/$(database)/documents/socialProfiles/$(uid)).data.active == true
+          && request.resource.data.keys().hasOnly(['xp','week','weekXp','day','dailyScore','answers','correct','quizzes','badges','streak','lastDay','updatedAt'])
+          && request.resource.data.xp is number && request.resource.data.xp >= 0
+          && request.resource.data.weekXp is number && request.resource.data.weekXp >= 0
+          && request.resource.data.week is string && request.resource.data.week.size() == 10
+          && request.resource.data.day is string && request.resource.data.day.size() == 10
+          && request.resource.data.dailyScore is int && request.resource.data.dailyScore >= -1 && request.resource.data.dailyScore <= 100
+          && request.resource.data.answers is int && request.resource.data.answers >= 0
+          && request.resource.data.correct is int && request.resource.data.correct >= 0 && request.resource.data.correct <= request.resource.data.answers
+          && request.resource.data.quizzes is int && request.resource.data.quizzes >= 0
+          && request.resource.data.badges is int && request.resource.data.badges >= 0
+          && request.resource.data.streak is int && request.resource.data.streak >= 0
+          && request.resource.data.lastDay is string && request.resource.data.lastDay.size() <= 10
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+    match /friendships/{id} {
+      allow read: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'status', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && id == request.auth.uid + '~' + request.resource.data.to
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && active(request.auth.uid) && active(request.resource.data.to)
+        && !exists(/databases/$(database)/documents/friendships/$(request.resource.data.to + '~' + request.auth.uid));
+      allow update: if signedIn() && resource.data.to == request.auth.uid
+        && resource.data.status == 'pending' && request.resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && active(resource.data.from) && active(resource.data.to);
+      allow delete: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
   }
 }

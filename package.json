@@ -14,7 +14,8 @@
     "app:sync": "npm run build:app && cap sync",
     "app:android": "npm run app:sync && cap open android",
     "app:ios": "npm run app:sync && cap open ios",
-    "app:assets": "capacitor-assets generate --iconBackgroundColor \"#0b1b2b\" --iconBackgroundColorDark \"#07131f\" --splashBackgroundColor \"#0b1b2b\" --splashBackgroundColorDark \"#07131f\""
+    "app:assets": "capacitor-assets generate --iconBackgroundColor \"#0b1b2b\" --iconBackgroundColorDark \"#07131f\" --splashBackgroundColor \"#0b1b2b\" --splashBackgroundColorDark \"#07131f\"",
+    "test:rules": "npx --yes --package firebase-tools@15.37.0 firebase emulators:exec --only firestore --project demo-geoatlas --config firebase.test.json 'node --test scripts/test-social-rules.mjs'"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.6.0",
@@ -46,6 +47,7 @@
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^8.6.3",
+    "@firebase/rules-unit-testing": "5.0.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",

@@ -41,6 +41,7 @@ jobs:
           cache: gradle
       - run: npm ci
       - run: npm test
+      - run: npm run test:rules
       - run: npm run build:app
       # Native Google sign-in needs android/app/google-services.json (from the Firebase console).
       # Without it the plugin would crash on start, so it is left out of the build.

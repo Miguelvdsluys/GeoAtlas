@@ -33,6 +33,8 @@ async function fb(): Promise<FB> {
   return fbPromise;
 }
 
+export { fb as firebaseServices };
+
 export interface AuthUser { uid: string; email: string | null; name: string | null; photo: string | null }
 interface AuthState {
   user: AuthUser | null;
@@ -175,5 +177,7 @@ async function push() {
       updatedAt: serverTimestamp(), email: u.email ?? null,
     });
     useAuth.setState({ sync: 'synced', lastSync: Date.now(), error: null });
+    // Social sharing is opt-in and must never prevent private progress syncing.
+    void import('./social').then(m => m.publishSocialStats()).catch(() => {});
   } catch (e) { useAuth.setState({ sync: 'error', error: errCode(e) }); }
 }

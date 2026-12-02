@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import Friends from '@/pages/Friends';
+import { emptyProgress, useProgress } from '@/state/progress';
+import { socialStats } from '@/lib/social';
+const mock = vi.hoisted(() => ({
+  user: null as null | { uid: string },
+  profile: null as null | { name: string; active: boolean },
+  requests: [] as {
+    id: string;
+    from: string;
+    to: string;
+    status: 'pending' | 'accepted';
+  }[],
+  people: {} as Record<string, unknown>,
+  save: vi.fn().mockResolvedValue(undefined),
+  send: vi.fn().mockResolvedValue(undefined),
+  accept: vi.fn().mockResolvedValue(undefined),
+  remove: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('@/state/auth', () => ({
+  useAuth: (select: (s: unknown) => unknown) => select({ user: mock.user }),
+}));
+vi.mock('@/state/social', () => ({
+  useSocialData: () => ({
+    profile: mock.profile,
+    requests: mock.requests,
+    people: mock.people,
+    error: null,
+    loading: false,
+  }),
+  saveSocialProfile: mock.save,
+  sendFriendRequest: mock.send,
+  acceptFriendRequest: mock.accept,
+  removeFriendship: mock.remove,
+  publishSocialStats: vi.fn().mockResolvedValue(undefined),
+  stopSharing: vi.fn().mockResolvedValue(undefined),
+}));
+beforeEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  useProgress.getState().replace(emptyProgress());
+  mock.user = { uid: 'me' };
+  mock.profile = { name: 'Atlas', active: true };
+  mock.requests = [];
+  mock.people = {};
+});
+const mount = () =>
+  render(
+    <MemoryRouter>
+      <Friends />
+    </MemoryRouter>,
+  );
+describe('friends page', () => {
+  it('requires sign-in rather than showing a fake leaderboard', () => {
+    mock.user = null;
+    mount();
+    expect(screen.getByRole('link', { name: 'Inloggen' })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    expect(screen.queryByText('Jullie ranglijst')).not.toBeInTheDocument();
+  });
+  it('requires explicit opt-in with a player name', async () => {
+    mock.profile = null;
+    mount();
+    fireEvent.change(screen.getByLabelText('Spelersnaam (2–40 tekens)'), {
+      target: { value: 'Wereldreiziger' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delen met vrienden inschakelen' }),
+    );
+    await waitFor(() =>
+      expect(mock.save).toHaveBeenCalledWith('Wereldreiziger'),
+    );
+  });
+  it('sends a friend code and allows the recipient to accept a request', async () => {
+    mock.requests = [
+      { id: 'alice~me', from: 'alice', to: 'me', status: 'pending' },
+    ];
+    mock.people = { alice: { profile: { name: 'Alice', active: true } } };
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Accepteren' }));
+    await waitFor(() => expect(mock.accept).toHaveBeenCalledWith('alice~me'));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Verzoek sturen' }),
+      ).not.toBeDisabled(),
+    );
+    fireEvent.change(screen.getByLabelText('Vriendencode van je vriend'), {
+      target: { value: 'GA-bob' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Verzoek sturen' }));
+    await waitFor(() => expect(mock.send).toHaveBeenCalledWith('GA-bob'));
+  });
+  it('shows accepted friends and requires confirmation before removal', async () => {
+    mock.requests = [
+      { id: 'alice~me', from: 'alice', to: 'me', status: 'accepted' },
+    ];
+    mock.people = {
+      alice: {
+        profile: { name: 'Alice', active: true },
+        stats: socialStats(emptyProgress()),
+      },
+    };
+    mount();
+    expect(screen.getAllByText('Alice').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Vriend verwijderen' }));
+    expect(mock.remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Bevestigen' }));
+    await waitFor(() => expect(mock.remove).toHaveBeenCalledWith('alice~me'));
+  });
+});

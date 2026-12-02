@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutDashboard, Map, Puzzle, Compass, GraduationCap, Scale, CalendarDays, LineChart, Award, Settings, PanelLeftClose, PanelLeftOpen,
-  MoreHorizontal, Flame, Sun, Moon, Cloud, X, type LucideIcon,
+  MoreHorizontal, Users, Flame, Sun, Moon, Cloud, X, type LucideIcon,
 } from 'lucide-react';
 import { useT, type TKey } from '@/i18n';
 import { useSettings, useReducedMotion } from '@/state/settings';
@@ -21,6 +21,7 @@ export const NAV: { to: string; key: TKey; icon: LucideIcon }[] = [
   { to: '/daily', key: 'nav.daily', icon: CalendarDays },
   { to: '/progress', key: 'nav.progress', icon: LineChart },
   { to: '/achievements', key: 'nav.achievements', icon: Award },
+  { to: '/friends', key: 'friends.title', icon: Users },
   { to: '/settings', key: 'nav.settings', icon: Settings },
 ];
 const MOBILE_MAIN = ['/', '/atlas', '/quizzes', '/learn'];

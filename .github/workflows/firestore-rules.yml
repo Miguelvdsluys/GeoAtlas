@@ -1,0 +1,33 @@
+name: Validate and deploy Firestore rules
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['firestore.rules', 'firebase.test.json', 'scripts/test-social-rules.mjs', '.github/workflows/firestore-rules.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run test:rules
+      - name: Deploy validated rules
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GEOATLAS_GAME }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/geoatlas-firebase.json
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; if (!process.env.FIREBASE_SERVICE_ACCOUNT) throw new Error("Firebase deployment credential is missing"); fs.writeFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, process.env.FIREBASE_SERVICE_ACCOUNT, { mode: 0o600 });'
+          npx --yes --package firebase-tools@15.37.0 firebase deploy --only firestore:rules --project geoatlas-game --non-interactive
+      - name: Remove deployment credential
+        if: always()
+        run: rm -f "$RUNNER_TEMP/geoatlas-firebase.json"
