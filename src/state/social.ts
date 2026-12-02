@@ -22,8 +22,16 @@ import {
   type SocialStats,
 } from '@/lib/social';
 
-async function context() {
+import { socialDatabase } from '@/state/socialFirebase';
+import { isNative } from '@/lib/native';
+
+async function socialServices() {
   const services = await firebaseServices();
+  return { ...services, db: socialDatabase(services.app, isNative) };
+}
+
+async function context() {
+  const services = await socialServices();
   const uid = services.auth.currentUser?.uid;
   if (!uid || useAuth.getState().user?.uid !== uid)
     throw new Error('unauthenticated');
@@ -108,7 +116,7 @@ export function useSocialData(uid?: string) {
     setError(null);
     setLoading(!!uid);
     if (uid)
-      firebaseServices()
+      socialServices()
         .then(({ db }) => {
           if (!alive) return;
           const fail = (e: { code: string }) => {
@@ -166,7 +174,7 @@ export function useSocialData(uid?: string) {
     const unsubs: (() => void)[] = [];
     setPeople({});
     if (uid && profile?.active)
-      firebaseServices()
+      socialServices()
         .then(({ db }) => {
           if (!alive) return;
           const peers = new Map<string, string>(JSON.parse(peerKey));
