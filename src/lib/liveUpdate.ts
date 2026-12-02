@@ -1,0 +1,56 @@
+/**
+ * Live updates for the Android app: new web bundles (screens, quizzes, data) are downloaded in the background
+ * and applied on the next start — no APK needed. Only changes to the native layer still require a new APK.
+ * Built on @capawesome/capacitor-live-update with bundles self-hosted as GitHub release assets.
+ */
+import { canSelfUpdate, canLiveUpdate, CURRENT_VERSION_CODE, isNewer, type LatestRelease } from './update';
+
+type Plugin = typeof import('@capawesome/capacitor-live-update')['LiveUpdate'];
+let plugin: Promise<Plugin | null> | null = null;
+function liveUpdate(): Promise<Plugin | null> {
+  if (!plugin) {
+    plugin = canSelfUpdate
+      ? import('@capawesome/capacitor-live-update').then((m) => m.LiveUpdate).catch(() => null)
+      : Promise.resolve(null);
+  }
+  return plugin;
+}
+
+/**
+ * Call once the app has rendered: tells the plugin the bundle works (otherwise it rolls back after 10 s),
+ * and drops a downloaded bundle that is older than a freshly installed APK.
+ */
+export async function liveUpdateReady(): Promise<void> {
+  const lu = await liveUpdate();
+  if (!lu) return;
+  try {
+    await lu.ready();
+    const [{ versionCode }, { bundleId }] = await Promise.all([lu.getVersionCode(), lu.getCurrentBundle()]);
+    if (bundleId && CURRENT_VERSION_CODE > 0 && Number(versionCode) > CURRENT_VERSION_CODE) {
+      await lu.reset();
+      await lu.reload();
+    }
+  } catch { /* plugin not available in this build */ }
+}
+
+export type UpdateOutcome = 'none' | 'ready' | 'needs-apk';
+
+/** Download a newer bundle if possible and schedule it for the next start. */
+export async function prepareUpdate(latest: LatestRelease | null): Promise<UpdateOutcome> {
+  if (!isNewer(latest)) return 'none';
+  const lu = await liveUpdate();
+  if (!lu || !canLiveUpdate(latest)) return 'needs-apk';
+  const bundleId = `b${latest!.versionCode}`;
+  const { bundleIds } = await lu.getBundles();
+  if (!bundleIds.includes(bundleId)) {
+    await lu.downloadBundle({ url: latest!.bundleUrl!, bundleId, ...(latest!.bundleChecksum ? { checksum: latest!.bundleChecksum } : {}) });
+  }
+  await lu.setNextBundle({ bundleId });
+  return 'ready';
+}
+
+/** Restart the web view on the prepared bundle right away. */
+export async function applyNow(): Promise<void> {
+  const lu = await liveUpdate();
+  await lu?.reload();
+}

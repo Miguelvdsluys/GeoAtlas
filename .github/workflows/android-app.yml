@@ -42,7 +42,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run test:rules
+      - name: Native fingerprint (live updates only go to apps with the same native layer)
+        run: echo "VITE_NATIVE_HASH=$(node scripts/native-hash.mjs)" >> "$GITHUB_ENV"
       - run: npm run build:app
+      - name: Package web bundle for live updates
+        run: |
+          (cd dist && zip -qr ../bundle.zip .)
+          echo "BUNDLE_SHA256=$(sha256sum bundle.zip | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          ls -lh bundle.zip
       # Native Google sign-in needs android/app/google-services.json (from the Firebase console).
       # Without it the plugin would crash on start, so it is left out of the build.
       - name: Skip native Google sign-in without google-services.json
@@ -69,8 +76,8 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk GeoAtlas.apk
           gh release delete android-app --yes --cleanup-tag 2>/dev/null || true
-          printf 'Nieuwste testversie van de GeoAtlas Android-app (build %s, branch %s). Download GeoAtlas.apk op je telefoon en open het om te installeren.\n\nversionCode: %s\n' "$APP_VERSION_NAME" "$GITHUB_REF_NAME" "$APP_VERSION_CODE" > notes.md
-          gh release create android-app GeoAtlas.apk --target "$GITHUB_SHA" --latest \
+          printf 'Nieuwste testversie van de GeoAtlas Android-app (build %s, branch %s). Download GeoAtlas.apk op je telefoon en open het om te installeren. Bestaande installaties werken zichzelf bij via bundle.zip (live update).\n\nversionCode: %s\nnativeHash: %s\nbundleChecksum: %s\n' "$APP_VERSION_NAME" "$GITHUB_REF_NAME" "$APP_VERSION_CODE" "$VITE_NATIVE_HASH" "$BUNDLE_SHA256" > notes.md
+          gh release create android-app GeoAtlas.apk bundle.zip --target "$GITHUB_SHA" --latest \
             --title "GeoAtlas Android $APP_VERSION_NAME" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}

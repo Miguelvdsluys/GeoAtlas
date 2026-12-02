@@ -301,6 +301,7 @@ export const en: Dict = {
   'syncErr.network': 'The database is unreachable. Check your internet connection and try again.',
   'syncErr.database': 'The database is unavailable for this request. Check that Cloud Firestore (default) exists in project geoatlas-game.',
   'syncErr.other': 'Your progress is still on this device. Share the error code below to investigate synchronization.',
+  'update.readyTitle': 'Update ready', 'update.readyText': 'GeoAtlas {version} has been downloaded and will be used next time you start.', 'update.restart': 'Restart now', 'update.liveReady': 'Version {version} has been downloaded and will be used next start.', 'update.needsApk': 'Version {version} needs a new install (APK).',
   'update.title': 'New version available', 'update.text': 'GeoAtlas {version} is ready. Your progress is kept.', 'update.install': 'Install', 'update.later': 'Later', 'update.section': 'App version', 'update.current': 'Installed: {version}', 'update.check': 'Check for updates', 'update.checking': 'Checking…', 'update.upToDate': 'You have the latest version.', 'update.available': 'Version {version} is available.', 'update.error': 'Could not check (offline?).',
   'friends.title': 'Friends',
   'friends.subtitle': 'Explore the world together. Compare progress and challenge each other.',

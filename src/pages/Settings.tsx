@@ -8,7 +8,8 @@ import { useProgress, progressSnapshot, mergeProgress, emptyProgress, type Progr
 import { useAuth, cloudEnabled } from '@/state/auth';
 import { Modal, PageHeader, Seg, toast } from '@/components/ui';
 import { isNative, nativeGoogleAvailable, openExternal } from '@/lib/native';
-import { APK_URL, canSelfUpdate, CURRENT_VERSION_NAME, fetchLatest, isNewer, type LatestRelease } from '@/lib/update';
+import { APK_URL, canSelfUpdate, CURRENT_VERSION_NAME, fetchLatest, type LatestRelease } from '@/lib/update';
+import { prepareUpdate, applyNow } from '@/lib/liveUpdate';
 
 export default function Settings() {
   const atlas = useAtlas();
@@ -181,26 +182,30 @@ function Account() {
 
 function AppVersion() {
   const { t } = useT();
-  const [state, setState] = useState<'idle' | 'checking' | 'latest' | 'available' | 'error'>('idle');
+  const [state, setState] = useState<'idle' | 'checking' | 'latest' | 'ready' | 'needs-apk' | 'error'>('idle');
   const [latest, setLatest] = useState<LatestRelease | null>(null);
   const check = async () => {
     setState('checking');
     try {
       const l = await fetchLatest(true);
       setLatest(l);
-      setState(isNewer(l) ? 'available' : 'latest');
+      const outcome = await prepareUpdate(l); // downloads a live update in the background when possible
+      setState(outcome === 'none' ? 'latest' : outcome);
     } catch { setState('error'); }
   };
   return (
     <Card icon={<RefreshCw className="h-5 w-5" />} title={t('update.section')} text={t('update.current', { version: CURRENT_VERSION_NAME })}>
       <div className="flex flex-wrap items-center gap-3">
-        {state === 'available' && latest ? (
+        {state === 'ready' ? (
+          <button className="btn-primary" onClick={() => void applyNow()}><RefreshCw className="h-4 w-4" />{t('update.restart')}</button>
+        ) : state === 'needs-apk' && latest ? (
           <button className="btn-primary" onClick={() => void openExternal(APK_URL)}><Download className="h-4 w-4" />{t('update.install')} {latest.versionName}</button>
         ) : (
           <button className="btn-secondary" onClick={() => void check()} disabled={state === 'checking'}><RefreshCw className={`h-4 w-4 ${state === 'checking' ? 'animate-spin' : ''}`} />{state === 'checking' ? t('update.checking') : t('update.check')}</button>
         )}
         {state === 'latest' && <span className="text-sm text-good">{t('update.upToDate')}</span>}
-        {state === 'available' && latest && <span className="text-sm text-muted">{t('update.available', { version: latest.versionName })}</span>}
+        {state === 'ready' && latest && <span className="text-sm text-muted">{t('update.liveReady', { version: latest.versionName })}</span>}
+        {state === 'needs-apk' && latest && <span className="text-sm text-muted">{t('update.needsApk', { version: latest.versionName })}</span>}
         {state === 'error' && <span className="text-sm text-bad">{t('update.error')}</span>}
       </div>
     </Card>
