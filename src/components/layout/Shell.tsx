@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutDashboard, Map, Puzzle, Compass, GraduationCap, Scale, CalendarDays, LineChart, Award, Settings, PanelLeftClose, PanelLeftOpen,
-  MoreHorizontal, Gamepad2, Users, Flame, Sun, Moon, Cloud, X, type LucideIcon,
+  MoreHorizontal, Gamepad2, Users, LogIn, UserRound, Flame, Sun, Moon, Cloud, X, type LucideIcon,
 } from 'lucide-react';
 import { useT, type TKey } from '@/i18n';
 import { useSettings, useReducedMotion } from '@/state/settings';
@@ -65,7 +65,7 @@ function UserChip({ collapsed }: { collapsed: boolean }) {
   const rank = rankOf(level);
   const s = liveStreak(streak);
   return (
-    <NavLink to="/progress" className="block rounded-2xl bg-white/[0.04] p-3 transition hover:bg-white/[0.07]">
+    <NavLink to="/account" aria-label={t('auth.title')} className="block rounded-2xl bg-white/[0.04] p-3 transition hover:bg-white/[0.07]">
       <div className="flex items-center gap-3">
         <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-accent to-ocean font-display text-sm font-bold text-white">
           {user?.photo ? <img src={user.photo} alt="" className="h-10 w-10 rounded-xl object-cover" referrerPolicy="no-referrer" /> : level}
@@ -73,7 +73,7 @@ function UserChip({ collapsed }: { collapsed: boolean }) {
         </div>
         {!collapsed && (
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-bold text-white">{user?.name || user?.email || t('auth.guest')}</div>
+            <div className="truncate text-sm font-bold text-white">{user?.name || user?.email || t('auth.signIn')}</div>
             <div className="truncate text-[11px] font-semibold text-sand">{t(`rank.${rank.id}` as TKey)} · {t('common.level')} {level}</div>
           </div>
         )}
@@ -86,6 +86,7 @@ function UserChip({ collapsed }: { collapsed: boolean }) {
 
 export function Shell({ children }: { children: ReactNode }) {
   const { t } = useT();
+  const user = useAuth((s) => s.user);
   const collapsed = useSettings((s) => s.sidebarCollapsed);
   const set = useSettings((s) => s.set);
   const reduced = useReducedMotion();
@@ -135,7 +136,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* mobile top bar */}
       <header className="app-mobile-header sticky top-0 z-30 flex items-center justify-between bg-navy px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
         <Logo />
-        <div className="flex items-center gap-1"><ThemeToggle compact /></div>
+        <div className="flex items-center gap-1"><NavLink to="/account" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-white">{user ? <UserRound className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}<span>{t(user ? 'auth.title' : 'auth.signIn')}</span></NavLink><ThemeToggle compact /></div>
       </header>
 
       <main id="main" className={`relative min-w-0 flex-1 ${fullBleed ? '' : 'px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10'}`}>

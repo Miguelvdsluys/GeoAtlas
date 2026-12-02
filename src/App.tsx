@@ -21,6 +21,7 @@ const ProgressPage = lazy(() => import('@/pages/Progress'));
 const Achievements = lazy(() => import('@/pages/Achievements'));
 const Multiplayer = lazy(() => import('@/pages/Multiplayer'));
 const Friends = lazy(() => import('@/pages/Friends'));
+const AccountPage = lazy(() => import('@/pages/Account'));
 const Settings = lazy(() => import('@/pages/Settings'));
 
 function useThemeSync() {
@@ -127,6 +128,7 @@ export default function App() {
               <Route path="/achievements" element={<Achievements />} />
               <Route path="/multiplayer" element={<Multiplayer />} />
               <Route path="/friends" element={<Friends />} />
+              <Route path="/account" element={<AccountPage />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

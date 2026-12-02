@@ -1,0 +1,75 @@
+import { useEffect, useState } from 'react';
+import { Cloud, CloudOff, LogIn, LogOut, RefreshCw, UserPlus, Mail, KeyRound } from 'lucide-react';
+import { useT } from '@/i18n';
+import { useAuth, cloudEnabled } from '@/state/auth';
+import { Seg, toast } from '@/components/ui';
+import { isNative, nativeGoogleAvailable } from '@/lib/native';
+import { syncErrorKey } from '@/lib/syncError';
+
+export default function Account() {
+  const { t, date } = useT();
+  const auth = useAuth();
+  useEffect(() => { auth.init(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch { /* error shown from store */ } finally { setBusy(false); } };
+
+  if (!cloudEnabled) {
+    return (
+      <section className="card card-pad">
+        <h2 className="mb-1 flex items-center gap-2 font-display text-xl font-semibold"><CloudOff className="h-5 w-5 text-muted" />{t('auth.title')}</h2>
+        <p className="text-sm text-muted">{t('auth.guestMode')}</p>
+        <p className="mt-2 text-xs text-faint">{t('auth.notConfigured')}</p>
+      </section>
+    );
+  }
+  if (auth.user) {
+    return (
+      <section className="card card-pad flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-accent/15 text-xl font-bold text-accent">{auth.user.photo ? <img src={auth.user.photo} alt="" referrerPolicy="no-referrer" /> : (auth.user.name || auth.user.email || '?')[0].toUpperCase()}</div>
+        <div className="flex-1">
+          <div className="font-display text-xl font-semibold">{auth.user.name || auth.user.email}</div>
+          <div className="text-sm text-muted">{auth.user.email}</div>
+          <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold">{auth.sync === 'error' ? <><CloudOff className="h-3.5 w-3.5 text-bad" /><span className="text-bad">{t('auth.syncError')}</span></> : <><Cloud className="h-3.5 w-3.5 text-accent" /><span className="text-muted">{auth.sync === 'syncing' ? t('auth.syncing') : auth.lastSync ? t('auth.synced', { time: date(auth.lastSync, { hour: '2-digit', minute: '2-digit' }) }) : t('auth.syncReady')}</span></>}</div>
+        </div>
+        {auth.sync === 'error' && auth.error && <p role="alert" className="text-sm text-bad">
+          {t(syncErrorKey(auth.error))}
+          <span className="mt-1 block font-mono text-xs">{auth.error}</span>
+        </p>}
+        <div className="flex gap-2">
+          <button className="btn-secondary" onClick={() => void auth.syncNow()} disabled={auth.sync === 'syncing'}><RefreshCw className={`h-4 w-4 ${auth.sync === 'syncing' ? 'animate-spin' : ''}`} />{t('auth.syncNow')}</button>
+          <button className="btn-ghost" onClick={() => void auth.signOut()}><LogOut className="h-4 w-4" />{t('auth.signOut')}</button>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className="card card-pad">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div>
+          <h2 className="mb-1 flex items-center gap-2 font-display text-xl font-semibold"><Cloud className="h-5 w-5 text-accent" />{t('auth.title')}</h2>
+          <p className="text-sm text-muted">{t('auth.pitch')}</p>
+          {isNative && !nativeGoogleAvailable ? <p className="mt-4 rounded-xl bg-raised p-3 text-xs text-muted">{t('auth.nativeGoogle')}</p> : <button className="btn-secondary mt-4 w-full sm:w-auto" disabled={busy} onClick={() => void run(auth.signInGoogle)}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9z" /><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" /><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8z" /><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" /></svg>
+            {t('auth.google')}
+          </button>}
+          <p className="mt-3 text-xs text-faint">{t('auth.mergeNote')}</p>
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); void run(() => (mode === 'in' ? auth.signIn(email, pw) : auth.signUp(email, pw, name))); }} className="space-y-3">
+          <Seg value={mode} onChange={setMode} options={[{ value: 'in', label: t('auth.signIn') }, { value: 'up', label: t('auth.signUp') }]} />
+          {mode === 'up' && <label className="block"><span className="label">{t('auth.name')}</span><input className="input mt-1" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>}
+          <label className="block"><span className="label flex items-center gap-1"><Mail className="h-3 w-3" />{t('auth.email')}</span><input className="input mt-1" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
+          <label className="block"><span className="label flex items-center gap-1"><KeyRound className="h-3 w-3" />{t('auth.password')}</span><input className="input mt-1" type="password" required minLength={6} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} /></label>
+          {auth.error && <p className="text-sm font-semibold text-bad" role="alert">{t(`authErr.${auth.error}` as never) !== `authErr.${auth.error}` ? t(`authErr.${auth.error}` as never) : t('authErr.generic', { code: auth.error })}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn-primary" disabled={busy}>{mode === 'in' ? <><LogIn className="h-4 w-4" />{t('auth.signIn')}</> : <><UserPlus className="h-4 w-4" />{t('auth.signUp')}</>}</button>
+            {mode === 'in' && <button type="button" className="btn-ghost text-xs" disabled={!email} onClick={() => void auth.resetPassword(email).then(() => toast({ title: t('auth.resetSent') })).catch(() => toast({ tone: 'error', title: t('authErr.generic', { code: 'reset' }) }))}>{t('auth.forgot')}</button>}
+          </div>
+        </form>
+      </div>
+    </section>
+  );
+}
