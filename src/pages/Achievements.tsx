@@ -38,7 +38,7 @@ export default function Achievements() {
             <motion.div key={a.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(0.3, i * 0.02) }} className={`card flex items-center gap-4 p-4 ${at ? '' : 'bg-raised/40'}`}>
               <Badge achievement={a} unlocked={!!at} progress={progress} size={72} />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2"><span className="font-display text-lg font-semibold">{t(`ach.${a.id}.name` as never)}</span><span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${tierClass(a.tier)}`}>{t(`tier.${a.tier}` as never)}</span></div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="min-w-0 font-display text-lg font-semibold">{t(`ach.${a.id}.name` as never)}</span><span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${tierClass(a.tier)}`}>{t(`tier.${a.tier}` as never)}</span></div>
                 <p className="text-sm text-muted">{t(`ach.${a.id}.desc` as never)}</p>
                 {at ? <div className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-good"><Check className="h-3.5 w-3.5" />{t('ach.unlockedOn', { date: tx.date(at) })}</div> : <div className="mt-2 flex items-center gap-2"><ProgressBar value={progress} /><span className="shrink-0 text-xs font-bold text-muted">{Math.floor(progress * 100)}%</span></div>}
               </div>

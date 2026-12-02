@@ -37,7 +37,7 @@ export function Ring({ value, size = 72, stroke = 7, children, color = 'rgb(var(
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(1, value || 0));
   return (
-    <div className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
+    <div className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(var(--line))" strokeWidth={stroke} />
         <motion.circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c}
@@ -212,9 +212,9 @@ export function Seg<T extends string>({ value, onChange, options, ariaLabel }: {
 export function StatCard({ icon, label, value, sub, accent = 'text-accent' }: { icon: ReactNode; label: string; value: ReactNode; sub?: ReactNode; accent?: string }) {
   return (
     <div className="card card-pad flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <span className="label">{label}</span>
-        <span className={`grid h-9 w-9 place-items-center rounded-xl bg-raised ${accent}`}>{icon}</span>
+      <div className="flex items-start justify-between gap-2">
+        <span className="label min-w-0 pt-1 [overflow-wrap:anywhere]">{label}</span>
+        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-raised ${accent}`}>{icon}</span>
       </div>
       <div className="stat-value">{value}</div>
       {sub && <div className="-mt-1 text-xs text-muted">{sub}</div>}
