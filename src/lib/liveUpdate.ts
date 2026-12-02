@@ -6,11 +6,13 @@
 import { canSelfUpdate, canLiveUpdate, CURRENT_VERSION_CODE, isNewer, type LatestRelease } from './update';
 
 type Plugin = typeof import('@capawesome/capacitor-live-update')['LiveUpdate'];
-let plugin: Promise<Plugin | null> | null = null;
-function liveUpdate(): Promise<Plugin | null> {
+// NB: never resolve a Promise with a Capacitor plugin proxy itself: Promise resolution looks up `.then` on it, which
+// the proxy treats as a native method call ("LiveUpdate.then() is not implemented"). Wrap it in an object instead.
+let plugin: Promise<{ lu: Plugin } | null> | null = null;
+function liveUpdate(): Promise<{ lu: Plugin } | null> {
   if (!plugin) {
     plugin = canSelfUpdate
-      ? import('@capawesome/capacitor-live-update').then((m) => m.LiveUpdate).catch(() => null)
+      ? import('@capawesome/capacitor-live-update').then((m) => ({ lu: m.LiveUpdate })).catch(() => null)
       : Promise.resolve(null);
   }
   return plugin;
@@ -21,8 +23,9 @@ function liveUpdate(): Promise<Plugin | null> {
  * and drops a downloaded bundle that is older than a freshly installed APK.
  */
 export async function liveUpdateReady(): Promise<void> {
-  const lu = await liveUpdate();
-  if (!lu) return;
+  const h = await liveUpdate();
+  if (!h) return;
+  const lu = h.lu;
   try {
     await lu.ready();
     console.info(`[GeoAtlas] running version ${CURRENT_VERSION_CODE}`);
@@ -39,7 +42,8 @@ export type UpdateOutcome = 'none' | 'ready' | 'needs-apk';
 /** Download a newer bundle if possible and schedule it for the next start. */
 export async function prepareUpdate(latest: LatestRelease | null): Promise<UpdateOutcome> {
   if (!isNewer(latest)) return 'none';
-  const lu = await liveUpdate();
+  const h = await liveUpdate();
+  const lu = h?.lu;
   if (!lu || !canLiveUpdate(latest)) { console.info('[GeoAtlas] update needs a new APK'); return 'needs-apk'; }
   const bundleId = `b${latest!.versionCode}`;
   const { bundleIds } = await lu.getBundles();
@@ -53,6 +57,6 @@ export async function prepareUpdate(latest: LatestRelease | null): Promise<Updat
 
 /** Restart the web view on the prepared bundle right away. */
 export async function applyNow(): Promise<void> {
-  const lu = await liveUpdate();
-  await lu?.reload();
+  const h = await liveUpdate();
+  await h?.lu.reload();
 }

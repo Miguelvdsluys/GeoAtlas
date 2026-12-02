@@ -15,7 +15,16 @@ const lu = vi.hoisted(() => ({
   getCurrentBundle: vi.fn(async () => ({ bundleId: lu.current })),
   reset: vi.fn(async () => {}), reload: vi.fn(async () => {}),
 }));
-vi.mock('@capawesome/capacitor-live-update', () => ({ LiveUpdate: lu }));
+// Behave like a real Capacitor plugin proxy: every unknown property is a "native method", including `then`.
+// Returning the proxy from a Promise/async function would therefore fail, exactly as on a phone.
+vi.mock('@capawesome/capacitor-live-update', () => ({
+  LiveUpdate: new Proxy(lu, {
+    get(target, prop) {
+      if (prop in target) return target[prop as keyof typeof target];
+      return () => Promise.reject(new Error(`"LiveUpdate.${String(prop)}()" is not implemented on android`));
+    },
+  }),
+}));
 
 const release = (code: number, nativeHash = 'abc') => ({ versionCode: code, versionName: `1.0.${code}`, nativeHash, bundleUrl: `https://x/bundle-${code}.zip`, bundleChecksum: 'f'.repeat(64) });
 
