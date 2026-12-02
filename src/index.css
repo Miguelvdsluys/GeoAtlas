@@ -219,8 +219,11 @@ html.native input, html.native textarea { -webkit-user-select: text; user-select
   .quiz-question .question-body { display: flex; flex-direction: column; gap: 12px; }
   .quiz-question .question-body > * { margin-top: 0 !important; }
   .quiz-question .quiz-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .quiz-options > button { min-height: 48px; padding: 10px; font-size: 14px; gap: 6px; overflow-wrap: anywhere; }
-  .quiz-options > button .flag-img { height: clamp(30px, 7dvh, 56px); width: min(100%, 80px); object-fit: contain; }
+  .quiz-options > button { min-height: clamp(54px, 7.5dvh, 66px); padding: 12px 14px; font-size: 15px; gap: 8px; overflow-wrap: anywhere; }
+  .quiz-options > button.quiz-tile { min-height: clamp(104px, 16dvh, 140px); padding: 12px 8px; gap: 8px; }
+  .quiz-options > button.quiz-tile.has-compare { padding-bottom: 30px; }
+  .quiz-options > button.quiz-tile .flag-img { height: clamp(40px, 6.5dvh, 60px); width: auto; aspect-ratio: 4 / 3; max-width: 100%; object-fit: cover; }
+  .quiz-options > button.quiz-flag-tile .flag-img { height: clamp(56px, 10dvh, 84px); }
   .quiz-prompt-flag .flag-img { height: clamp(64px, 18dvh, 128px); width: auto; max-width: 60vw; object-fit: contain; }
   .quiz-question .quiz-prompt-shape { height: clamp(100px, 23dvh, 180px); width: clamp(100px, 23dvh, 180px); }
   .quiz-question .quiz-map { height: clamp(160px, 48dvh, 420px); min-height: 140px; }
