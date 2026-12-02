@@ -1,7 +1,14 @@
 import type { Country, Lang, LocalName } from '@/data/types';
 import { seeded, shuffle } from '@/lib/random';
 
-export type MatchMode = 'capitals' | 'flags' | 'neighbors' | 'mixed';
+export type MatchMode =
+  | 'capitals'
+  | 'flags'
+  | 'neighbors'
+  | 'continents'
+  | 'population'
+  | 'area'
+  | 'mixed';
 export interface MatchQuestion {
   kind: Exclude<MatchMode, 'mixed'>;
   country: string;
@@ -83,11 +90,91 @@ export function makeMatchQuestions(
   for (const country of shuffled) {
     const kind =
       mode === 'mixed'
-        ? (['capitals', 'flags', 'neighbors'] as const)[questions.length % 3]
+        ? (
+            [
+              'capitals',
+              'flags',
+              'neighbors',
+              'continents',
+              'population',
+              'area',
+            ] as const
+          )[questions.length % 6]
         : mode;
     let candidates: Country[];
     let answer: Country;
     let prompt: LocalName;
+    if (kind === 'continents') {
+      const continents: Record<string, LocalName> = {
+        europe: { nl: 'Europa', en: 'Europe' },
+        asia: { nl: 'Azië', en: 'Asia' },
+        africa: { nl: 'Afrika', en: 'Africa' },
+        'north-america': { nl: 'Noord-Amerika', en: 'North America' },
+        'south-america': { nl: 'Zuid-Amerika', en: 'South America' },
+        oceania: { nl: 'Oceanië', en: 'Oceania' },
+      };
+      if (!continents[country.continent]) continue;
+      const keys = shuffle(
+        [
+          country.continent,
+          ...shuffle(
+            Object.keys(continents).filter((k) => k !== country.continent),
+            rng,
+          ).slice(0, 3),
+        ],
+        rng,
+      );
+      questions.push({
+        kind,
+        country: country.id,
+        flag: '',
+        prompt: {
+          nl: `Op welk continent ligt ${country.name.nl}?`,
+          en: `On which continent is ${country.name.en}?`,
+        },
+        options: keys.map((k) => continents[k]),
+        correct: keys.indexOf(country.continent),
+      });
+      if (questions.length === count) return questions;
+      continue;
+    }
+    if (kind === 'population' || kind === 'area') {
+      const value = (c: Country) =>
+        kind === 'population' ? c.population?.value || 0 : c.area || 0;
+      const seen = new Set<number>();
+      const choices = shuffle(
+        countries.filter((c) => value(c) > 0),
+        rng,
+      )
+        .filter((c) => {
+          const v = value(c);
+          if (seen.has(v)) return false;
+          seen.add(v);
+          return true;
+        })
+        .slice(0, 4);
+      if (choices.length < 4) continue;
+      const best = choices.reduce((a, b) => (value(a) > value(b) ? a : b));
+      questions.push({
+        kind,
+        country: best.id,
+        flag: '',
+        prompt:
+          kind === 'area'
+            ? {
+                nl: 'Welk land heeft de grootste oppervlakte?',
+                en: 'Which country has the largest area?',
+              }
+            : {
+                nl: 'Welk land heeft de meeste inwoners?',
+                en: 'Which country has the largest population?',
+              },
+        options: choices.map((c) => c.name),
+        correct: choices.indexOf(best),
+      });
+      if (questions.length === count) return questions;
+      continue;
+    }
     if (kind === 'neighbors') {
       const neighbors = country.borders
         .map((id) => byId.get(id))

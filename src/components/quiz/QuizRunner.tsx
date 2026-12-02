@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle } from 'lucide-react';
 import type { Geometry } from 'geojson';
+import { useGameScreen } from '@/hooks/useGameScreen';
 import { useAtlas, usePhysical } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
@@ -45,6 +46,8 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const [finished, setFinished] = useState(false);
+  useGameScreen(!finished, current?.id);
+  const answerLock = useRef(false);
   const [empty, setEmpty] = useState(false);
   const [offline, setOffline] = useState(false);
   const [startTs] = useState(() => Date.now());
@@ -123,7 +126,8 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
   const timeLimit = cfg.timeLimit || 90;
 
   const onAnswer = useCallback((r: Omit<AnswerResult, 'ms'>) => {
-    if (!current || answer) return;
+    if (!current || answer || answerLock.current) return;
+    answerLock.current = true;
     const ms = Date.now() - qStart.current;
     const full: AnswerResult = { ...r, ms };
     const st = useProgress.getState();
@@ -147,6 +151,7 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
     if (done.length >= total || outOfLives) { finish(done); return; }
     const q = generate();
     if (!q) { finish(done); return; }
+    answerLock.current = false;
     setAnswer(null);
     setCurrent(q);
     qStart.current = Date.now();
@@ -159,6 +164,7 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
     if (skips.current > 3) { setOffline(true); return; }
     const q = generate();
     if (!q) { finish(done); return; }
+    answerLock.current = false;
     setCurrent(q);
     setAnswer(null);
     qStart.current = Date.now();
@@ -191,9 +197,9 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
   const scoreSum = done.reduce((a, d) => a + d.r.score, 0);
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="quiz-runner mx-auto w-full max-w-5xl">
       {/* top bar */}
-      <div className="mb-4 flex items-center gap-3">
+      <div className="quiz-toolbar mb-4 flex items-center gap-3">
         <button className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={() => (done.length ? finish(done) : onExit())} aria-label={t('quiz.stop')}><X className="h-5 w-5" /></button>
         <div className="flex-1">{cfg.gameMode === 'time-attack' ? <Clock startTs={startTs} limit={timeLimit} onExpire={onExpire} variant="bar" label={t('quiz.progress')} /> : <ProgressBar value={total === Infinity ? 1 : progress} label={t('quiz.progress')} />}</div>
         <div className="flex shrink-0 items-center gap-1.5 text-sm font-bold sm:gap-3">
@@ -207,7 +213,7 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
       </div>
 
       <AnimatePresence mode="wait">
-        <motion.div key={current.id} initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
+        <motion.div className="quiz-question" data-kind={current.kind} key={current.id} initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
           <h2 className="h-display mb-5 text-center text-2xl leading-tight sm:text-3xl">{current.title}</h2>
           <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} />
         </motion.div>
@@ -217,7 +223,7 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
       <AnimatePresence>
         {answer && (
           <motion.div initial={reduced ? false : { opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className={`sticky bottom-[72px] z-20 mt-5 flex flex-col gap-3 rounded-2xl border p-4 shadow-lift backdrop-blur sm:bottom-4 sm:flex-row sm:items-center ${answer.correct ? 'border-good/40 bg-surface/95' : answer.score > 0 ? 'border-warn/40 bg-surface/95' : 'border-bad/40 bg-surface/95'}`}
+            className={`quiz-feedback sticky bottom-[72px] z-20 mt-5 flex flex-col gap-3 rounded-2xl border p-4 shadow-lift backdrop-blur sm:bottom-4 sm:flex-row sm:items-center ${answer.correct ? 'border-good/40 bg-surface/95' : answer.score > 0 ? 'border-warn/40 bg-surface/95' : 'border-bad/40 bg-surface/95'}`}
             role="status">
             <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${answer.correct ? 'bg-good/15 text-good' : answer.score > 0 ? 'bg-warn/15 text-warn' : 'bg-bad/15 text-bad'}`}>
               {answer.correct ? <Check className="h-6 w-6" /> : answer.score > 0 ? <Target className="h-6 w-6" /> : <X className="h-6 w-6" />}

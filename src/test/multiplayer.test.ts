@@ -38,41 +38,61 @@ const player = (uid: string): MatchPlayer => ({
   joinedAt: stamp(1),
 });
 describe('live geography matches', () => {
-  it.each<MatchMode>(['capitals', 'flags', 'neighbors', 'mixed'])(
-    'generates deterministic valid %s matches',
-    (mode) => {
-      const qs = makeMatchQuestions(atlas.playable, mode, 10, 'ABC234');
-      expect(qs).toHaveLength(10);
-      expect(qs).toEqual(
-        makeMatchQuestions(atlas.playable, mode, 10, 'ABC234'),
-      );
-      for (const q of qs) {
-        expect(q.options).toHaveLength(4);
-        expect(q.correct).toBeGreaterThanOrEqual(0);
-        expect(q.correct).toBeLessThan(4);
-        expect(new Set(q.options.map((o) => o.nl)).size).toBe(4);
-        const country = atlas.byId.get(q.country)!;
-        if (q.kind === 'capitals')
-          expect(q.options[q.correct].nl).toBe(country.capitals[0].nl);
-        if (q.kind === 'flags')
-          expect(q.options[q.correct].nl).toBe(country.name.nl);
-        if (q.kind === 'neighbors') {
-          expect(
-            country.borders.some(
-              (id) => atlas.byId.get(id)?.name.nl === q.options[q.correct].nl,
-            ),
-          ).toBe(true);
-          expect(
-            q.options.filter((o) =>
-              country.borders.some(
-                (id) => atlas.byId.get(id)?.name.nl === o.nl,
-              ),
-            ),
-          ).toHaveLength(1);
-        }
+  it.each<MatchMode>([
+    'capitals',
+    'flags',
+    'neighbors',
+    'continents',
+    'population',
+    'area',
+    'mixed',
+  ])('generates deterministic valid %s matches', (mode) => {
+    const qs = makeMatchQuestions(atlas.playable, mode, 10, 'ABC234');
+    expect(qs).toHaveLength(10);
+    expect(qs).toEqual(makeMatchQuestions(atlas.playable, mode, 10, 'ABC234'));
+    for (const q of qs) {
+      expect(q.options).toHaveLength(4);
+      expect(q.correct).toBeGreaterThanOrEqual(0);
+      expect(q.correct).toBeLessThan(4);
+      expect(new Set(q.options.map((o) => o.nl)).size).toBe(4);
+      const country = atlas.byId.get(q.country)!;
+      if (q.kind === 'capitals')
+        expect(q.options[q.correct].nl).toBe(country.capitals[0].nl);
+      if (q.kind === 'flags')
+        expect(q.options[q.correct].nl).toBe(country.name.nl);
+      if (q.kind === 'area' || q.kind === 'population') {
+        const values = q.options
+          .map((o) => atlas.playable.find((c) => c.name.nl === o.nl)!)
+          .map((c) => (q.kind === 'area' ? c.area! : c.population!.value));
+        expect(values[q.correct]).toBe(Math.max(...values));
       }
-    },
-  );
+      if (q.kind === 'continents')
+        expect(q.options[q.correct].en).toBe(
+          (
+            {
+              europe: 'Europe',
+              asia: 'Asia',
+              africa: 'Africa',
+              'north-america': 'North America',
+              'south-america': 'South America',
+              oceania: 'Oceania',
+            } as Record<string, string>
+          )[country.continent],
+        );
+      if (q.kind === 'neighbors') {
+        expect(
+          country.borders.some(
+            (id) => atlas.byId.get(id)?.name.nl === q.options[q.correct].nl,
+          ),
+        ).toBe(true);
+        expect(
+          q.options.filter((o) =>
+            country.borders.some((id) => atlas.byId.get(id)?.name.nl === o.nl),
+          ),
+        ).toHaveLength(1);
+      }
+    }
+  });
   it('awards speed points using server timestamps and rejects wrong, missing or late answers', () => {
     const answer = { uid: 'a', choice: 1, submittedAt: stamp(6000) };
     expect(roundPoints(round, answer, 20)).toBe(1375);

@@ -133,7 +133,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-navy px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
+      <header className="app-mobile-header sticky top-0 z-30 flex items-center justify-between bg-navy px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
         <Logo />
         <div className="flex items-center gap-1"><ThemeToggle compact /></div>
       </header>
@@ -148,7 +148,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </main>
 
       {/* mobile bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-navy/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('nav.main')}>
+      <nav className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-navy/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('nav.main')}>
         <div className="grid grid-cols-5">
           {NAV.filter((n) => MOBILE_MAIN.includes(n.to)).map(({ to, key, icon: I }) => (
             <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-[10px] font-bold ${isActive ? 'text-accent' : 'text-white/55'}`}>

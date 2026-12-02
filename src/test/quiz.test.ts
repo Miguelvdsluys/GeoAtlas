@@ -77,8 +77,8 @@ describe('question generators', () => {
     expect(optionCount(cfgOf('flags', { difficulty: 'beginner' }))).toBe(3);
     expect(optionCount(cfgOf('flags', { difficulty: 'expert' }))).toBe(6);
   });
-  it('expert mode asks for typed answers', () => {
-    const qs = generate(cfgOf('name-country', { difficulty: 'expert', input: 'auto' }), 3, 'typed');
+  it('expert mode respects explicitly requested typing', () => {
+    const qs = generate(cfgOf('name-country', { difficulty: 'expert', input: 'type' }), 3, 'typed');
     expect(qs.every((q) => q.kind === 'type')).toBe(true);
   });
   it('weak region targets practised but weak countries', () => {
@@ -173,5 +173,21 @@ describe('cloud sync payload', () => {
     const back = JSON.parse(json);
     expect(Object.keys(back.items).length).toBe(1600);
     expect(back.quizzes[0].mistakes.length).toBe(30);
+  });
+});
+
+describe('explicit answer input', () => {
+  it('preserves choice and typing when starting a quiz via a URL', async () => {
+    const { quizUrl, configFromParams } = await import('@/lib/quiz/url');
+    for (const input of ['choice', 'type'] as const) {
+      const url = quizUrl({ mode: 'capitals', input, difficulty: 'expert' });
+      expect(configFromParams(new URLSearchParams(url.split('?')[1]))?.input).toBe(input);
+    }
+  });
+  it('never silently changes the default or multiple-choice input to typing at expert level', async () => {
+    const { useTyping } = await import('@/lib/quiz/engine');
+    expect(useTyping({ input: 'auto', difficulty: 'expert' } as QuizConfig)).toBe(false);
+    expect(useTyping({ input: 'choice', difficulty: 'expert' } as QuizConfig)).toBe(false);
+    expect(useTyping({ input: 'type', difficulty: 'beginner' } as QuizConfig)).toBe(true);
   });
 });

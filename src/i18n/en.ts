@@ -149,7 +149,7 @@ export const en: Dict = {
   'game.normal.help': 'A fixed number of questions, with timing.', 'game.untimed.help': 'Take your time; no clock is running.', 'game.time-attack.help': 'As many correct answers as possible within the time limit.',
   'game.survival.help': 'You have 3 lives. Each mistake costs one.', 'game.marathon.help': 'Keep going until you decide to stop.', 'game.practice.help': 'With hints and no pressure (half XP).',
   'game.record.help': 'Play to improve your personal record for this combination.', 'game.mistakes.help': 'Questions about countries you got wrong before.',
-  'input.auto': 'Automatic', 'input.choice': 'Multiple choice', 'input.type': 'Type',
+  'input.auto': 'Multiple choice (default)', 'input.choice': 'Multiple choice', 'input.type': 'Type',
 
   'q.find': 'Where is {country}?', 'q.name': 'Which country is highlighted?', 'q.capMatch': 'Match each capital to the right country',
   'q.capClick': 'Point to {capital}, the capital of {country}', 'q.capCountry': 'Which country has {capital} as its capital?', 'q.capOf': 'What is the capital of {country}?',
@@ -371,6 +371,9 @@ export const en: Dict = {
   'friends.errorConnected': 'You are already friends or have an open request. Check your requests below.',
   'friends.errorOther': 'The action failed. Try again; your own progress is kept.',
   'multi.liveStand': 'Live standings',
+  'multi.mode.continents': 'Continent clash',
+  'multi.mode.population': 'Population battle',
+  'multi.mode.area': 'Area race',
   'multi.title': 'Multiplayer',
   'multi.subtitle': 'Play live against each other. The same questions, twenty seconds and a live leaderboard.',
   'multi.login': 'Sign in to play live',

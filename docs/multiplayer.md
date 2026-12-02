@@ -30,3 +30,7 @@ De regels worden met echte Firestore-emulatorclients getest vóór publicatie va
 - `npm test`: vraaggeneratie, punten, gelijke standen en scherminteracties.
 - `npm run test:rules`: start de Firestore-emulator (`demo-geoatlas`, poort 8185), voert de bestaande beveiligingstests uit en speelt via de echte multiplayer-API een volledige wedstrijd met twee clients. Test ook acht plaatsen, opnieuw verbinden, verlaten, te laat antwoorden, scorevervalsing en afgeschermde antwoorden. Vereist Java 21 en netwerktoegang tot de Firebase-emulator.
 - `npm run build:app` en `npm run build`: Android-webbundel en web/PWA.
+
+## Mobiele speelstand en extra quizzen
+
+Actieve games gebruiken op mobiel het scherm zonder de gewone appnavigatie. De live puntenstand blijft boven de vraag staan; de volledige tabel verschijnt na afloop weer. Online zijn ook **Continentenstrijd**, **Bevolkingsbattle** en **Oppervlakterace** beschikbaar; Wereldmix gebruikt nu alle zes vraagtypes. Oppervlakte en inwoneraantallen komen uit de centrale landendatabase. Publiceer de bijgewerkte Firestore-regels om de extra spelvormen toe te staan.

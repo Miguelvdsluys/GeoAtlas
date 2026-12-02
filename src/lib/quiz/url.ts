@@ -18,6 +18,7 @@ export function quizUrl(cfg: Partial<QuizConfig> & { mode: QuizModeId }, start =
   const p = new URLSearchParams();
   p.set('mode', cfg.mode);
   if (cfg.variant) p.set('variant', cfg.variant);
+  if (cfg.input) p.set('input', cfg.input);
   if (cfg.region) p.set('region', cfg.region);
   if (cfg.difficulty) p.set('difficulty', cfg.difficulty);
   if (cfg.gameMode) p.set('game', cfg.gameMode);

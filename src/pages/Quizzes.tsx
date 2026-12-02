@@ -146,7 +146,7 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
               <Seg value={String(cfg.timeLimit)} onChange={(v) => set({ timeLimit: Number(v) })} options={(isAll ? [300, 600, 900, 1200] : [60, 90, 120, 180]).map((n) => ({ value: String(n), label: n >= 120 && n % 60 === 0 ? `${n / 60} min` : `${n} s` }))} />
             </Field>
           )}
-          {meta.input && (
+          {meta.input && !['click', 'match', 'country-to-flag'].includes(cfg.variant) && (
             <Field label={t('setup.input')}>
               <Seg<InputMode> value={cfg.input} onChange={(v) => set({ input: v })} options={(['auto', 'choice', 'type'] as InputMode[]).map((v) => ({ value: v, label: t(`input.${v}` as never) }))} />
             </Field>

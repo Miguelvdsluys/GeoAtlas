@@ -84,7 +84,7 @@ service cloud.firestore {
       allow create: if signedIn() && code.matches('^[A-HJ-NP-Z2-9]{6}$')
         && request.resource.data.keys().hasOnly(['host','mode','totalRounds','seconds','playerCount','status','phase','round','createdAt','updatedAt'])
         && request.resource.data.host == request.auth.uid
-        && request.resource.data.mode in ['capitals','flags','neighbors','mixed']
+        && request.resource.data.mode in ['capitals','flags','neighbors','continents','population','area','mixed']
         && request.resource.data.totalRounds in [5,10]
         && request.resource.data.seconds == 20 && request.resource.data.playerCount == 1
         && request.resource.data.status == 'lobby' && request.resource.data.phase == 'lobby' && request.resource.data.round == -1
@@ -140,7 +140,7 @@ service cloud.firestore {
         allow create: if signedIn() && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.host == request.auth.uid
           && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.status == 'lobby'
           && request.resource.data.keys().hasOnly(['kind','country','flag','prompt','options','correct'])
-          && request.resource.data.kind in ['capitals','flags','neighbors']
+          && request.resource.data.kind in ['capitals','flags','neighbors','continents','population','area']
           && request.resource.data.country is string && request.resource.data.flag is string
           && request.resource.data.prompt.keys().hasOnly(['nl','en'])
           && request.resource.data.prompt.nl is string && request.resource.data.prompt.en is string

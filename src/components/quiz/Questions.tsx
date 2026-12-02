@@ -39,16 +39,16 @@ function HintButton({ onClick, used, disabled }: { onClick: () => void; used: bo
   );
 }
 
-const MAP_H = 'h-[56vh] min-h-[300px] sm:h-[52vh]';
+const MAP_H = 'quiz-map h-[56vh] min-h-[300px] sm:h-[52vh]';
 
 export function PromptView({ prompt, onSkip, physMap }: { prompt: Prompt; onSkip?: () => void; physMap?: boolean }) {
   const atlas = useAtlas();
   const { t } = useT();
   switch (prompt.type) {
     case 'flag':
-      return <div className="flex justify-center"><Flag code={prompt.code} className="h-36 w-48 shadow-lift sm:h-44 sm:w-60" alt={t('quiz.flagAlt')} /></div>;
+      return <div className="quiz-prompt-flag flex justify-center"><Flag code={prompt.code} className="h-36 w-48 shadow-lift sm:h-44 sm:w-60" alt={t('quiz.flagAlt')} /></div>;
     case 'silhouette':
-      return <div className="mx-auto h-56 w-56 text-ink sm:h-64 sm:w-64"><Silhouette id={prompt.id} rotate={prompt.rotate} size={260} title={t('quiz.shapeAlt')} /></div>;
+      return <div className="quiz-prompt-shape mx-auto h-56 w-56 text-ink sm:h-64 sm:w-64"><Silhouette id={prompt.id} rotate={prompt.rotate} size={260} title={t('quiz.shapeAlt')} /></div>;
     case 'map': {
       const c = atlas.byId.get(prompt.countryId);
       const ctx = c ? [c.id, ...c.borders] : [];
@@ -65,7 +65,7 @@ export function PromptView({ prompt, onSkip, physMap }: { prompt: Prompt; onSkip
         </div>
       );
     case 'image':
-      return <WikiImage title={prompt.wiki} className="aspect-[16/10] w-full rounded-2xl" onError={onSkip} hideCaption={false} alt={t('quiz.landscapeAlt')} />;
+      return <WikiImage title={prompt.wiki} className="quiz-prompt-image aspect-[16/10] w-full rounded-2xl" onError={onSkip} hideCaption={false} alt={t('quiz.landscapeAlt')} />;
     default:
       return null;
   }
@@ -101,9 +101,9 @@ export function ChoiceQuestion({ q, onAnswer, answered, practice, onSkip }: QPro
   const flagStyle = q.optionStyle === 'flag';
   const max = q.compare ? Math.max(...Object.values(q.compare.values)) : 1;
   return (
-    <div className="space-y-5">
+    <div className="question-body space-y-5">
       <PromptView prompt={q.prompt} onSkip={onSkip} physMap />
-      <div className={`grid gap-2.5 ${flagStyle ? 'grid-cols-2 sm:grid-cols-3' : q.options.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
+      <div className={`quiz-options grid gap-2.5 ${flagStyle ? 'grid-cols-2 sm:grid-cols-3' : q.options.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
         {q.options.map((o, i) => {
           const isAns = o.id === q.answer, isChosen = o.id === chosen;
           const state = answered ? (isAns ? 'correct' : isChosen ? 'wrong' : 'idle') : 'live';
@@ -155,7 +155,7 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
     onAnswer({ score: ok ? 1 : 0, correct: ok, given: text, expected: q.display, hints: hintUsed ? 1 : 0 });
   };
   return (
-    <div className="space-y-5">
+    <div className="question-body space-y-5">
       <PromptView prompt={q.prompt} onSkip={onSkip} />
       <div className="mx-auto max-w-md space-y-2">
         {q.suggestFrom === 'countries' ? (

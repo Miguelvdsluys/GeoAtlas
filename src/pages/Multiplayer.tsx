@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Trophy,
 } from 'lucide-react';
+import { useGameScreen } from '@/hooks/useGameScreen';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { Modal, PageHeader, Seg } from '@/components/ui';
@@ -47,6 +48,7 @@ export default function Multiplayer() {
   const auto = useRef('');
   const data = useMatch(code, user?.uid);
   const room = data.room;
+  useGameScreen(room?.status === 'playing' && !!code, room?.round);
   useEffect(() => {
     setCode('');
     setError('');
@@ -204,7 +206,15 @@ export default function Multiplayer() {
       </div>
     );
   const modeOptions = (
-    ['mixed', 'capitals', 'flags', 'neighbors'] as const
+    [
+      'mixed',
+      'capitals',
+      'flags',
+      'neighbors',
+      'continents',
+      'population',
+      'area',
+    ] as const
   ).map((value) => ({ value, label: t(`multi.mode.${value}`) }));
   const enter = (c: string) =>
     run(async () => {
@@ -392,11 +402,11 @@ export default function Multiplayer() {
     );
   return (
     <div className="space-y-5">
-      {header}
+      {room?.status !== 'playing' && header}
       {feedback}
       {room?.status === 'playing' && (
         <section
-          className="sticky top-20 z-20 rounded-2xl border border-line bg-bg/95 p-3 shadow-lg backdrop-blur lg:top-3"
+          className="match-live-strip sticky top-20 z-20 rounded-2xl border border-line bg-bg/95 p-3 shadow-lg backdrop-blur lg:top-3"
           aria-label={t('multi.liveStand')}
         >
           <div className="label mb-2 flex items-center gap-2">
@@ -423,7 +433,7 @@ export default function Multiplayer() {
           </ol>
         </section>
       )}
-      <section className="card card-pad">
+      <section className="match-room-bar card card-pad">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="label">{t('multi.code')}</div>
@@ -458,7 +468,7 @@ export default function Multiplayer() {
       </section>
       {data.loading && <p role="status">{t('app.loading')}</p>}
       {room?.status === 'lobby' && (
-        <section className="card card-pad space-y-5">
+        <section className="match-question card card-pad space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="h-display text-2xl">{t('multi.lobby')}</h2>
             <span className="text-sm text-muted">
@@ -515,7 +525,7 @@ export default function Multiplayer() {
         </section>
       )}
       {room?.status === 'playing' && (
-        <section className="card card-pad space-y-5">
+        <section className="match-question card card-pad space-y-5">
           <div className="flex items-center justify-between gap-3">
             <span className="label">
               {t('multi.round')} {room.round + 1}/{room.totalRounds}
@@ -534,12 +544,12 @@ export default function Multiplayer() {
                 <div
                   role="img"
                   aria-label={t('multi.flag')}
-                  className="py-4 text-center text-8xl"
+                  className="match-flag py-4 text-center text-8xl"
                 >
                   {current.flag}
                 </div>
               )}
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="match-options grid gap-3 sm:grid-cols-2">
                 {current.options.map((option, i) => {
                   const picked = data.ownAnswer?.choice === i;
                   const revealed = current.correct !== null;
@@ -662,7 +672,9 @@ export default function Multiplayer() {
           </button>
         </section>
       )}
-      {room && room.status !== 'lobby' && scoreboard}
+      {room && room.status !== 'lobby' && (
+        <div className="match-full-scores">{scoreboard}</div>
+      )}
       {room?.status === 'playing' && !host && (
         <p className="text-xs text-muted">{t('multi.hostNeeded')}</p>
       )}

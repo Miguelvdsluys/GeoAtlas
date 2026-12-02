@@ -66,7 +66,7 @@ export function quizPool(atlas: AtlasData, cfg: QuizConfig, items: Record<string
 }
 
 export const optionCount = (cfg: QuizConfig) => ({ beginner: 3, medium: 4, advanced: 5, expert: 6, adaptive: 4 }[cfg.difficulty]);
-export const useTyping = (cfg: QuizConfig) => cfg.input === 'type' || (cfg.input === 'auto' && cfg.difficulty === 'expert');
+export const useTyping = (cfg: QuizConfig) => cfg.input === 'type';
 
 /** Choose a subject country, avoiding repeats; adaptive mode prefers weak/due items for that skill. */
 function chooseCountry(ctx: GenContext, pool: Country[], skill: string, filter?: (c: Country) => boolean): Country | null {

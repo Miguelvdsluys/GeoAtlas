@@ -151,7 +151,7 @@ export const nl = {
   'game.normal.help': 'Een vast aantal vragen met tijdsregistratie.', 'game.untimed.help': 'Neem rustig de tijd; er loopt geen klok mee.', 'game.time-attack.help': 'Zoveel mogelijk goede antwoorden binnen de tijdslimiet.',
   'game.survival.help': 'Je hebt 3 levens. Elke fout kost er één.', 'game.marathon.help': 'Eindeloos doorgaan tot je zelf stopt.', 'game.practice.help': 'Met hints en zonder druk (halve XP).',
   'game.record.help': 'Speel om je persoonlijke record in deze combinatie te verbeteren.', 'game.mistakes.help': 'Vragen over landen die je eerder fout had.',
-  'input.auto': 'Automatisch', 'input.choice': 'Meerkeuze', 'input.type': 'Intypen',
+  'input.auto': 'Meerkeuze (standaard)', 'input.choice': 'Meerkeuze', 'input.type': 'Intypen',
 
   'q.find': 'Waar ligt {country}?', 'q.name': 'Welk land is gemarkeerd?', 'q.capMatch': 'Koppel elke hoofdstad aan het juiste land',
   'q.capClick': 'Wijs {capital} aan, de hoofdstad van {country}', 'q.capCountry': 'Van welk land is {capital} de hoofdstad?', 'q.capOf': 'Wat is de hoofdstad van {country}?',
@@ -380,6 +380,9 @@ export const nl = {
   'friends.errorConnected': 'Jullie zijn al vrienden of er staat al een verzoek open. Bekijk je verzoeken hieronder.',
   'friends.errorOther': 'De actie is niet gelukt. Probeer opnieuw; je eigen voortgang blijft bewaard.',
   'multi.liveStand': 'Live stand',
+  'multi.mode.continents': 'Continentenstrijd',
+  'multi.mode.population': 'Bevolkingsbattle',
+  'multi.mode.area': 'Oppervlakterace',
   'multi.title': 'Multiplayer',
   'multi.subtitle': 'Speel live tegen elkaar. Dezelfde vragen, twintig seconden en een live tussenstand.',
   'multi.login': 'Log in om live mee te spelen',
