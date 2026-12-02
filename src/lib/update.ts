@@ -6,6 +6,8 @@ import { isNative, platform } from './native';
 
 export const REPO = 'Miguelvdsluys/GeoAtlas';
 export const APK_URL = `https://github.com/${REPO}/releases/latest/download/GeoAtlas.apk`;
+/** Release feed (GitHub API). Overridable at build time for the automated live-update test. */
+export const FEED_URL: string = import.meta.env.VITE_UPDATE_FEED || `https://api.github.com/repos/${REPO}/releases/latest`;
 export const CURRENT_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE) || 0;
 export const CURRENT_VERSION_NAME: string = import.meta.env.VITE_APP_VERSION_NAME || 'dev';
 
@@ -56,7 +58,7 @@ export async function fetchLatest(force = false): Promise<LatestRelease | null> 
       if (c && Date.now() - c.ts < CACHE_MS) return c.latest;
     } catch { /* ignore */ }
   }
-  const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
+  const res = await fetch(FEED_URL, { headers: { Accept: 'application/vnd.github+json' } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const latest = parseRelease(await res.json());
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), latest })); } catch { /* ignore */ }

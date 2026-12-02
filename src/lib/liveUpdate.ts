@@ -25,6 +25,7 @@ export async function liveUpdateReady(): Promise<void> {
   if (!lu) return;
   try {
     await lu.ready();
+    console.info(`[GeoAtlas] running version ${CURRENT_VERSION_CODE}`);
     const [{ versionCode }, { bundleId }] = await Promise.all([lu.getVersionCode(), lu.getCurrentBundle()]);
     if (bundleId && CURRENT_VERSION_CODE > 0 && Number(versionCode) > CURRENT_VERSION_CODE) {
       await lu.reset();
@@ -39,13 +40,14 @@ export type UpdateOutcome = 'none' | 'ready' | 'needs-apk';
 export async function prepareUpdate(latest: LatestRelease | null): Promise<UpdateOutcome> {
   if (!isNewer(latest)) return 'none';
   const lu = await liveUpdate();
-  if (!lu || !canLiveUpdate(latest)) return 'needs-apk';
+  if (!lu || !canLiveUpdate(latest)) { console.info('[GeoAtlas] update needs a new APK'); return 'needs-apk'; }
   const bundleId = `b${latest!.versionCode}`;
   const { bundleIds } = await lu.getBundles();
   if (!bundleIds.includes(bundleId)) {
     await lu.downloadBundle({ url: latest!.bundleUrl!, bundleId, ...(latest!.bundleChecksum ? { checksum: latest!.bundleChecksum } : {}) });
   }
   await lu.setNextBundle({ bundleId });
+  console.info(`[GeoAtlas] live update ready ${bundleId}`);
   return 'ready';
 }
 
