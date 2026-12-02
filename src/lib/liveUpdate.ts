@@ -3,7 +3,7 @@
  * and applied on the next start — no APK needed. Only changes to the native layer still require a new APK.
  * Built on @capawesome/capacitor-live-update with bundles self-hosted as GitHub release assets.
  */
-import { canSelfUpdate, canLiveUpdate, CURRENT_VERSION_CODE, isNewer, type LatestRelease } from './update';
+import { canSelfUpdate, canLiveUpdate, CURRENT_VERSION_CODE, isNewer, NATIVE_HASH, type LatestRelease } from './update';
 
 type Plugin = typeof import('@capawesome/capacitor-live-update')['LiveUpdate'];
 // NB: never resolve a Promise with a Capacitor plugin proxy itself: Promise resolution looks up `.then` on it, which
@@ -42,6 +42,9 @@ export type UpdateOutcome = 'none' | 'ready' | 'needs-apk';
 /** Download a newer bundle if possible and schedule it for the next start. */
 export async function prepareUpdate(latest: LatestRelease | null): Promise<UpdateOutcome> {
   if (!isNewer(latest)) return 'none';
+  // A release without native fingerprint was built from older code (e.g. a delayed CI run of an old commit):
+  // never offer it to an app that already supports live updates.
+  if (NATIVE_HASH && !latest!.nativeHash) { console.info('[GeoAtlas] ignoring release from older code'); return 'none'; }
   const h = await liveUpdate();
   const lu = h?.lu;
   if (!lu || !canLiveUpdate(latest)) { console.info('[GeoAtlas] update needs a new APK'); return 'needs-apk'; }

@@ -53,6 +53,11 @@ describe('live update flow (simulated Android app, build 20)', () => {
     expect(await prepareUpdate(release(21, 'other'))).toBe('needs-apk');
     expect(lu.downloadBundle).not.toHaveBeenCalled();
   });
+  it('ignores a release built from older code (no native fingerprint)', async () => {
+    const { prepareUpdate } = await import('@/lib/liveUpdate');
+    expect(await prepareUpdate({ versionCode: 30, versionName: '1.0.30' })).toBe('none');
+    expect(lu.downloadBundle).not.toHaveBeenCalled();
+  });
   it('marks the bundle as working on start-up (prevents rollback)', async () => {
     const { liveUpdateReady } = await import('@/lib/liveUpdate');
     await liveUpdateReady();
