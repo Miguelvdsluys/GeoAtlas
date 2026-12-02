@@ -99,11 +99,15 @@ export function ChoiceQuestion({ q, onAnswer, answered, practice, onSkip }: QPro
     return () => window.removeEventListener('keydown', onKey);
   });
   const flagStyle = q.optionStyle === 'flag';
+  // Country answers get a flag tile, unless the flag itself is what's being asked (that would give the answer away)
+  const countryTiles = q.optionStyle === 'country' && q.prompt.type !== 'flag' && q.options.every((o) => o.flag);
+  const tiles = flagStyle || countryTiles;
   const max = q.compare ? Math.max(...Object.values(q.compare.values)) : 1;
+  const cols = tiles ? (q.options.length % 3 === 0 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2') : 'grid-cols-1 sm:grid-cols-2';
   return (
     <div className="question-body space-y-5">
       <PromptView prompt={q.prompt} onSkip={onSkip} physMap />
-      <div className={`quiz-options grid gap-2.5 ${flagStyle ? 'grid-cols-2 sm:grid-cols-3' : q.options.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
+      <div className={`quiz-options grid gap-3 ${cols}`}>
         {q.options.map((o, i) => {
           const isAns = o.id === q.answer, isChosen = o.id === chosen;
           const state = answered ? (isAns ? 'correct' : isChosen ? 'wrong' : 'idle') : 'live';
@@ -112,17 +116,22 @@ export function ChoiceQuestion({ q, onAnswer, answered, practice, onSkip }: QPro
             <motion.button
               key={o.id} type="button" onClick={() => choose(o.id)} disabled={answered || gone}
               animate={state === 'wrong' ? { x: [0, -6, 6, -4, 4, 0] } : state === 'correct' && isChosen ? { scale: [1, 1.03, 1] } : {}}
-              className={`group relative flex items-center gap-3 rounded-2xl border-2 px-4 text-left font-semibold transition ${flagStyle ? 'flex-col justify-center py-4' : 'min-h-[56px] py-3'}
-                ${state === 'correct' ? 'border-good bg-good/10' : state === 'wrong' ? 'border-bad bg-bad/10' : state === 'idle' ? 'border-line opacity-60' : 'border-line bg-surface hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-card'}
+              className={`quiz-option group relative flex rounded-2xl border-2 font-semibold shadow-sm transition active:scale-[0.98]
+                ${tiles ? `quiz-tile ${flagStyle ? 'quiz-flag-tile' : ''} flex-col items-center justify-center gap-2.5 px-3 text-center ${countryTiles ? 'min-h-[124px] py-4' : 'min-h-[132px] py-4'} ${answered && q.compare ? 'has-compare !pb-9' : ''}` : 'min-h-[60px] items-center gap-3 px-4 py-3 text-left text-[1.05rem]'}
+                ${state === 'correct' ? 'border-good bg-good/10' : state === 'wrong' ? 'border-bad bg-bad/10' : state === 'idle' ? 'border-line bg-surface opacity-60' : 'border-line bg-surface hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-card'}
                 ${gone ? 'pointer-events-none opacity-25' : ''}`}
             >
-              <span className="kbd hidden sm:inline">{i + 1}</span>
-              {flagStyle ? <Flag code={o.flag} className="h-20 w-28" alt={answered ? o.label : tx.t('quiz.flagOption', { n: i + 1 })} /> : q.optionStyle === 'country' && answered && o.flag ? <Flag code={o.flag} className="h-4 w-6" /> : null}
-              {(!flagStyle || answered) && <span className={flagStyle ? 'text-sm' : ''}>{o.label}</span>}
-              {state === 'correct' && <Check className="ml-auto h-5 w-5 text-good" />}
-              {state === 'wrong' && <X className="ml-auto h-5 w-5 text-bad" />}
+              <span className={`kbd hidden sm:inline ${tiles ? 'absolute left-2.5 top-2.5' : ''}`}>{i + 1}</span>
+              {flagStyle
+                ? <Flag code={o.flag} className="h-20 w-28 rounded-md shadow-card" alt={answered ? o.label : tx.t('quiz.flagOption', { n: i + 1 })} />
+                : countryTiles
+                  ? <Flag code={o.flag} className="h-12 w-16 rounded-md object-cover shadow-card ring-1 ring-black/10" />
+                  : q.optionStyle === 'country' && answered && o.flag ? <Flag code={o.flag} className="h-4 w-6" /> : null}
+              {(!flagStyle || answered) && <span className={tiles ? 'text-[0.95rem] leading-snug [overflow-wrap:anywhere]' : 'min-w-0 [overflow-wrap:anywhere]'}>{o.label}</span>}
+              {state === 'correct' && <Check className={`h-5 w-5 shrink-0 text-good ${tiles ? 'absolute right-2.5 top-2.5' : 'ml-auto'}`} />}
+              {state === 'wrong' && <X className={`h-5 w-5 shrink-0 text-bad ${tiles ? 'absolute right-2.5 top-2.5' : 'ml-auto'}`} />}
               {answered && q.compare && (
-                <span className="absolute inset-x-4 bottom-1.5 flex items-center gap-2">
+                <span className="absolute inset-x-4 bottom-2 flex items-center gap-2">
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><motion.span className={`block h-full rounded-full ${isAns ? 'bg-good' : 'bg-muted/50'}`} initial={{ width: 0 }} animate={{ width: `${(q.compare.values[o.id] / max) * 100}%` }} transition={{ duration: 0.8 }} /></span>
                   <span className="text-[11px] font-bold text-muted">{fmtMetric(tx, q.compare.metric, q.compare.values[o.id])}</span>
                 </span>
