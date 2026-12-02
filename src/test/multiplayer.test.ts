@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import { loadTestAtlas } from './fixtures';
+import {
+  makeMatchQuestions,
+  matchScoreboard,
+  parseRoomCode,
+  remainingSeconds,
+  roomCode,
+  roundPoints,
+  type MatchMode,
+  type MatchRound,
+  type MatchPlayer,
+} from '@/lib/multiplayer';
+const atlas = loadTestAtlas();
+const stamp = (ms: number) => ({ toMillis: () => ms });
+const round: MatchRound = {
+  index: 0,
+  kind: 'capitals',
+  country: 'NLD',
+  flag: '',
+  prompt: { nl: 'Vraag', en: 'Question' },
+  options: [
+    { nl: 'a', en: 'a' },
+    { nl: 'b', en: 'b' },
+    { nl: 'c', en: 'c' },
+    { nl: 'd', en: 'd' },
+  ],
+  correct: 1,
+  startedAt: stamp(1000),
+  revealedAt: null,
+};
+const player = (uid: string): MatchPlayer => ({
+  uid,
+  name: uid,
+  ready: true,
+  active: true,
+  lastAnswer: -1,
+  joinedAt: stamp(1),
+});
+describe('live geography matches', () => {
+  it.each<MatchMode>(['capitals', 'flags', 'neighbors', 'mixed'])(
+    'generates deterministic valid %s matches',
+    (mode) => {
+      const qs = makeMatchQuestions(atlas.playable, mode, 10, 'ABC234');
+      expect(qs).toHaveLength(10);
+      expect(qs).toEqual(
+        makeMatchQuestions(atlas.playable, mode, 10, 'ABC234'),
+      );
+      for (const q of qs) {
+        expect(q.options).toHaveLength(4);
+        expect(q.correct).toBeGreaterThanOrEqual(0);
+        expect(q.correct).toBeLessThan(4);
+        expect(new Set(q.options.map((o) => o.nl)).size).toBe(4);
+        const country = atlas.byId.get(q.country)!;
+        if (q.kind === 'capitals')
+          expect(q.options[q.correct].nl).toBe(country.capitals[0].nl);
+        if (q.kind === 'flags')
+          expect(q.options[q.correct].nl).toBe(country.name.nl);
+        if (q.kind === 'neighbors') {
+          expect(
+            country.borders.some(
+              (id) => atlas.byId.get(id)?.name.nl === q.options[q.correct].nl,
+            ),
+          ).toBe(true);
+          expect(
+            q.options.filter((o) =>
+              country.borders.some(
+                (id) => atlas.byId.get(id)?.name.nl === o.nl,
+              ),
+            ),
+          ).toHaveLength(1);
+        }
+      }
+    },
+  );
+  it('awards speed points using server timestamps and rejects wrong, missing or late answers', () => {
+    const answer = { uid: 'a', choice: 1, submittedAt: stamp(6000) };
+    expect(roundPoints(round, answer, 20)).toBe(1375);
+    expect(roundPoints(round, { ...answer, choice: 0 }, 20)).toBe(0);
+    expect(
+      roundPoints(round, { ...answer, submittedAt: stamp(21001) }, 20),
+    ).toBe(0);
+    expect(roundPoints({ ...round, correct: null }, answer, 20)).toBe(0);
+    expect(roundPoints(round, { ...answer, submittedAt: null }, 20)).toBe(0);
+  });
+  it('shows live points before reveal and does not double-count them afterwards', () => {
+    const answer = { uid: 'alice', choice: 1, submittedAt: stamp(6000) };
+    const live = { 0: { alice: 1375, bob: 0 } };
+    expect(
+      matchScoreboard(
+        [player('alice'), player('bob')],
+        [{ ...round, correct: null }],
+        {},
+        20,
+        live,
+      ).map((p) => p.score),
+    ).toEqual([1375, 0]);
+    expect(
+      matchScoreboard(
+        [player('alice'), player('bob')],
+        [round],
+        { 0: [answer] },
+        20,
+        live,
+      )[0].score,
+    ).toBe(1375);
+  });
+  it('handles ties, players who leave, no answer, and final score ordering', () => {
+    const rows = matchScoreboard(
+      [player('a'), { ...player('b'), active: false }, player('c')],
+      [round],
+      {
+        0: [
+          { uid: 'a', choice: 1, submittedAt: stamp(6000) },
+          { uid: 'b', choice: 1, submittedAt: stamp(6000) },
+        ],
+      },
+      20,
+    );
+    expect(rows.map((p) => [p.uid, p.rank, p.score])).toEqual([
+      ['a', 1, 1375],
+      ['b', 1, 1375],
+      ['c', 3, 0],
+    ]);
+    expect(rows[1].active).toBe(false);
+  });
+  it('uses shared deadlines and normalizes safe six-character room codes', () => {
+    expect(remainingSeconds(round, 20, 6000)).toBe(15);
+    expect(remainingSeconds(round, 20, 22000)).toBe(0);
+    expect(parseRoomCode(' abc234 ')).toBe('ABC234');
+    expect(roomCode()).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+    expect(() => parseRoomCode('ab/cde')).toThrow('invalid-room-code');
+  });
+});
