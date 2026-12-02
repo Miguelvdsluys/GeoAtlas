@@ -83,6 +83,7 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
 
   const finish = useCallback((list: Done[]) => {
     if (finished) return;
+    answerLock.current = true;
     setFinished(true);
     const st = useProgress.getState();
     const n = list.length;
@@ -159,6 +160,7 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
 
   const skips = useRef(0);
   const skip = useCallback(() => {
+    if (answerLock.current) return;
     // question cannot be shown (e.g. image failed to load): replace it without penalty
     skips.current += 1;
     if (skips.current > 3) { setOffline(true); return; }
