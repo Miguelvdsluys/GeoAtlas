@@ -177,8 +177,8 @@ export function Shell({ children }: { children: ReactNode }) {
               <div className="mb-4"><UserChip collapsed={false} /></div>
               <div className="grid grid-cols-3 gap-2">
                 {NAV.filter((n) => !MOBILE_MAIN.includes(n.to)).map(({ to, key, icon: I }) => (
-                  <NavLink key={to} to={to} className={({ isActive }) => `flex flex-col items-center gap-2 rounded-2xl p-3 text-xs font-bold ${isActive ? 'bg-white/10 text-accent' : 'bg-white/[0.04] text-white/75'}`}>
-                    <I className="h-5 w-5" />{t(key)}
+                  <NavLink key={to} to={to} className={({ isActive }) => `flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl px-1 py-3 text-center text-xs font-bold leading-tight ${isActive ? 'bg-white/10 text-accent' : 'bg-white/[0.04] text-white/75'}`}>
+                    <I className="h-5 w-5 shrink-0" /><span className="text-balance">{t(key)}</span>
                   </NavLink>
                 ))}
               </div>
