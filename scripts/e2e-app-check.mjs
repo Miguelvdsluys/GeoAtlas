@@ -2,29 +2,51 @@
 // checking that maps are drawn (country paths visible inside the map box) and collecting errors.
 import { writeFileSync } from 'node:fs';
 
-const targets = await (await fetch('http://localhost:9222/json')).json();
-const target = targets.find((t) => t.type === 'page') ?? targets[0];
-console.log('target:', target.url);
-const ws = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
 let id = 0;
+let ws;
 const waiting = new Map();
 const errors = [];
-ws.onmessage = (ev) => {
+async function connect() {
+  for (let tries = 0; tries < 10; tries++) {
+    try {
+      const targets = await (await fetch('http://localhost:9222/json')).json();
+      const target = targets.find((t) => t.type === 'page') ?? targets[0];
+      if (target?.webSocketDebuggerUrl) {
+        ws = new WebSocket(target.webSocketDebuggerUrl);
+        await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
+        ws.onmessage = onMessage;
+        ws.onclose = () => { errors.push('DEVTOOLS CONNECTION CLOSED (page crashed or reloaded?)'); for (const [, done] of waiting) done({}); waiting.clear(); };
+        console.log('connected to', target.url);
+        await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
+        return true;
+      }
+    } catch { /* retry */ }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return false;
+}
+function onMessage(ev) {
   const msg = JSON.parse(ev.data);
   if (msg.id && waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); return; }
   if (msg.method === 'Runtime.exceptionThrown') errors.push(`exception ${msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text}`.slice(0, 300));
   if (msg.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(msg.params.type)) errors.push(`${msg.params.type} ${msg.params.args.map((a) => a.value ?? a.description ?? '').join(' ')}`.slice(0, 300));
   if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') errors.push(`log ${msg.params.entry.text} ${msg.params.entry.url ?? ''}`.slice(0, 300));
-};
-const send = (method, params = {}) => new Promise((ok) => { const i = ++id; waiting.set(i, ok); ws.send(JSON.stringify({ id: i, method, params })); });
+  if (msg.method === 'Inspector.targetCrashed') errors.push('TARGET CRASHED');
+}
+const send = (method, params = {}) => new Promise((ok) => {
+  if (!ws || ws.readyState !== 1) return ok({});
+  const i = ++id;
+  const timer = setTimeout(() => { if (waiting.has(i)) { waiting.delete(i); errors.push(`timeout on ${method}`); ok({ timeout: true }); } }, 15000);
+  waiting.set(i, (m) => { clearTimeout(timer); ok(m); });
+  ws.send(JSON.stringify({ id: i, method, params }));
+});
 const evaluate = async (fn, ...args) => {
   const r = await send('Runtime.evaluate', { expression: `(${fn})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true });
   return r.result?.result?.value;
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'png' }); if (r.result) writeFileSync(`e2e-shots/${name}.png`, Buffer.from(r.result.data, 'base64')); };
-await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
+if (!(await connect())) { console.log('could not connect'); process.exit(1); }
 
 const go = (url) => evaluate((u) => { history.pushState({}, '', u); dispatchEvent(new PopStateEvent('popstate')); }, url);
 const mapInfo = () => evaluate(() => {
@@ -53,10 +75,12 @@ let bad = 0;
 await wait(3000);
 console.log('start page:', JSON.stringify(await evaluate(() => ({ url: location.href, text: document.body.innerText.slice(0, 80) }))));
 for (const mode of modes) {
+  if (!ws || ws.readyState !== 1) { console.log(`!! lost the page before ${mode}, reconnecting`); await connect(); }
   await go(`/quizzes?start=1&mode=${mode}&region=world&difficulty=medium&game=untimed&count=6&input=choice`);
   for (let i = 0; i < 4; i++) {
     await wait(3000);
     const info = await mapInfo();
+    if (info === undefined) { bad++; console.log(`DEAD   ${mode} q${i + 1}: page did not answer`); break; }
     const broken = info?.map && (!info.svg || info.visible < 3 || info.h < 80);
     if (broken) bad++;
     console.log(`${broken ? 'BROKEN' : 'ok    '} ${mode} q${i + 1} ${JSON.stringify(info)}`);

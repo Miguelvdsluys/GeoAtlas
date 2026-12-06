@@ -4,6 +4,8 @@
 set -euo pipefail
 PKG=com.geoatlas.game
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb shell wm density 440   # phone-sized CSS viewport (~390 px wide)
+adb logcat -c
 adb shell am start -n "$PKG/.MainActivity" >/dev/null
 for _ in $(seq 1 30); do pid=$(adb shell pidof "$PKG" | tr -d "\r" || true); [ -n "$pid" ] && break; sleep 2; done
 sleep 15
@@ -12,5 +14,8 @@ echo "devtools socket: $sock"
 adb forward tcp:9222 "localabstract:$sock"
 mkdir -p e2e-shots
 node scripts/e2e-app-check.mjs || status=$?
-adb logcat -d | grep -iE "chromium|Capacitor/Console|GeoAtlas" | tail -200 > e2e-shots/logcat.txt || true
+echo; echo "=== crashes / renderer problems in logcat"
+adb logcat -d | grep -iE "renderer|crash|fatal|lowmemory|lmkd|killing|OutOfMemory|SIGSEGV|gpu process|WebViewChromium|cr_" | tail -80 || true
+echo; echo "=== app console"
+adb logcat -d | grep -iE "Capacitor/Console|GeoAtlas" | tail -80 || true
 exit ${status:-0}
