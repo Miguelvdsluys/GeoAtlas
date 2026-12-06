@@ -17,9 +17,11 @@ export function buildAtlas(
   raw: { meta: AtlasMeta; countries: Country[] },
   topo: Topology<{ countries: GeometryCollection }>,
   features: PhysFeature[],
+  topoLo?: Topology<{ countries: GeometryCollection }> | null,
 ): AtlasData {
-  const fc = feature(topo, topo.objects.countries) as unknown as { features: CountryShape[] };
-  const shapes = fc.features.map((f) => ({ ...f, id: String(f.id) }));
+  const toShapes = (t: Topology<{ countries: GeometryCollection }>) =>
+    (feature(t, t.objects.countries) as unknown as { features: CountryShape[] }).features.map((f) => ({ ...f, id: String(f.id) }));
+  const shapes = toShapes(topo);
   const ARR = ['alt', 'capitals', 'borders', 'languages', 'currencies', 'tld', 'timezones', 'zones', 'seas', 'rivers', 'lakes', 'ranges', 'landscapes', 'islands', 'peaks', 'climate', 'cities', 'landmarks', 'flagColors'] as const;
   for (const c of raw.countries) {
     const rec = c as unknown as Record<string, unknown>;
@@ -39,6 +41,7 @@ export function buildAtlas(
     topo,
     shapes,
     shapeById: new Map(shapes.map((s) => [s.id, s])),
+    shapesLo: topoLo ? toShapes(topoLo) : shapes,
     features,
     featureById: new Map(features.map((f) => [f.id, f])),
     physical: null,
@@ -52,7 +55,9 @@ export function loadAtlas(): Promise<AtlasData> {
       getJSON<{ meta: AtlasMeta; countries: Country[] }>('countries.json'),
       getJSON<Topology<{ countries: GeometryCollection }>>('countries.topo.json'),
       getJSON<PhysFeature[]>('features.json'),
-    ]).then(([c, t, f]) => buildAtlas(c, t, f));
+      // Optional: without it the map simply draws the detailed shapes.
+      getJSON<Topology<{ countries: GeometryCollection }>>('countries-lo.topo.json').catch(() => null),
+    ]).then(([c, t, f, lo]) => buildAtlas(c, t, f, lo));
     corePromise.catch(() => { corePromise = null; });
   }
   return corePromise;

@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "data": "node scripts/build-data.mjs",
+    "data": "node scripts/build-data.mjs && node scripts/build-lo-topo.mjs",
     "typecheck": "tsc --noEmit",
     "build:app": "tsc --noEmit && vite build --mode app",
     "app:sync": "npm run build:app && cap sync",

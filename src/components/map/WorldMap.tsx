@@ -1,11 +1,12 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import { geoCircle, geoGraticule10, geoPath, type GeoPath, type GeoProjection } from 'd3-geo';
+import * as d3gp from 'd3-geo-projection';
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import { select } from 'd3-selection';
 import 'd3-transition';
 import type { Feature } from 'geojson';
 import { useAtlas, useClimate, usePhysical } from '@/data/atlas';
-import type { PhysFeature } from '@/data/types';
+import type { AtlasData, PhysFeature } from '@/data/types';
 import { useProgress } from '@/state/progress';
 import { useReducedMotion, type ProjectionId } from '@/state/settings';
 import { countryMastery } from '@/lib/srs';
@@ -61,7 +62,53 @@ export interface WorldMapProps {
   children?: ReactNode;
 }
 
-const PATH_CACHE = new Map<string, { atlas: object; paths: Projected[] }>();
+/**
+ * Projecting ~250 countries is by far the most expensive step of drawing a map, so it happens once per projection,
+ * at a fixed reference scale, and every map size is drawn by scaling those paths with an SVG transform (strokes use
+ * non-scaling-stroke). The whole map uses simplified shapes; detailed borders are added lazily for zoomed-in views.
+ * Before, every size change (layout animations, the keyboard, rotating) re-projected the detailed shapes, which
+ * froze slow phones for seconds and left quiz maps blank.
+ */
+const REF_SCALE = 150;
+// Untyped in @types/d3-geo-projection: projects a GeoJSON object to planar coordinates in one pass.
+const geoProject = (d3gp as unknown as { geoProject: (o: object, p: GeoProjection) => object }).geoProject;
+interface GeoEntry { atlas: object; ref: GeoProjection; shapes: RefShape[]; hi: Map<string, string>; ready: Promise<GeoEntry>; done: boolean }
+const PATH_CACHE = new Map<string, GeoEntry>();
+function refProjection(id: ProjectionId): GeoProjection {
+  return makeProjection(id === 'orthographic' ? 'naturalEarth' : id).scale(REF_SCALE).translate([0, 0]);
+}
+/** Projects all countries for a projection in small time slices, so the page stays responsive while it runs. */
+function geoEntry(atlas: AtlasData, projId: ProjectionId): GeoEntry {
+  const hit = PATH_CACHE.get(projId);
+  if (hit && hit.atlas === atlas) return hit;
+  const ref = refProjection(projId);
+  // Project each shape once, then measure the planar result (much cheaper than projecting it four times).
+  const planar = geoPath().digits(1);
+  const entry = { atlas, ref, shapes: [], hi: new Map(), done: false } as unknown as GeoEntry;
+  entry.ready = new Promise<GeoEntry>((resolve) => {
+    let i = 0;
+    const step = () => {
+      const end = performance.now() + 10;
+      while (i < atlas.shapesLo.length && performance.now() < end) {
+        const s = atlas.shapesLo[i++];
+        const c = atlas.byId.get(s.id);
+        const g = geoProject(s, ref) as Feature;
+        const focus = geoProject(focusGeometry(s), ref) as Feature;
+        const d = planar(g) || '';
+        if (!d) continue;
+        const [cx, cy] = planar.centroid(focus);
+        const [[x0, y0], [x1, y1]] = planar.bounds(g);
+        entry.shapes.push({ id: s.id, d, cx, cy, area: planar.area(focus), tiny: (c?.area ?? Infinity) < 3000, playable: !!c?.sovereign, box: [x0, y0, x1, y1] });
+      }
+      if (i < atlas.shapesLo.length) { setTimeout(step, 0); return; }
+      entry.done = true;
+      resolve(entry);
+    };
+    step();
+  });
+  PATH_CACHE.set(projId, entry);
+  return entry;
+}
 const COLORING = new WeakMap<object, Map<string, number>>();
 function cachedColoring(atlas: ReturnType<typeof useAtlas>) {
   let c = COLORING.get(atlas);
@@ -70,6 +117,8 @@ function cachedColoring(atlas: ReturnType<typeof useAtlas>) {
 }
 
 interface Projected { id: string; d: string; cx: number; cy: number; areaPx: number; small: boolean; playable: boolean }
+/** Country paths in reference units (see REF_SCALE), independent of the map's size. */
+interface RefShape { id: string; d: string; cx: number; cy: number; area: number; tiny: boolean; playable: boolean; box: [number, number, number, number] }
 
 const MARK_FILL: Record<CountryMark, string> = {
   correct: 'var(--good-fill)', wrong: 'var(--bad-fill)', target: 'var(--target-fill)', hint: 'var(--hint-fill)', dim: 'var(--dim-fill)',
@@ -149,6 +198,8 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
   const gRef = useRef<SVGGElement>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const [k, setK] = useState(1);
+  const [view, setView] = useState(0);
+  const [hiTick, setHiTick] = useState(0);
   const transformRef = useRef<ZoomTransform>(zoomIdentity);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const items = useProgress((s) => (layer === 'knowledge' ? s.items : null));
@@ -160,25 +211,33 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
   const projection = useMemo(() => (w && h ? buildProjection(projId, w, h) : null), [projId, w, h]);
   const path = useMemo<GeoPath | null>(() => (projection ? geoPath(projection) : null), [projection]);
 
+  const [geo, setGeo] = useState<GeoEntry | null>(() => {
+    const e = PATH_CACHE.get(projId);
+    return e && e.done && e.atlas === atlas ? e : null;
+  });
+  useEffect(() => {
+    const e = geoEntry(atlas, projId);
+    if (e.done) { setGeo(e); return; }
+    let alive = true;
+    void e.ready.then(() => { if (alive) setGeo(e); });
+    return () => { alive = false; };
+  }, [atlas, projId]);
+  /** Screen = a * reference + (x, y); exact, since both projections differ only in scale and translation. */
+  const fit = useMemo(() => {
+    if (!projection || !geo) return null;
+    const A: [number, number] = [0, 0], B: [number, number] = [60, 30];
+    const pa = projection(A)!, pb = projection(B)!, ra = geo.ref(A)!, rb = geo.ref(B)!;
+    const a = (pb[0] - pa[0]) / (rb[0] - ra[0]);
+    return { a, x: pa[0] - a * ra[0], y: pa[1] - a * ra[1] };
+  }, [projection, geo]);
   const paths = useMemo<Projected[]>(() => {
-    if (!path) return [];
-    // Projecting ~250 detailed countries is the most expensive step; it is cached per projection + size so
-    // remounting a map (e.g. every quiz question) costs nothing.
-    const key = `${projId}:${w}x${h}`;
-    const hit = PATH_CACHE.get(key);
-    if (hit && hit.atlas === atlas) return hit.paths;
-    const res = atlas.shapes.map((s) => {
-      const c = atlas.byId.get(s.id);
-      const focus = focusGeometry(s);
-      const [cx, cy] = path.centroid(focus);
-      const areaPx = path.area(focus);
-      return { id: s.id, d: path(s) || '', cx, cy, areaPx, small: (c?.area ?? Infinity) < 3000 || areaPx < 2, playable: !!c?.sovereign };
-    }).filter((p) => p.d);
-    PATH_CACHE.set(key, { atlas, paths: res });
-    if (PATH_CACHE.size > 8) PATH_CACHE.delete(PATH_CACHE.keys().next().value!);
-    return res;
-  }, [atlas, path, projId, w, h]);
-  const pathById = useMemo(() => new Map(paths.map((p) => [p.id, p])), [paths]);
+    if (!fit || !geo) return [];
+    const a2 = fit.a * fit.a;
+    return geo.shapes.map((s) => {
+      const areaPx = s.area * a2;
+      return { id: s.id, d: s.d, cx: fit.a * s.cx + fit.x, cy: fit.a * s.cy + fit.y, areaPx, small: s.tiny || areaPx < 2, playable: s.playable };
+    });
+  }, [geo, fit]);
 
   const coloring = useMemo(() => cachedColoring(atlas), [atlas]);
   const fillFn = useMemo(() => {
@@ -233,7 +292,7 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
         gRef.current?.setAttribute('transform', ev.transform.toString());
         setK((prev) => (Math.abs(prev - ev.transform.k) / prev > 0.04 ? ev.transform.k : prev));
       })
-      .on('end', (ev) => setK(ev.transform.k));
+      .on('end', (ev) => { setK(ev.transform.k); setView((v) => v + 1); });
     zoomRef.current = z;
     const sel = select(svg);
     sel.call(z);
@@ -242,6 +301,40 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
     sel.call(z.transform, cur.k === 1 && cur.x === 0 && cur.y === 0 ? baseTransform : cur);
     return () => { sel.on('.zoom', null); };
   }, [w, h, interactive, baseTransform]);
+
+  // ---- detail on zoom: swap in detailed borders for the countries in view, a few at a time ---------------
+  const detail = !!fit && !!geo && atlas.shapesLo !== atlas.shapes && (k * Math.max(w, h)) / 1000 >= 2.5;
+  useEffect(() => {
+    if (!detail || !fit || !geo) return;
+    const t = transformRef.current;
+    const [sx0, sy0] = t.invert([0, 0]);
+    const [sx1, sy1] = t.invert([w, h]);
+    const x0 = (sx0 - fit.x) / fit.a, x1 = (sx1 - fit.x) / fit.a, y0 = (sy0 - fit.y) / fit.a, y1 = (sy1 - fit.y) / fit.a;
+    const todo = geo.shapes.filter((p) => !geo.hi.has(p.id) && p.box[2] >= x0 && p.box[0] <= x1 && p.box[3] >= y0 && p.box[1] <= y1).map((p) => p.id);
+    if (!todo.length) return;
+    const hiPath = geoPath(geo.ref).digits(2);
+    let i = 0;
+    let timer = 0;
+    const step = () => {
+      const end = performance.now() + 12;
+      while (i < todo.length && performance.now() < end) {
+        const s = atlas.shapeById.get(todo[i++]);
+        if (s) geo.hi.set(s.id, hiPath(s) || '');
+      }
+      setHiTick((x) => x + 1);
+      if (i < todo.length) timer = window.setTimeout(step, 0);
+    };
+    timer = window.setTimeout(step, 0);
+    return () => window.clearTimeout(timer);
+  }, [detail, view, geo, fit, atlas, w, h]);
+  const shown = useMemo<Projected[]>(() => {
+    if (!detail || !geo) return paths;
+    return paths.map((p) => { const d = geo.hi.get(p.id); return d ? { ...p, d } : p; });
+    // hiTick: geo.hi is filled in place
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail, geo, paths, hiTick]);
+  const pathById = useMemo(() => new Map(shown.map((p) => [p.id, p])), [shown]);
+  const refTransform = fit ? `matrix(${fit.a},0,0,${fit.a},${fit.x},${fit.y})` : undefined;
 
   const dur = reduced ? 0 : 750;
   type FlyOpts = { maxZoom?: number; duration?: number; padRight?: number; padBottom?: number };
@@ -482,7 +575,9 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
             {projId === 'mercator' ? <rect x={-w} y={-h} width={w * 3} height={h * 3} className="ocean" /> : <path d={sphereD} className="ocean" />}
             {gratD && <path d={gratD} className="graticule" />}
             {climateImg && <image href={climateImg.href} x={0} y={0} width={w} height={h} opacity={0.92} preserveAspectRatio="none" />}
-            <CountryLayer paths={paths} fill={fillFn} marks={marks} restrict={restrict} onEnter={onEnter} onLeave={onLeave} onClick={onClick} />
+            <g transform={refTransform}>
+              <CountryLayer paths={shown} fill={fillFn} marks={marks} restrict={restrict} onEnter={onEnter} onLeave={onLeave} onClick={onClick} />
+            </g>
             {physFeatures && (
               <g className="phys" pointerEvents="none">
                 {physFeatures.deserts.map((f) => <path key={f.id} d={f.d} fill="url(#desert-pattern)" />)}
@@ -497,9 +592,11 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
                 {tzLines.map((l, i) => <text key={`t${i}`} transform={`translate(${l.x},${l.y}) scale(${inv})`} className="tzlabel" fontSize={10}>{l.label}</text>)}
               </g>
             )}
-            {selectedOutline.map((p) => (
-              <path key={`o-${p.id}`} d={p.d} className={`country-outline co-${marks?.[p.id] ?? 'selected'}`} pointerEvents="none" />
-            ))}
+            <g transform={refTransform}>
+              {selectedOutline.map((p) => (
+                <path key={`o-${p.id}`} d={p.d} className={`country-outline co-${marks?.[p.id] ?? 'selected'}`} pointerEvents="none" />
+              ))}
+            </g>
             {physFeatures?.highlight && (
               <path d={physFeatures.highlight.d} className={`feature-highlight fh-${physFeatures.highlight.kind}`} pointerEvents="none" />
             )}

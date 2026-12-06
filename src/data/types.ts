@@ -89,6 +89,8 @@ export interface AtlasData {
   topo: Topology<{ countries: GeometryCollection }>;
   shapes: CountryShape[];
   shapeById: Map<string, CountryShape>;
+  /** Simplified shapes (same ids) for drawing the whole map quickly; equals `shapes` when not loaded. */
+  shapesLo: CountryShape[];
   features: PhysFeature[];
   featureById: Map<string, PhysFeature>;
   physical: {
