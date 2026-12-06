@@ -19,6 +19,8 @@ const mock = vi.hoisted(() => ({
   advance: vi.fn().mockResolvedValue(undefined),
   submit: vi.fn().mockResolvedValue(undefined),
   leave: vi.fn().mockResolvedValue(undefined),
+  rematch: null as { code: string; host: string } | null,
+  startRematch: vi.fn().mockResolvedValue('XYZ234'),
 }));
 vi.mock('@/state/auth', () => ({
   useAuth: (s: (a: unknown) => unknown) => s({ user: mock.user }),
@@ -32,6 +34,8 @@ vi.mock('@/state/multiplayer', () => ({
   leaveMatch: mock.leave,
   setMatchReady: vi.fn().mockResolvedValue(undefined),
   publishMatchPoints: vi.fn().mockResolvedValue(undefined),
+  useRematch: () => mock.rematch,
+  startRematch: mock.startRematch,
 }));
 const atlas = loadTestAtlas();
 const stamp = () => ({ toMillis: () => Date.now() });
@@ -47,6 +51,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   mock.user = { uid: 'me', name: 'Speler' };
+  mock.rematch = null;
   mock.data = {
     room: {
       host: 'me',
@@ -163,5 +168,32 @@ describe('multiplayer screens', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'B. Parijs' })).toBeDisabled();
+  });
+  it('offers a rematch after a finished match and joins one another player opened', async () => {
+    mock.data = {
+      ...mock.data,
+      room: { ...(mock.data.room as object), host: 'bob', status: 'finished', phase: 'finished', round: 4 },
+    };
+    mock.rematch = { code: 'XYZ234', host: 'bob' };
+    render(ui());
+    fireEvent.change(screen.getByLabelText('Kamercode'), { target: { value: 'ABC234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Meedoen' }));
+    expect(await screen.findByText('Bob wil nog een potje spelen!')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Meedoen met nieuw potje' }));
+    await waitFor(() =>
+      expect(mock.startRematch).toHaveBeenCalledWith('ABC234', expect.objectContaining({ status: 'finished' }), ['me', 'bob'], 'Speler', atlas.playable),
+    );
+    expect(await screen.findByText('XYZ234')).toBeInTheDocument();
+  });
+  it('lets any player start a rematch with the same settings', async () => {
+    mock.data = {
+      ...mock.data,
+      room: { ...(mock.data.room as object), status: 'finished', phase: 'finished', round: 4 },
+    };
+    render(ui());
+    fireEvent.change(screen.getByLabelText('Kamercode'), { target: { value: 'ABC234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Meedoen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Nog een potje' }));
+    await waitFor(() => expect(mock.startRematch).toHaveBeenCalled());
   });
 });

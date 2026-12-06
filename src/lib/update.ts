@@ -49,7 +49,7 @@ export function isNewer(latest: LatestRelease | null, current = CURRENT_VERSION_
 export const canSelfUpdate = isNative && platform === 'android';
 
 const CACHE_KEY = 'geoatlas-update-check';
-const CACHE_MS = 3 * 60 * 60 * 1000;
+const CACHE_MS = 10 * 60 * 1000; // look again at most every 10 minutes
 
 export async function fetchLatest(force = false): Promise<LatestRelease | null> {
   if (!force) {
