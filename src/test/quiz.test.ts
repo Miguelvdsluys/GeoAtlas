@@ -27,7 +27,7 @@ function generate(cfg: QuizConfig, n: number, seed = 'test'): Question[] {
   return out;
 }
 
-const MODES: QuizModeId[] = ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master'];
+const MODES: QuizModeId[] = ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master', 'trivia', 'blitz'];
 
 describe('question generators', () => {
   for (const mode of MODES) {
@@ -189,5 +189,48 @@ describe('explicit answer input', () => {
     expect(useTyping({ input: 'auto', difficulty: 'expert' } as QuizConfig)).toBe(false);
     expect(useTyping({ input: 'choice', difficulty: 'expert' } as QuizConfig)).toBe(false);
     expect(useTyping({ input: 'type', difficulty: 'beginner' } as QuizConfig)).toBe(true);
+  });
+});
+
+describe('fun facts quiz', () => {
+  const topics = ['independence', 'eu', 'euro', 'currency', 'language', 'tld', 'largest-city'];
+  for (const topic of topics) {
+    it(`${topic}: one right answer among distinct options`, () => {
+      const qs = generate(cfgOf('trivia', { variant: topic, difficulty: 'expert' }), 12, topic);
+      expect(qs.length).toBeGreaterThan(5);
+      for (const q of qs) {
+        expect(q.kind).toBe('choice');
+        if (q.kind !== 'choice') continue;
+        const labels = q.options.map((o) => o.label.toLowerCase());
+        expect(new Set(labels).size).toBe(labels.length);
+        expect(new Set(q.options.map((o) => o.id)).size).toBe(q.options.length);
+        expect(q.options.filter((o) => o.id === q.answer)).toHaveLength(1);
+        expect(q.explain).toBeTruthy();
+        expect(q.title).not.toMatch(/\{|q\.trivia/);
+      }
+    });
+  }
+  it('asks the "no coast" question at most once per quiz, with exactly one landlocked country', () => {
+    const qs = generate(cfgOf('trivia'), 40, 'land').filter((q) => q.title.includes('zee'));
+    expect(qs.length).toBeLessThanOrEqual(1);
+    const q = generate(cfgOf('trivia', { variant: 'landlocked' }), 1, 'land1')[0];
+    if (q?.kind === 'choice') expect(q.options.filter((o) => atlas.byId.get(o.id)?.landlocked)).toHaveLength(1);
+  });
+  it('asks about years with plausible, distinct years', () => {
+    for (const q of generate(cfgOf('trivia', { variant: 'independence' }), 10, 'years')) {
+      if (q.kind !== 'choice') continue;
+      for (const o of q.options) expect(Number(o.label)).toBeLessThanOrEqual(new Date().getFullYear());
+    }
+  });
+  it('never shows the flag of the asked country when the internet domain is the question', () => {
+    for (const q of generate(cfgOf('trivia', { variant: 'tld' }), 6, 'tld')) expect(q.kind === 'choice' && q.prompt.type).toBe('text');
+  });
+});
+
+describe('against the clock quiz', () => {
+  it('only asks quick one-tap questions', () => {
+    const qs = generate(cfgOf('blitz', { gameMode: 'time-attack', input: 'auto' }), 30, 'blitz');
+    expect(qs.length).toBe(30);
+    for (const q of qs) expect(q.kind).toBe('choice');
   });
 });

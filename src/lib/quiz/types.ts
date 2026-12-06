@@ -4,7 +4,7 @@ import type { Skill } from '@/lib/srs';
 
 export type QuizModeId =
   | 'find-country' | 'name-country' | 'capitals' | 'flags' | 'silhouettes' | 'neighbors' | 'pinpoint' | 'higher-lower'
-  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'learn';
+  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn';
 export type GameMode = 'normal' | 'untimed' | 'time-attack' | 'survival' | 'marathon' | 'practice' | 'record' | 'mistakes';
 export type RegionId = 'world' | Exclude<Continent, 'antarctica' | 'other'> | 'weak' | 'custom';
 export type InputMode = 'auto' | 'choice' | 'type';
@@ -106,6 +106,8 @@ export const MODE_META: Record<Exclude<QuizModeId, 'learn'>, { icon: string; var
   border: { icon: 'Route', variants: ['default'], regions: true, input: false, defaultCount: 3 },
   mystery: { icon: 'Search', variants: ['default'], regions: true, input: false, defaultCount: 5 },
   ranking: { icon: 'ListOrdered', variants: ['mixed', 'area', 'population', 'density', 'latitude', 'elevation'], regions: true, input: false, defaultCount: 5 },
+  trivia: { icon: 'Lightbulb', variants: ['mixed', 'independence', 'eu', 'euro', 'currency', 'language', 'tld', 'largest-city'], regions: true, input: false, defaultCount: 10 },
+  blitz: { icon: 'Timer', variants: ['default'], regions: true, input: false, defaultCount: 0 },
   master: { icon: 'Crown', variants: ['default'], regions: true, input: false, physical: true, defaultCount: 20 },
   'all-countries': { icon: 'Globe2', variants: ['default'], regions: true, input: false, defaultCount: 0 },
 };

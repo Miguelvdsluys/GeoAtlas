@@ -19,7 +19,7 @@ export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-
 const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adaptive'];
 const GAMEMODES: GameMode[] = ['normal', 'untimed', 'time-attack', 'survival', 'marathon', 'practice', 'record', 'mistakes'];
 type Mode = Exclude<QuizModeId, 'learn'>;
-const ORDER: Mode[] = ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master', 'all-countries'];
+const ORDER: Mode[] = ['blitz', 'find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'trivia', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master', 'all-countries'];
 
 export default function Quizzes() {
   const [params, setParams] = useSearchParams();
@@ -80,8 +80,8 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
   const records = useProgress((s) => s.records);
   const mistakes = useProgress((s) => s.mistakes);
   const [cfg, setCfg] = useState<QuizConfig>({
-    mode, variant: meta.variants[0], region: 'world', difficulty: 'medium', gameMode: 'normal', count: meta.defaultCount || 10,
-    timeLimit: mode === 'all-countries' ? 600 : 90, input: 'auto', customIds: [], ...initial,
+    mode, variant: meta.variants[0], region: 'world', difficulty: 'medium', gameMode: mode === 'blitz' ? 'time-attack' : 'normal', count: meta.defaultCount || 10,
+    timeLimit: mode === 'all-countries' ? 600 : mode === 'blitz' ? 60 : 90, input: 'auto', customIds: [], ...initial,
   });
   const [search, setSearch] = useState('');
   const set = (p: Partial<QuizConfig>) => setCfg((c) => ({ ...c, ...p }));
@@ -128,7 +128,7 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
             <Seg value={cfg.difficulty} onChange={(v) => set({ difficulty: v })} options={DIFFS.map((d) => ({ value: d, label: t(`diff.${d}` as never) }))} />
           </Field>
         )}
-        {!isAll && (
+        {!isAll && mode !== 'blitz' && (
           <Field label={t('setup.gameMode')} help={t(`game.${cfg.gameMode}.help` as never)}>
             <Seg value={cfg.gameMode} onChange={(v) => set({ gameMode: v })} options={GAMEMODES.map((g) => ({ value: g, label: t(`game.${g}` as never) }))} />
             {cfg.gameMode === 'mistakes' && mistakes.length === 0 && <p className="mt-2 text-xs text-warn">{t('setup.noMistakes')}</p>}

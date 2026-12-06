@@ -5,6 +5,7 @@ import { countryMastery, itemKey, priority, type ItemStat } from '@/lib/srs';
 import { pick, sample, shuffle, weightedPick, type RNG } from '@/lib/random';
 import { shortestBorderPath, mainClimateGroup } from '@/lib/geo';
 import { dailyTheme } from './daily';
+import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
 import type {
   BorderQ, ChoiceQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, Option, OrderQ, Question, QuizConfig, QuizModeId, TypeQ,
 } from './types';
@@ -501,11 +502,140 @@ const ranking: Gen = (ctx, pool) => {
   return null;
 };
 
-const MASTER_MIX: QuizModeId[] = ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'higher-lower', 'physical', 'pinpoint', 'landscape', 'ranking', 'mystery', 'neighbors'];
+// ------------------------------------------------------------------------------------- trivia ("Weetjes")
+/** Year options around the right answer: close enough to make you think, never two the same. */
+function yearOptions(year: number, n: number, rng: RNG, spread: number, max = new Date().getFullYear()): number[] {
+  const out = new Set<number>([year]);
+  for (let guard = 0; out.size < n && guard < 200; guard++) {
+    const y = year + Math.round((rng() * 2 - 1) * spread);
+    if (y !== year && y <= max && Math.abs(y - year) >= 2) out.add(y);
+  }
+  return [...out];
+}
+const currencyName = (tx: T, code: string, fallback: string) => {
+  try { return new Intl.DisplayNames([tx.locale], { type: 'currency' }).of(code) || fallback; } catch { return fallback; }
+};
+type TriviaTopic = 'independence' | 'eu' | 'euro' | 'currency' | 'language' | 'tld' | 'largest-city' | 'landlocked';
+const TRIVIA_TOPICS: TriviaTopic[] = ['independence', 'eu', 'euro', 'currency', 'language', 'tld', 'largest-city', 'landlocked'];
+const trivia: Gen = (ctx, pool) => {
+  const { tx, cfg, rng, atlas } = ctx;
+  const n = optionCount(cfg);
+  // In the mixed quiz, only pick topics that still have unasked countries, so no question repeats
+  const fresh: Record<TriviaTopic, [string, (x: Country) => boolean]> = {
+    independence: ['triv-ind', (x) => !!INDEPENDENCE[x.id]], eu: ['triv-eu', (x) => !!EU_JOIN[x.id]], euro: ['triv-euro', (x) => !!EURO_CASH[x.id]],
+    currency: ['triv-cur', (x) => x.currencies.length === 1], language: ['triv-lang', (x) => x.languages.length >= 1 && x.languages.length <= 3],
+    tld: ['triv-tld', (x) => x.tld.length > 0 && x.tld[0].length === 3], 'largest-city': ['triv-city', (x) => !!LARGEST_CITY[x.id]], landlocked: ['triv-land', (x) => x.landlocked],
+  };
+  const open = TRIVIA_TOPICS.filter((tp) => !(tp === 'landlocked' && ctx.used.has('triv-landq')) && pool.some((x) => fresh[tp][1](x) && !ctx.used.has(`${fresh[tp][0]}:${x.id}`)));
+  const chosen = (TRIVIA_TOPICS as string[]).includes(cfg.variant) ? (cfg.variant as TriviaTopic) : null;
+  // every fact asked once: when they run out, the quiz simply ends (unless it is endless, like survival)
+  const endless = cfg.gameMode === 'survival' || cfg.gameMode === 'marathon' || cfg.gameMode === 'time-attack';
+  if (!endless && (chosen ? !open.includes(chosen) : !open.length)) return null;
+  const topic = chosen ?? pick(open.length ? open : TRIVIA_TOPICS, rng);
+  const base = (id: string, c: Country) => ({ id: nid(`triv-${id}`), kind: 'choice' as const, skill: 'fact' as const, items: [itemKey('fact', c.id)] });
+  const years = (c: Country, key: string, year: number, title: string, explain: string, spread: number): ChoiceQ => ({
+    ...base(key, c), prompt: { type: 'flag', code: c.cca2 }, title, answer: String(year), optionStyle: 'text',
+    options: yearOptions(year, n, rng, spread).sort((a, b) => a - b).map((y) => ({ id: String(y), label: String(y) })), explain,
+  });
+  switch (topic) {
+    case 'independence': {
+      const c = chooseCountry(ctx, pool, 'triv-ind', (x) => !!INDEPENDENCE[x.id]);
+      if (!c) return null;
+      const f = INDEPENDENCE[c.id];
+      const from = f.from ? atlas.byId.get(f.from) : null;
+      return years(c, 'ind', f.year, tx.t('q.trivia.independence', { country: tx.name(c) }),
+        from ? tx.t('q.explain.independenceFrom', { country: tx.name(c), year: f.year, from: tx.name(from) }) : tx.t('q.explain.independence', { country: tx.name(c), year: f.year }), 30);
+    }
+    case 'eu': {
+      const c = chooseCountry(ctx, pool, 'triv-eu', (x) => !!EU_JOIN[x.id]);
+      if (!c) return null;
+      return years(c, 'eu', EU_JOIN[c.id], tx.t('q.trivia.eu', { country: tx.name(c) }), tx.t('q.explain.eu', { country: tx.name(c), year: EU_JOIN[c.id] }), 15);
+    }
+    case 'euro': {
+      const c = chooseCountry(ctx, pool, 'triv-euro', (x) => !!EURO_CASH[x.id]);
+      if (!c) return null;
+      return years(c, 'euro', EURO_CASH[c.id], tx.t('q.trivia.euro', { country: tx.name(c) }), tx.t('q.explain.euro', { country: tx.name(c), year: EURO_CASH[c.id] }), 10);
+    }
+    case 'currency': {
+      const c = chooseCountry(ctx, pool, 'triv-cur', (x) => x.currencies.length === 1);
+      if (!c) return null;
+      const label = (x: Country) => currencyName(tx, x.currencies[0].code, x.currencies[0].name);
+      const ds = distractors(ctx, c, n - 1, (x) => x.currencies.length >= 1 && x.currencies[0].code !== c.currencies[0].code, label);
+      if (ds.length < n - 1) return null;
+      return {
+        ...base('cur', c), prompt: { type: 'flag', code: c.cca2 }, title: tx.t('q.trivia.currency', { country: tx.name(c) }), answer: c.id, optionStyle: 'text',
+        options: shuffle([c, ...ds], rng).map((x) => ({ id: x.id, label: label(x) })), explain: tx.t('q.explain.currency', { country: tx.name(c), currency: label(c) }),
+      };
+    }
+    case 'language': {
+      const c = chooseCountry(ctx, pool, 'triv-lang', (x) => x.languages.length >= 1 && x.languages.length <= 3);
+      if (!c) return null;
+      const own = new Set(c.languages.map((l) => l.code));
+      const right = pick(c.languages, rng);
+      const others = new Map<string, string>();
+      for (const x of shuffle(atlas.playable.filter((x) => x.continent !== c.continent), rng)) {
+        for (const l of x.languages) if (!own.has(l.code) && !others.has(l.code)) others.set(l.code, tx.language(l.code, l.en));
+        if (others.size >= 30) break;
+      }
+      const rightLabel = tx.language(right.code, right.en);
+      const wrong = shuffle([...others.entries()].filter(([, v]) => v !== rightLabel), rng).slice(0, n - 1);
+      if (wrong.length < n - 1) return null;
+      return {
+        ...base('lang', c), prompt: { type: 'flag', code: c.cca2 }, title: tx.t('q.trivia.language', { country: tx.name(c) }), answer: right.code, optionStyle: 'text',
+        options: shuffle([{ id: right.code, label: rightLabel }, ...wrong.map(([id, label]) => ({ id, label }))], rng),
+        explain: tx.t('q.explain.language', { country: tx.name(c), list: c.languages.map((l) => tx.language(l.code, l.en)).join(', ') }),
+      };
+    }
+    case 'tld': {
+      const c = chooseCountry(ctx, pool, 'triv-tld', (x) => x.tld.length > 0 && x.tld[0].length === 3);
+      if (!c) return null;
+      const ds = distractors(ctx, c, n - 1);
+      return {
+        ...base('tld', c), prompt: { type: 'text' }, title: tx.t('q.trivia.tld', { tld: c.tld[0] }), answer: c.id, optionStyle: 'country',
+        options: shuffle([c, ...ds], rng).map((x) => ({ id: x.id, label: tx.name(x), flag: x.cca2 })),
+        explain: tx.t('q.explain.tld', { country: tx.name(c), tld: c.tld[0] }),
+      };
+    }
+    case 'largest-city': {
+      const c = chooseCountry(ctx, pool, 'triv-city', (x) => !!LARGEST_CITY[x.id]);
+      if (!c) return null;
+      const big = LARGEST_CITY[c.id];
+      const right = (tx.lang === 'nl' && big.nl) || big.en;
+      const cap = c.capitals[0] ? tx.capital(c.capitals[0]) : '';
+      const names = new Set([right.toLowerCase()]);
+      const opts = [{ id: 'right', label: right }];
+      const add = (label: string) => { if (label && !names.has(label.toLowerCase()) && !label.toLowerCase().startsWith(right.toLowerCase())) { names.add(label.toLowerCase()); opts.push({ id: `o${opts.length}`, label }); } };
+      add(cap);
+      for (const ci of c.cities) { if (opts.length >= n) break; add(tx.city(ci)); }
+      if (opts.length < 3) return null;
+      return {
+        ...base('city', c), prompt: { type: 'flag', code: c.cca2 }, title: tx.t('q.trivia.largestCity', { country: tx.name(c) }), answer: 'right', optionStyle: 'text',
+        options: shuffle(opts.slice(0, n), rng), explain: tx.t('q.explain.largestCity', { country: tx.name(c), city: right, capital: cap }),
+      };
+    }
+    case 'landlocked': {
+      const c = chooseCountry(ctx, pool, 'triv-land', (x) => x.landlocked);
+      if (!c) return null;
+      ctx.used.add('triv-landq'); // same question text every time: ask it once per quiz
+      const coastal = shuffle(atlas.playable.filter((x) => !x.landlocked && x.continent === c.continent), rng).slice(0, n - 1);
+      if (coastal.length < n - 1) return null;
+      return {
+        ...base('land', c), prompt: { type: 'text' }, title: tx.t('q.trivia.landlocked'), answer: c.id, optionStyle: 'country',
+        options: shuffle([c, ...coastal], rng).map((x) => ({ id: x.id, label: tx.name(x), flag: x.cca2 })),
+        explain: tx.t('q.explain.landlocked', { country: tx.name(c) }),
+      };
+    }
+  }
+  return null;
+};
+
+const MASTER_MIX: QuizModeId[] = ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'higher-lower', 'physical', 'pinpoint', 'landscape', 'ranking', 'mystery', 'neighbors', 'trivia'];
+/** Quick questions you answer with one tap: the mix for the "Tegen de klok" quiz. */
+const BLITZ_MIX: QuizModeId[] = ['flags', 'capitals', 'name-country', 'silhouettes', 'higher-lower', 'trivia'];
 
 export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
   'find-country': findCountry, 'name-country': nameCountry, capitals, flags, silhouettes, neighbors, pinpoint, 'higher-lower': higherLower,
-  landscape, physical, border, mystery, ranking,
+  landscape, physical, border, mystery, ranking, trivia,
 };
 
 /** Generate the next question for a quiz; returns null when nothing more can be produced. */
@@ -519,6 +649,11 @@ export function nextQuestion(ctx: GenContext): Question | null {
       const modes = dailyTheme(ctx.cfg.daily).modes;
       mode = attempt === 0 ? modes[ctx.index % modes.length] : pick(['flags', 'capitals', 'find-country'] as QuizModeId[], ctx.rng);
       cfg = { ...ctx.cfg, mode, variant: 'mixed' };
+    } else if (ctx.cfg.mode === 'blitz') {
+      mode = pick(BLITZ_MIX, ctx.rng);
+      // only variants you answer with one tap (no map clicks or matching)
+      const variant = mode === 'capitals' ? pick(['capital-of', 'country-of'], ctx.rng) : mode === 'flags' ? 'flag-to-country' : 'mixed';
+      cfg = { ...ctx.cfg, mode, variant, input: 'choice' };
     } else if (ctx.cfg.mode === 'master' || ctx.cfg.mode === 'learn') {
       const mix: QuizModeId[] = ctx.cfg.mode === 'learn' ? ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes'] : MASTER_MIX;
       mode = pick(mix, ctx.rng);
