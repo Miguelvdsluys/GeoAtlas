@@ -5,9 +5,9 @@ set -euo pipefail
 PKG=com.geoatlas.game
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n "$PKG/.MainActivity" >/dev/null
-for _ in $(seq 1 30); do pid=$(adb shell pidof "$PKG" | tr -d '\r'); [ -n "$pid" ] && break; sleep 2; done
+for _ in $(seq 1 30); do pid=$(adb shell pidof "$PKG" | tr -d "\r" || true); [ -n "$pid" ] && break; sleep 2; done
 sleep 15
-sock=$(adb shell cat /proc/net/unix | grep -o "webview_devtools_remote_[0-9]*" | head -1)
+sock=$(adb shell cat /proc/net/unix | grep -o "webview_devtools_remote_[0-9]*" | head -1 || true)
 echo "devtools socket: $sock"
 adb forward tcp:9222 "localabstract:$sock"
 mkdir -p e2e-shots
