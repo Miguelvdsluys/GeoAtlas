@@ -1,14 +1,33 @@
 // Drives the app's WebView over the raw DevTools protocol: every quiz mode, a few questions each,
 // checking that maps are drawn (country paths visible inside the map box) and collecting errors.
 import { writeFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+const adb = (cmd) => { try { return execSync(`adb ${cmd}`, { encoding: 'utf8' }); } catch (e) { return String(e.stdout || e.message); } };
+const appPid = () => adb('shell pidof com.geoatlas.game').trim();
+let lastPid = appPid();
+console.log('app pid', lastPid);
 
 let id = 0;
 let ws;
 const waiting = new Map();
 const errors = [];
+function reforward() {
+  const sock = (adb('shell cat /proc/net/unix').match(/webview_devtools_remote_\d+/) || [])[0];
+  if (sock) { adb('forward --remove-all'); adb(`forward tcp:9222 localabstract:${sock}`); }
+  return sock;
+}
+function explainLoss() {
+  const pid = appPid();
+  console.log(`   app pid was ${lastPid}, now ${pid || '(not running)'}${pid && pid !== lastPid ? ' -> the app process restarted' : ''}`);
+  const log = adb('logcat -d -v brief');
+  const lines = log.split('\n').filter((l) => /FATAL|AndroidRuntime|crash|Crash|renderer|Renderer|lowmemory|lmkd|Kill|kill|OutOfMemory|SIGSEGV|SIGABRT|ANR|chromium|cr_|WebView|Capacitor|ActivityManager: (Process|Start|Kill)|libc /.test(l));
+  console.log('   --- logcat (relevant, last 120) ---\n' + lines.slice(-120).map((l) => '   ' + l.slice(0, 260)).join('\n'));
+  lastPid = pid;
+}
 async function connect() {
   for (let tries = 0; tries < 10; tries++) {
     try {
+      if (tries) reforward();
       const targets = await (await fetch('http://localhost:9222/json')).json();
       const target = targets.find((t) => t.type === 'page') ?? targets[0];
       if (target?.webSocketDebuggerUrl) {
@@ -75,7 +94,7 @@ let bad = 0;
 await wait(3000);
 console.log('start page:', JSON.stringify(await evaluate(() => ({ url: location.href, text: document.body.innerText.slice(0, 80) }))));
 for (const mode of modes) {
-  if (!ws || ws.readyState !== 1) { console.log(`!! lost the page before ${mode}, reconnecting`); await connect(); }
+  if (!ws || ws.readyState !== 1) { console.log(`!! lost the page before ${mode}`); explainLoss(); adb('shell am start -n com.geoatlas.game/.MainActivity'); await wait(8000); await connect(); await wait(3000); }
   await go(`/quizzes?start=1&mode=${mode}&region=world&difficulty=medium&game=untimed&count=6&input=choice`);
   for (let i = 0; i < 4; i++) {
     await wait(3000);
