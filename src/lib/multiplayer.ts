@@ -69,6 +69,12 @@ export function roomCode(): string {
     '',
   );
 }
+/** Room code for a rematch of `code`: every player can work it out, so nobody has to share a new code. */
+export function rematchCode(code: string, attempt: number): string {
+  const rng = seeded(`rematch:${code}:${attempt}`);
+  return Array.from({ length: 6 }, () => ROOM_ALPHABET[Math.floor(rng() * ROOM_ALPHABET.length)]).join('');
+}
+export const REMATCH_ATTEMPTS = 4;
 export function parseRoomCode(code: string): string {
   const parsed = code.trim().toUpperCase();
   if (!/^[A-HJ-NP-Z2-9]{6}$/.test(parsed)) throw new Error('invalid-room-code');

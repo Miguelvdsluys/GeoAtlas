@@ -19,6 +19,8 @@ import {
   roundPoints,
   parseRoomCode,
   roomCode,
+  rematchCode,
+  REMATCH_ATTEMPTS,
   type MatchMode,
   type MatchRoom,
   type MatchPlayer,
@@ -56,11 +58,12 @@ export async function createMatch(
   mode: MatchMode,
   totalRounds: number,
   countries: Country[],
+  codes?: string[],
 ): Promise<string> {
   const { db, uid } = await context();
   const n = playerName(name);
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const code = roomCode();
+  for (let attempt = 0; attempt < (codes?.length ?? 4); attempt++) {
+    const code = codes?.[attempt] ?? roomCode();
     const ref = roomRef(db, code);
     const questions = makeMatchQuestions(countries, mode, totalRounds, code);
     try {
@@ -96,6 +99,76 @@ export async function createMatch(
     }
   }
   throw new Error('room-code-taken');
+}
+/** A rematch room is joinable when one of the players of the finished match opened it. */
+function isRematch(data: MatchRoom | undefined, players: string[]) {
+  return !!data && data.status === 'lobby' && players.includes(data.host);
+}
+/** Starts a rematch with the same settings, or joins it when another player was quicker. */
+export async function startRematch(
+  code: string,
+  room: MatchRoom,
+  players: string[],
+  name: string,
+  countries: Country[],
+): Promise<string> {
+  const { db } = await context();
+  for (let attempt = 0; attempt < REMATCH_ATTEMPTS; attempt++) {
+    const next = rematchCode(code, attempt);
+    for (let tries = 0; tries < 2; tries++) {
+      const snap = await getDoc(roomRef(db, next));
+      if (snap.exists()) {
+        if (isRematch(snap.data() as MatchRoom, players)) {
+          await joinMatch(next, name);
+          return next;
+        }
+        break; // taken by an unrelated room: try the next code
+      }
+      try {
+        return await createMatch(name, room.mode, room.totalRounds, countries, [next]);
+      } catch (e) {
+        if ((e as Error).message !== 'room-code-taken') throw e; // someone else just created it: look again
+      }
+    }
+  }
+  throw new Error('room-code-taken');
+}
+/** Watches for a rematch of a finished match that another player opened. */
+export function useRematch(code: string, players: string[]) {
+  const [next, setNext] = useState<{ code: string; host: string } | null>(null);
+  const key = players.slice().sort().join(',');
+  useEffect(() => {
+    setNext(null);
+    if (!code || !key) return;
+    let alive = true;
+    const stops: (() => void)[] = [];
+    const found: ({ code: string; host: string } | null)[] = Array(REMATCH_ATTEMPTS).fill(null);
+    const publish = () => alive && setNext(found.find(Boolean) ?? null);
+    context()
+      .then(({ db }) => {
+        if (!alive) return;
+        for (let attempt = 0; attempt < REMATCH_ATTEMPTS; attempt++) {
+          const c = rematchCode(code, attempt);
+          stops.push(
+            onSnapshot(
+              roomRef(db, c),
+              (snap) => {
+                const data = snap.data() as MatchRoom | undefined;
+                found[attempt] = isRematch(data, key.split(',')) ? { code: c, host: data!.host } : null;
+                publish();
+              },
+              () => {},
+            ),
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      stops.forEach((stop) => stop());
+    };
+  }, [code, key]);
+  return next;
 }
 export async function joinMatch(code: string, name: string) {
   const { db, uid } = await context();

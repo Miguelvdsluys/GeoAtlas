@@ -22,7 +22,9 @@ import {
   leaveMatch,
   setMatchReady,
   submitMatchAnswer,
+  startRematch,
   useMatch,
+  useRematch,
 } from '@/state/multiplayer';
 import {
   matchScoreboard,
@@ -95,6 +97,10 @@ export default function Multiplayer() {
       setBusy(false);
     }
   };
+  const rematch = useRematch(
+    room?.status === 'finished' ? code : '',
+    data.players.map((p) => p.uid),
+  );
   const current = data.rounds.find((r) => r.index === room?.round);
   const active = data.players.filter((p) => p.active);
   const me = data.players.find((p) => p.uid === user?.uid);
@@ -654,13 +660,44 @@ export default function Multiplayer() {
               .join(' & ')}{' '}
             · {t('multi.winners')}
           </p>
-          <button
-            className="btn-primary"
-            disabled={busy}
-            onClick={() => remember('')}
-          >
-            {t('multi.newMatch')}
-          </button>
+          {rematch && rematch.host !== user.uid && (
+            <p className="text-sm font-semibold text-accent" role="status">
+              {t('multi.rematchReady', {
+                name:
+                  data.players.find((p) => p.uid === rematch.host)?.name || '',
+              })}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-center gap-2">
+            <button
+              className="btn-primary"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const n = me?.name || name;
+                  const next = await startRematch(
+                    code,
+                    room,
+                    data.players.map((p) => p.uid),
+                    n,
+                    atlas.playable,
+                  );
+                  remember(next);
+                })
+              }
+            >
+              <RefreshCw className="h-4 w-4" />
+              {t(rematch ? 'multi.rematchJoin' : 'multi.rematch')}
+            </button>
+            <button
+              className="btn-secondary"
+              disabled={busy}
+              onClick={() => remember('')}
+            >
+              {t('multi.newMatch')}
+            </button>
+          </div>
+          <p className="text-xs text-muted">{t('multi.rematchHint')}</p>
         </section>
       )}
       {room?.status === 'closed' && (
