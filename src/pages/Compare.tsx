@@ -169,7 +169,7 @@ function TrueSize({ countries }: { countries: Country[] }) {
   const [targets, setTargets] = useState<Record<string, [number, number]>>({});
   const proj = useMemo(() => geoMercator().fitExtent([[0, 0], [W, H]], { type: 'MultiPoint', coordinates: [[-179, -60], [179, 78]] } as never), []);
   const path = useMemo(() => geoPath(proj), [proj]);
-  const land = useMemo(() => atlas.shapes.map((s) => path(s) || '').join(''), [atlas, path]);
+  const land = useMemo(() => atlas.shapesLo.map((s) => path(s) || '').join(''), [atlas, path]);
   const grat = useMemo(() => path(geoGraticule10()) || '', [path]);
   const shapes = countries.map((c, i) => {
     const f = focusGeometry(atlas.shapeById.get(c.id)!);

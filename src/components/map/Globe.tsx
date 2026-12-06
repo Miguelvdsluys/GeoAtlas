@@ -71,6 +71,7 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
   }, []);
 
   const lowShapes = useMemo(() => {
+    if (atlas.shapesLo !== atlas.shapes) return atlas.shapesLo;
     const topo = JSON.parse(JSON.stringify(atlas.topo)) as Topology<{ countries: GeometryCollection }>;
     const pre = presimplify(topo as never);
     const simp = simplify(pre, quantile(pre, 0.55)) as unknown as Topology<{ countries: GeometryCollection }>;

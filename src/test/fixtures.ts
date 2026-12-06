@@ -11,7 +11,7 @@ const read = (f: string) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'
 
 let cached: AtlasData | null = null;
 export function loadTestAtlas(): AtlasData {
-  if (!cached) cached = buildAtlas(read('countries.json'), read('countries.topo.json'), read('features.json'));
+  if (!cached) cached = buildAtlas(read('countries.json'), read('countries.topo.json'), read('features.json'), read('countries-lo.topo.json'));
   return cached;
 }
 let geoms: Map<string, Geometry> | null = null;
