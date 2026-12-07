@@ -11,7 +11,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useT } from '@/i18n';
+import { useT, type TKey } from '@/i18n';
 import { Modal, PageHeader, Seg } from '@/components/ui';
 import { useAuth } from '@/state/auth';
 import { useProgress } from '@/state/progress';
@@ -38,6 +38,9 @@ import { levelFromXp } from '@/lib/xp';
 import { useAtlas } from '@/data/atlas';
 import { socialDetail } from '@/lib/social';
 import { FriendCompare } from '@/components/FriendCompare';
+import { Avatar } from '@/components/profile/Look';
+import { ProfileStrip } from '@/components/profile/Profile';
+import { resolveLook, type Look } from '@/lib/cosmetics';
 
 export default function Friends() {
   const { t, num } = useT();
@@ -205,11 +208,11 @@ export default function Friends() {
     r.from === user.uid ? r.to : r.from;
   const ids = [...new Set(accepted.map(other))];
   const members = [
-    { uid: user.uid, name: profile.name, stats: myStats, detail: myDetail },
+    { uid: user.uid, name: profile.name, stats: myStats, detail: myDetail, look: progress.look as Look | undefined },
     ...ids.flatMap((uid) => {
       const person = people[uid];
       return person?.profile?.active && person.stats
-        ? [{ uid, name: person.profile.name, stats: person.stats, detail: person.detail }]
+        ? [{ uid, name: person.profile.name, stats: person.stats, detail: person.detail, look: person.look }]
         : [];
     }),
   ];
@@ -425,7 +428,9 @@ export default function Friends() {
                 >
                   {p.rank}
                 </span>
+                <Avatar look={p.look} size={40} />
                 <div className="min-w-0 flex-1">
+                  <div className="truncate text-[10px] font-bold uppercase tracking-wider text-sand">{t(`look.title.${resolveLook(p.look).title}` as TKey)}</div>
                   <div className="truncate font-semibold">
                     {p.name}
                     {p.uid === user.uid && (
@@ -539,6 +544,7 @@ export default function Friends() {
         title={selectedMember && selectedMember.uid !== user.uid ? `${t('cmp.compare')}: ${profile.name} – ${selectedMember.name}` : selectedMember?.name}
         wide={!!selectedMember && selectedMember.uid !== user.uid}
       >
+        {selectedMember && <ProfileStrip name={selectedMember.name} look={selectedMember.look} other={selectedMember.uid !== user.uid ? { name: profile.name, look: progress.look } : undefined} />}
         {selectedMember && (selectedMember.uid === user.uid
           ? showStats(selectedMember.stats)
           : <FriendCompare me={{ name: profile.name, stats: myStats, detail: myDetail }} friend={selectedMember} today={today} />)}

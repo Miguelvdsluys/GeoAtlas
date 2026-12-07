@@ -3,13 +3,14 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutDashboard, Map, Puzzle, Compass, GraduationCap, Scale, CalendarDays, LineChart, Award, Settings, PanelLeftClose, PanelLeftOpen,
-  MoreHorizontal, Gamepad2, Users, LogIn, UserRound, Flame, Sun, Moon, Cloud, X, type LucideIcon,
+  MoreHorizontal, Gamepad2, Users, LogIn, Flame, Sun, Moon, Cloud, X, type LucideIcon,
 } from 'lucide-react';
 import { useT, type TKey } from '@/i18n';
 import { useSettings, useReducedMotion } from '@/state/settings';
 import { useProgress, liveStreak } from '@/state/progress';
 import { useAuth } from '@/state/auth';
 import { levelFromXp, rankOf } from '@/lib/xp';
+import { Avatar } from '@/components/profile/Look';
 
 export const NAV: { to: string; key: TKey; icon: LucideIcon }[] = [
   { to: '/', key: 'nav.dashboard', icon: LayoutDashboard },
@@ -59,6 +60,7 @@ function UserChip({ collapsed }: { collapsed: boolean }) {
   const { t } = useT();
   const xp = useProgress((s) => s.xp);
   const streak = useProgress((s) => s.streak);
+  const look = useProgress((s) => s.look);
   const user = useAuth((s) => s.user);
   const sync = useAuth((s) => s.sync);
   const { level, progress } = levelFromXp(xp);
@@ -67,8 +69,8 @@ function UserChip({ collapsed }: { collapsed: boolean }) {
   return (
     <NavLink to="/account" aria-label={t('auth.title')} className="block rounded-2xl bg-white/[0.04] p-3 transition hover:bg-white/[0.07]">
       <div className="flex items-center gap-3">
-        <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-accent to-ocean font-display text-sm font-bold text-white">
-          {user?.photo ? <img src={user.photo} alt="" className="h-10 w-10 rounded-xl object-cover" referrerPolicy="no-referrer" /> : level}
+        <div className="relative shrink-0">
+          <Avatar look={look} size={40} />
           {sync === 'synced' && <Cloud className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-navy p-0.5 text-accent" />}
         </div>
         {!collapsed && (
@@ -87,6 +89,7 @@ function UserChip({ collapsed }: { collapsed: boolean }) {
 export function Shell({ children }: { children: ReactNode }) {
   const { t } = useT();
   const user = useAuth((s) => s.user);
+  const look = useProgress((s) => s.look);
   const collapsed = useSettings((s) => s.sidebarCollapsed);
   const set = useSettings((s) => s.set);
   const reduced = useReducedMotion();
@@ -138,9 +141,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <Logo />
         <div className="flex shrink-0 items-center gap-1">{user ? (
           <NavLink to="/account" aria-label={t('auth.title')} title={user.name || user.email || undefined} className="grid h-10 w-10 place-items-center rounded-full">
-            {user.photo
-              ? <img src={user.photo} alt="" className="h-8 w-8 rounded-full object-cover ring-2 ring-white/15" referrerPolicy="no-referrer" />
-              : <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-accent to-ocean text-sm font-bold text-white">{(user.name || user.email || '?').trim().charAt(0).toUpperCase() || <UserRound className="h-4 w-4" />}</span>}
+            <Avatar look={look} size={34} />
           </NavLink>
         ) : (
           <NavLink to="/account" aria-label={t('auth.signIn')} className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold text-white"><LogIn className="h-4 w-4" /><span className="hidden min-[400px]:inline">{t('auth.signIn')}</span></NavLink>

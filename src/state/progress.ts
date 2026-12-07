@@ -4,6 +4,7 @@ import { review, type ItemStat, type AnswerInput } from '@/lib/srs';
 import { addDays, dayKey } from '@/lib/random';
 import type { Difficulty } from '@/lib/xp';
 import { mergeLevels, nextLevelResult, type LevelResult } from '@/lib/levels';
+import type { Look } from '@/lib/cosmetics';
 
 export interface QuizMistake { key: string; prompt: string; given: string; expected: string }
 export interface QuizRecord {
@@ -44,6 +45,8 @@ export interface ProgressData {
   journey: Record<string, { best: number; done: boolean }>;
   /** Best result per quiz level (lib/levels). */
   levels: Record<string, LevelResult>;
+  /** Chosen profile avatar, frame, banner, title and showcased badges (lib/cosmetics). */
+  look?: Look;
   session: LearnSession | null;
   counters: Record<string, number>;
   updatedAt: number;
@@ -63,6 +66,7 @@ export interface ProgressActions {
   setJourney: (stage: string, score: number, passed: boolean) => void;
   /** Stores an attempt at a level; returns the stored result. */
   setLevel: (id: string, score: number) => LevelResult;
+  setLook: (patch: Look) => void;
   setSession: (s: LearnSession | null) => void;
   addMinutes: (minutes: number) => void;
   clearMistake: (key: string) => void;
@@ -120,7 +124,7 @@ export const useProgress = create<ProgressData & ProgressActions>()(
           records: newRecord ? { ...s.records, [recKey]: { value, ts: r.ts } } : s.records,
           activity: { ...s.activity, [today]: d },
           streak: touchStreak(s.streak, today),
-          counters: { ...s.counters, quizzes: (s.counters.quizzes || 0) + 1, [`mode:${r.mode}`]: (s.counters[`mode:${r.mode}`] || 0) + 1, perfect: (s.counters.perfect || 0) + (r.score >= 0.999 && r.questions >= 5 ? 1 : 0) },
+          counters: { ...s.counters, quizzes: (s.counters.quizzes || 0) + 1, [`mode:${r.mode}`]: (s.counters[`mode:${r.mode}`] || 0) + 1, perfect: (s.counters.perfect || 0) + (r.score >= 0.999 && r.questions >= 5 ? 1 : 0), ...hourCounter(s.counters, r.ts) },
           updatedAt: Date.now(),
         });
         return { newRecord: newRecord && prev !== null, previous: prev };
@@ -146,6 +150,7 @@ export const useProgress = create<ProgressData & ProgressActions>()(
         set((s) => ({ levels: { ...(s.levels ?? {}), [id]: result }, updatedAt: Date.now() }));
         return result;
       },
+      setLook: (patch) => set((s) => ({ look: { ...(s.look ?? {}), ...patch }, updatedAt: Date.now() })),
       setJourney: (stage, score, passed) => set((s) => {
         const cur = s.journey[stage];
         return { journey: { ...s.journey, [stage]: { best: Math.max(cur?.best ?? 0, score), done: !!cur?.done || passed } }, updatedAt: Date.now() };
@@ -167,8 +172,8 @@ export const useProgress = create<ProgressData & ProgressActions>()(
 
 export function progressSnapshot(): ProgressData {
   const s = useProgress.getState();
-  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, session, counters, updatedAt } = s;
-  return { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, session, counters, updatedAt };
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, session, counters, updatedAt } = s;
+  return { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(look ? { look } : {}), session, counters, updatedAt };
 }
 
 /** Current streak as displayed: 0 if the last active day is before yesterday. */
@@ -211,6 +216,7 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     achievements: Object.fromEntries([...new Set([...Object.keys(a.achievements), ...Object.keys(b.achievements)])].map((k) => [k, Math.min(a.achievements[k] ?? Infinity, b.achievements[k] ?? Infinity)])),
     mistakes: [...a.mistakes, ...b.mistakes.filter((m) => !a.mistakes.some((x) => x.key === m.key))].slice(0, 150),
     goals: [...goals.values()],
+    ...(a.look || b.look ? { look: a.updatedAt >= b.updatedAt ? (a.look ?? b.look) : (b.look ?? a.look) } : {}),
     session: a.session ?? b.session,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
@@ -232,6 +238,13 @@ export function compactForSync(p: ProgressData, maxBytes = 850_000): string {
     if (json.length <= maxBytes || keep === 0) return json;
     keep = Math.floor(keep / 2);
   }
+}
+
+/** Quizzes finished late at night (23:00-04:00) or early in the morning (05:00-07:00), for profile cosmetics. */
+function hourCounter(c: Record<string, number>, ts: number): Record<string, number> {
+  const h = new Date(ts).getHours();
+  const key = h >= 23 || h < 4 ? 'quiz:night' : h >= 5 && h < 7 ? 'quiz:early' : null;
+  return key ? { [key]: (c[key] || 0) + 1 } : {};
 }
 
 /** Record bucket for a quiz; "beat your record" competes with normal play. */
