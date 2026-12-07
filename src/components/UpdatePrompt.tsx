@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { toast } from '@/components/ui';
+import { installApk } from '@/lib/apkInstall';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Download, RefreshCw, X } from 'lucide-react';
 import { useT } from '@/i18n';
-import { APK_URL, canSelfUpdate, fetchLatest, CURRENT_VERSION_CODE, type LatestRelease } from '@/lib/update';
+import { canSelfUpdate, fetchLatest, CURRENT_VERSION_CODE, type LatestRelease } from '@/lib/update';
 import { liveUpdateReady, prepareUpdate, applyNow, type UpdateOutcome } from '@/lib/liveUpdate';
-import { openExternal } from '@/lib/native';
 
 const DISMISS_KEY = 'geoatlas-update-dismissed';
 
@@ -48,10 +49,32 @@ export function UpdatePrompt() {
           </div>
           {ready
             ? <button className="btn-primary shrink-0 px-3 py-2 text-xs" onClick={() => void applyNow()}>{t('update.restart')}</button>
-            : <button className="btn-primary shrink-0 px-3 py-2 text-xs" onClick={() => { void openExternal(APK_URL); dismiss(); }}>{t('update.install')}</button>}
+            : <ApkInstallButton latest={state.latest} className="btn-primary shrink-0 px-3 py-2 text-xs" />}
           <button className="shrink-0 p-1 text-white/50 hover:text-white" onClick={dismiss} aria-label={t('update.later')}><X className="h-4 w-4" /></button>
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/** Downloads the new APK inside the app and opens Android's installer (with progress and permission hints). */
+export function ApkInstallButton({ latest, className, label }: { latest: LatestRelease; className: string; label?: string }) {
+  const { t } = useT();
+  const [pct, setPct] = useState<number | null>(null);
+  const run = async () => {
+    setPct(0);
+    try {
+      const res = await installApk(latest, (p) => setPct(p));
+      if (res === 'needs-permission') toast({ title: t('update.allowInstall') });
+    } catch {
+      toast({ tone: 'error', title: t('update.installFailed') });
+    } finally {
+      setPct(null);
+    }
+  };
+  return (
+    <button className={className} onClick={() => void run()} disabled={pct !== null}>
+      {pct !== null ? t('update.downloading', { pct: Math.max(0, pct) }) : label ?? t('update.install')}
+    </button>
   );
 }

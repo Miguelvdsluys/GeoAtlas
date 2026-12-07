@@ -19,11 +19,11 @@ describe('live updates', async () => {
   const { canLiveUpdate } = await import('@/lib/update');
   const release = {
     name: 'GeoAtlas Android 1.0.20',
-    body: 'Nieuwste testversie\n\nversionCode: 20\nnativeHash: 8de4f66c785a0dd8\nbundleChecksum: ' + 'a'.repeat(64) + '\n',
+    body: 'Nieuwste testversie\n\nversionCode: 20\nnativeHash: 8de4f66c785a0dd8\nbundleChecksum: ' + 'a'.repeat(64) + '\napkChecksum: ' + 'b'.repeat(64) + '\n',
     assets: [{ name: 'GeoAtlas.apk', browser_download_url: 'https://x/GeoAtlas.apk' }, { name: 'bundle.zip', browser_download_url: 'https://x/bundle.zip' }],
   };
   it('reads bundle url, checksum and native fingerprint from the release', () => {
-    expect(parseRelease(release)).toEqual({ versionCode: 20, versionName: '1.0.20', nativeHash: '8de4f66c785a0dd8', bundleUrl: 'https://x/bundle.zip', bundleChecksum: 'a'.repeat(64) });
+    expect(parseRelease(release)).toEqual({ versionCode: 20, versionName: '1.0.20', nativeHash: '8de4f66c785a0dd8', bundleUrl: 'https://x/bundle.zip', bundleChecksum: 'a'.repeat(64), apkUrl: 'https://x/GeoAtlas.apk', apkChecksum: 'b'.repeat(64) });
   });
   it('only live-updates apps with the same native layer', () => {
     const l = parseRelease(release);

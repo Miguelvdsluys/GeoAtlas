@@ -6,6 +6,7 @@ PKG=com.geoatlas.game
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 # The app asks for notification permission on first start (daily reminder); grant it so no system dialog covers the app.
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow || true   # in-app APK update check
 adb shell wm density 440   # phone-sized CSS viewport (~390 px wide)
 adb logcat -c
 adb shell am start -n "$PKG/.MainActivity" >/dev/null

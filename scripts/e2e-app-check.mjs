@@ -112,6 +112,19 @@ for (const mode of modes) {
 }
 await go('/atlas'); await wait(3000); await shot('atlas');
 console.log('atlas', JSON.stringify(await evaluate(() => { const s = document.querySelector('main svg'); return { paths: s?.querySelectorAll('path').length ?? 0 }; })));
+// In-app APK update: the native ApkInstaller plugin downloads the published APK and opens Android's installer.
+const apk = await evaluate(async () => {
+  const P = window.Capacitor?.Plugins?.ApkInstaller;
+  if (!P) return { plugin: false };
+  const can = await P.canInstall();
+  const t0 = Date.now();
+  try { await P.install({ url: 'https://github.com/Miguelvdsluys/GeoAtlas/releases/latest/download/GeoAtlas.apk' }); return { plugin: true, can, installer: 'opened', ms: Date.now() - t0 }; }
+  catch (e) { return { plugin: true, can, error: String(e?.message || e) }; }
+});
+await wait(4000);
+const top = adb('shell dumpsys activity activities').split('\n').find((l) => /topResumedActivity|mResumedActivity/.test(l))?.trim();
+console.log('apk-install', JSON.stringify(apk), '| top:', top);
+if (!apk.plugin || apk.error || !/packageinstaller|PackageInstaller/i.test(top ?? '')) { bad++; console.log('BROKEN apk-install'); }
 console.log('\nerrors:\n' + [...new Set(errors)].slice(0, 80).join('\n'));
 ws.close();
 process.exit(bad ? 1 : 0);

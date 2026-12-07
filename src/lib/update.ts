@@ -19,6 +19,9 @@ export interface LatestRelease {
   /** Downloadable web bundle (live update) and its SHA-256 */
   bundleUrl?: string;
   bundleChecksum?: string;
+  /** The APK of this release and its SHA-256 (in-app install when the native layer changed) */
+  apkUrl?: string;
+  apkChecksum?: string;
 }
 
 /** Fingerprint of the native layer this build runs on (set by CI). */
@@ -33,7 +36,13 @@ export function parseRelease(r: { name?: string | null; body?: string | null; as
   const nativeHash = r.body?.match(/nativeHash:\s*([0-9a-f]+)/)?.[1];
   const bundleChecksum = r.body?.match(/bundleChecksum:\s*([0-9a-f]{64})/)?.[1];
   const bundleUrl = r.assets?.find((a) => a.name === 'bundle.zip')?.browser_download_url;
-  return { versionCode: code, versionName: fromName ? fromName[0] : `1.0.${code}`, ...(nativeHash ? { nativeHash } : {}), ...(bundleUrl ? { bundleUrl } : {}), ...(bundleChecksum ? { bundleChecksum } : {}) };
+  const apkChecksum = r.body?.match(/apkChecksum:\s*([0-9a-f]{64})/)?.[1];
+  const apkUrl = r.assets?.find((a) => a.name === 'GeoAtlas.apk')?.browser_download_url;
+  return {
+    versionCode: code, versionName: fromName ? fromName[0] : `1.0.${code}`,
+    ...(nativeHash ? { nativeHash } : {}), ...(bundleUrl ? { bundleUrl } : {}), ...(bundleChecksum ? { bundleChecksum } : {}),
+    ...(apkUrl ? { apkUrl } : {}), ...(apkChecksum ? { apkChecksum } : {}),
+  };
 }
 
 /** A newer build can be installed as a live update (no APK) when it targets the same native layer. */
