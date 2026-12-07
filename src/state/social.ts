@@ -16,14 +16,17 @@ import { firebaseServices, useAuth } from '@/state/auth';
 import { progressSnapshot } from '@/state/progress';
 import {
   parseFriendCode,
+  socialDetail,
   socialStats,
   type Friendship,
+  type SocialDetail,
   type SocialProfile,
   type SocialStats,
 } from '@/lib/social';
 
 import { socialDatabase } from '@/state/socialFirebase';
 import { isNative } from '@/lib/native';
+import { loadAtlas } from '@/data/atlas';
 
 async function socialServices() {
   const services = await firebaseServices();
@@ -45,6 +48,23 @@ export async function publishSocialStats() {
     ...socialStats(progressSnapshot()),
     updatedAt: serverTimestamp(),
   });
+  await publishDetail();
+}
+/**
+ * The detailed statistics for comparisons live in their own document, written on a best-effort basis: until the
+ * Firestore rules that allow it are published, this write is refused without affecting the rest of Friends.
+ */
+async function publishDetail() {
+  try {
+    const { db, uid } = await context();
+    const atlas = await loadAtlas();
+    await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'detail'), {
+      ...socialDetail(progressSnapshot(), atlas),
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    /* rules not published yet, or offline */
+  }
 }
 export async function saveSocialProfile(name: string) {
   const trimmed = name.trim();
@@ -62,6 +82,7 @@ export async function saveSocialProfile(name: string) {
     updatedAt: serverTimestamp(),
   });
   await batch.commit();
+  await publishDetail();
 }
 export async function stopSharing() {
   const { db, uid } = await context();
@@ -72,6 +93,7 @@ export async function stopSharing() {
   });
   batch.delete(doc(db, 'socialProfiles', uid, 'stats', 'current'));
   await batch.commit();
+  await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'detail')).catch(() => undefined);
 }
 export async function sendFriendRequest(code: string) {
   const to = parseFriendCode(code);
@@ -97,6 +119,7 @@ export async function removeFriendship(id: string) {
 export interface SocialPerson {
   profile?: SocialProfile;
   stats?: SocialStats;
+  detail?: SocialDetail;
 }
 export function useSocialData(uid?: string) {
   const [revision, setRevision] = useState(0);
@@ -184,8 +207,10 @@ export function useSocialData(uid?: string) {
           };
           peers.forEach((status, id) => {
             let stopStats: (() => void) | null = null;
+            let stopDetail: (() => void) | null = null;
             let watchingStats = false;
             unsubs.push(() => stopStats?.());
+            unsubs.push(() => stopDetail?.());
             unsubs.push(
               onSnapshot(
                 doc(db, 'socialProfiles', id),
@@ -197,8 +222,10 @@ export function useSocialData(uid?: string) {
                   if (!peer?.active) {
                     stopStats?.();
                     stopStats = null;
+                    stopDetail?.();
+                    stopDetail = null;
                     watchingStats = false;
-                    patch(id, { stats: undefined });
+                    patch(id, { stats: undefined, detail: undefined });
                   } else if (status === 'accepted' && !watchingStats) {
                     watchingStats = true;
                     stopStats = onSnapshot(
@@ -215,6 +242,17 @@ export function useSocialData(uid?: string) {
                         if (alive && e.code !== 'permission-denied')
                           setError(e.code);
                       },
+                    );
+                    // Optional: missing for friends on older app versions or before the rules are published.
+                    stopDetail = onSnapshot(
+                      doc(db, 'socialProfiles', id, 'stats', 'detail'),
+                      (stat) =>
+                        patch(id, {
+                          detail: stat.exists()
+                            ? (stat.data() as SocialDetail)
+                            : undefined,
+                        }),
+                      () => patch(id, { detail: undefined }),
                     );
                   }
                 },

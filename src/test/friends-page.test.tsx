@@ -9,7 +9,12 @@ import {
 import { MemoryRouter } from 'react-router-dom';
 import Friends from '@/pages/Friends';
 import { emptyProgress, useProgress } from '@/state/progress';
-import { socialStats } from '@/lib/social';
+import { socialDetail, socialStats } from '@/lib/social';
+import { AtlasContextProvider } from '@/data/atlas';
+import { loadTestAtlas } from './fixtures';
+const atlas = loadTestAtlas();
+// recharts' ResponsiveContainer needs ResizeObserver, which jsdom lacks
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never;
 const mock = vi.hoisted(() => ({
   user: null as null | { uid: string },
   profile: null as null | { name: string; active: boolean },
@@ -55,7 +60,9 @@ beforeEach(() => {
 const mount = () =>
   render(
     <MemoryRouter>
-      <Friends />
+      <AtlasContextProvider value={atlas}>
+        <Friends />
+      </AtlasContextProvider>
     </MemoryRouter>,
   );
 describe('friends page', () => {
@@ -116,5 +123,22 @@ describe('friends page', () => {
     expect(mock.remove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Bevestigen' }));
     await waitFor(() => expect(mock.remove).toHaveBeenCalledWith('alice~me'));
+  });
+  it('compares your statistics with a friend', async () => {
+    useProgress.setState({ xp: 500, counters: { quizzes: 4 } } as never);
+    const friend = { ...emptyProgress(), xp: 2000, counters: { quizzes: 9 } };
+    mock.requests = [{ id: 'alice~me', from: 'alice', to: 'me', status: 'accepted' }];
+    mock.people = {
+      alice: {
+        profile: { name: 'Alice', active: true },
+        stats: socialStats(friend as never),
+        detail: socialDetail(friend as never, atlas),
+      },
+    };
+    mount();
+    fireEvent.click(screen.getAllByRole('button', { name: /Alice/ })[0]);
+    expect(await screen.findByRole('list', { name: 'Onderlinge vergelijking' })).toBeInTheDocument();
+    expect(screen.getByText('Alice staat voor')).toBeInTheDocument();
+    expect(screen.getByText('Kennis per werelddeel')).toBeInTheDocument();
   });
 });

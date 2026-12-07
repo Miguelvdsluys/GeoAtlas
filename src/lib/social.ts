@@ -1,5 +1,7 @@
 import { addDays, dayKey } from '@/lib/random';
 import { liveStreak, type ProgressData } from '@/state/progress';
+import type { AtlasData } from '@/data/types';
+import { computeStats, lastDays } from '@/lib/stats';
 
 export interface SocialProfile {
   name: string;
@@ -17,6 +19,50 @@ export interface SocialStats {
   badges: number;
   streak: number;
   lastDay: string;
+}
+/** Extra statistics shared with friends for comparisons (separate document, see firestore.rules). */
+export interface SocialDetail {
+  knowledge: number; // 0-100
+  practised: number;
+  mCountries: number;
+  mCapitals: number;
+  mFlags: number;
+  mShapes: number;
+  /** Knowledge per continent (0-100), in the order of CONTINENTS */
+  continents: number[];
+  /** Strength per skill (0-100), in the order of DETAIL_SKILLS */
+  skills: number[];
+  /** XP per day for the 14 days up to dayEnd (oldest first) */
+  days: number[];
+  dayEnd: string;
+  avgMs: number;
+  bestStreak: number;
+  perfect: number;
+  dailyCount: number;
+  dailyAvg: number; // 0-100, -1 without daily challenges
+}
+export const DETAIL_SKILLS = ['loc', 'cap', 'flag', 'shape', 'nb', 'fact', 'phys', 'pin'] as const;
+export function socialDetail(p: ProgressData, atlas: AtlasData, today = dayKey()): SocialDetail {
+  const s = computeStats(p, atlas);
+  const pct = (v: number) => Math.max(0, Math.min(100, Math.round(v * 100)));
+  const daily = Object.values(p.daily);
+  return {
+    knowledge: pct(s.knowledge),
+    practised: s.practised,
+    mCountries: s.masteredCountries,
+    mCapitals: s.masteredCapitals,
+    mFlags: s.masteredFlags,
+    mShapes: s.masteredShapes,
+    continents: s.continents.map((c) => pct(c.value)),
+    skills: DETAIL_SKILLS.map((k) => pct(s.skills.find((x) => x.skill === k)?.strength ?? 0)),
+    days: lastDays(p, 14, today).map((d) => d.xp),
+    dayEnd: today,
+    avgMs: Math.round(s.avgMs),
+    bestStreak: p.streak.best || 0,
+    perfect: p.counters.perfect || 0,
+    dailyCount: daily.length,
+    dailyAvg: daily.length ? pct(daily.reduce((a, d) => a + d.score, 0) / daily.length) : -1,
+  };
 }
 export interface Friendship {
   id: string;

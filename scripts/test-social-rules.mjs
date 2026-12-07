@@ -242,3 +242,32 @@ test('private progress remains owner-only with a size bound', async () => {
     updateDoc(doc(a, 'users', 'alice'), { progress: 'x'.repeat(900001) }),
   );
 });
+const detail = () => ({
+  knowledge: 42,
+  practised: 80,
+  mCountries: 30,
+  mCapitals: 25,
+  mFlags: 40,
+  mShapes: 10,
+  continents: [50, 40, 30, 20, 10, 5],
+  skills: [60, 50, 40, 30, 20, 10, 0, 0],
+  days: [0, 10, 20, 0, 0, 30, 0, 0, 50, 0, 0, 0, 10, 20],
+  dayEnd: '2026-12-02',
+  avgMs: 4200,
+  bestStreak: 7,
+  perfect: 3,
+  dailyCount: 12,
+  dailyAvg: 76,
+  updatedAt: serverTimestamp(),
+});
+test('detailed comparison stats: owner writes valid data, only accepted friends read it', async () => {
+  await seed('accepted');
+  const a = db('alice');
+  await assertSucceeds(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'detail'), detail()));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'detail'), { ...detail(), email: 'x@example.com' }));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'detail'), { ...detail(), knowledge: 140 }));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'other'), detail()));
+  await assertFails(setDoc(doc(db('eve'), 'socialProfiles', 'alice', 'stats', 'detail'), detail()));
+  await assertSucceeds(getDoc(doc(db('bob'), 'socialProfiles', 'alice', 'stats', 'detail')));
+  await assertFails(getDoc(doc(db('eve'), 'socialProfiles', 'alice', 'stats', 'detail')));
+});

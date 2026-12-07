@@ -14,6 +14,7 @@ import { PageHeader, ProgressBar, StatCard, EmptyState } from '@/components/ui';
 import { WorldMap } from '@/components/map/WorldMap';
 import { Flag } from '@/components/map/Silhouette';
 import { quizUrl } from '@/lib/quiz/url';
+import { ProgressInsights } from '@/components/ProgressInsights';
 
 const tip = { background: 'rgb(var(--surface))', border: '1px solid rgb(var(--line))', borderRadius: 12, fontSize: 12 };
 const SKILL_MODE: Record<string, string> = { loc: 'find-country', cap: 'capitals', flag: 'flags', shape: 'silhouettes', nb: 'neighbors', fact: 'higher-lower', phys: 'physical', pin: 'pinpoint' };
@@ -84,6 +85,8 @@ export default function ProgressPage() {
         <StatCard icon={<Mountain className="h-5 w-5" />} label={t('progress.physical')} value={`${Math.round(stats.physKnowledge * 100)}%`} sub={t('progress.physicalSub')} />
         <StatCard icon={<Clock className="h-5 w-5" />} label={t('progress.speed')} value={`${tx.num1(stats.avgMs / 1000)} s`} sub={t('progress.speedSub')} />
       </section>
+
+      <ProgressInsights p={p} stats={stats} />
 
       <section className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <div className="card overflow-hidden">
