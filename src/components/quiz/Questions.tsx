@@ -383,12 +383,13 @@ export function BorderQuestion({ q, onAnswer, answered }: QProps<BorderQ>) {
         {!done && <><ArrowRight className="h-3.5 w-3.5 text-faint" /><span className="chip border-dashed">…</span><ArrowRight className="h-3.5 w-3.5 text-faint" /><span className="chip border-warn/50 bg-warn/10 text-warn"><Flag code={atlas.byId.get(q.to)?.cca2} className="h-3 w-4" />{tx.name(atlas.byId.get(q.to))}</span></>}
       </div>
       <div className={`overflow-hidden rounded-2xl border border-line ${MAP_H}`}>
-        <WorldMap layer="plain" quiz marks={marks} onCountryClick={add} focusIds={q.shortest} focusMaxZoom={6} showLabels={done} />
+        {/* Not clickable on purpose: countries are typed, tapping them on the map would make the route too easy. */}
+        <WorldMap layer="plain" quiz marks={marks} focusIds={q.shortest} focusMaxZoom={6} showLabels={done} />
       </div>
       {error && <div className="rounded-xl bg-bad/10 px-3 py-2 text-sm font-semibold text-bad" role="alert">{error}</div>}
       {!done && (
         <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="flex-1"><CountryInput onPick={(c) => add(c.id)} placeholder={tx.t('quiz.typeNext')} exclude={new Set(route)} /></div>
+          <div className="flex-1"><CountryInput autoFocus onPick={(c) => add(c.id)} placeholder={tx.t('quiz.typeNext')} exclude={new Set(route)} /></div>
           <button type="button" className="btn-secondary" onClick={() => route.length > 1 && setRoute(route.slice(0, -1))} disabled={route.length <= 1}><Undo2 className="h-4 w-4" />{tx.t('quiz.undo')}</button>
           <button type="button" className="btn-ghost" onClick={() => finish(route, true)}>{tx.t('quiz.giveUp')}</button>
         </div>
