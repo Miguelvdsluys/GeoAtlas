@@ -49,6 +49,8 @@ async function sync({ enabled, doneToday, lang, ask }: { enabled: boolean; doneT
       title: translate(lang, 'reminder.title'),
       body: translate(lang, BODIES[at.getDate() % BODIES.length]),
       schedule: { at, allowWhileIdle: true },
+      // A few minutes' slack is fine; an exact alarm would make Android open its "Alarms & reminders" settings page.
+      isExactNotification: false,
       channelId: CHANNEL,
       smallIcon: 'ic_stat_geoatlas',
       iconColor: '#1f9d74',
