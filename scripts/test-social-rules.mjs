@@ -306,3 +306,15 @@ test('level scores: owner writes a small map, only accepted friends read it', as
   await assertFails(getDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'levels')));
   await assertSucceeds(deleteDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'levels')));
 });
+test('daily history: owner writes a map of recent days, only accepted friends read it', async () => {
+  await seed('accepted');
+  const a = db('alice'), b = db('bob'), e = db('eve');
+  const daily = (n = 3) => ({ days: Object.fromEntries(Array.from({ length: n }, (_, i) => [`2026-01-${String(i + 1).padStart(2, '0')}`, 70])), updatedAt: serverTimestamp() });
+  await assertSucceeds(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'daily'), daily()));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'daily'), { days: Object.fromEntries(Array.from({ length: 121 }, (_, i) => [`d${i}`, 1])), updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'daily'), { ...daily(), email: 'x' }));
+  await assertFails(setDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'daily'), daily()));
+  await assertSucceeds(getDoc(doc(b, 'socialProfiles', 'alice', 'stats', 'daily')));
+  await assertFails(getDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'daily')));
+  await assertSucceeds(deleteDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'daily')));
+});

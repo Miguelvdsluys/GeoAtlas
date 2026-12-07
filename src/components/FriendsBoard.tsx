@@ -63,17 +63,17 @@ function Hint({ state }: { state: 'signed-out' | 'not-sharing' | 'loading' }) {
   );
 }
 
-/** How you and your friends did in today's daily challenge (friends share today's score in their summary). */
-export function FriendsDaily({ day }: { day: string }) {
+/** How you and your friends did in the daily challenge of `day` (from the shared daily history, or today's summary). */
+export function FriendsDaily({ day, title }: { day: string; title?: string }) {
   const { t } = useT();
   const mine = useProgress((s) => s.daily[day]);
   const { state, me, friends } = useFriendResults();
   if (state !== 'ready') return <Hint state={state} />;
   const rows: Row[] = [
     { uid: me.uid, name: me.name, me: true, score: mine ? Math.round(mine.score * 100) : null },
-    ...friends.map((f) => ({ uid: f.uid, name: f.profile?.name ?? '', me: false, score: f.stats && f.stats.day === day && f.stats.dailyScore >= 0 ? f.stats.dailyScore : null })),
+    ...friends.map((f) => ({ uid: f.uid, name: f.profile?.name ?? '', me: false, score: f.daily?.[day] ?? (f.stats && f.stats.day === day && f.stats.dailyScore >= 0 ? f.stats.dailyScore : null) })),
   ];
-  return <Board title={t('friendsBoard.dailyTitle')} rows={rows} empty={t('friendsBoard.noFriends')} />;
+  return <Board title={title ?? t('friendsBoard.dailyTitle')} rows={rows} empty={t('friendsBoard.noFriends')} />;
 }
 
 /** How you and your friends did on one quiz level. */
