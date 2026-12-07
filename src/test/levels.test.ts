@@ -1,0 +1,52 @@
+import { describe, it, expect } from 'vitest';
+import { LEVEL_COUNT, LEVEL_MODES, levelById, levelConfig, levelsFor, levelUnlocked, mergeLevels, modeStars, nextLevelResult, starsFor } from '@/lib/levels';
+import { configFromParams, quizUrl } from '@/lib/quiz/url';
+import { socialLevels } from '@/lib/social';
+import { emptyProgress, mergeProgress } from '@/state/progress';
+
+describe('quiz levels', () => {
+  it('gives every quiz type ten levels that get harder', () => {
+    expect(LEVEL_MODES).not.toContain('all-countries');
+    for (const m of LEVEL_MODES) {
+      const defs = levelsFor(m);
+      expect(defs).toHaveLength(LEVEL_COUNT);
+      expect(defs[0]).toMatchObject({ region: 'europe', tier: 'beginner', n: 1 });
+      expect(defs.at(-1)).toMatchObject({ region: 'world', tier: 'expert', master: true });
+      const order = ['beginner', 'medium', 'advanced', 'expert'];
+      defs.forEach((d, i) => i && expect(order.indexOf(d.tier)).toBeGreaterThanOrEqual(order.indexOf(defs[i - 1].tier)));
+    }
+  });
+
+  it('awards stars at 60, 80 and 95 percent and unlocks the next level after a pass', () => {
+    expect([0.59, 0.6, 0.8, 0.95].map(starsFor)).toEqual([0, 1, 2, 3]);
+    const [l1, l2] = levelsFor('flags');
+    expect(levelUnlocked({}, l1)).toBe(true);
+    expect(levelUnlocked({}, l2)).toBe(false);
+    expect(levelUnlocked({ 'flags:1': nextLevelResult(undefined, 0.5) }, l2)).toBe(false);
+    expect(levelUnlocked({ 'flags:1': nextLevelResult(undefined, 0.7) }, l2)).toBe(true);
+  });
+
+  it('keeps the best score and stars of all attempts, also when merging devices', () => {
+    let r = nextLevelResult(undefined, 0.9, 1);
+    r = nextLevelResult(r, 0.4, 2);
+    expect(r).toEqual({ best: 0.9, stars: 2, plays: 2, ts: 2 });
+    const merged = mergeLevels({ 'capitals:1': r }, { 'capitals:1': { best: 0.97, stars: 3, plays: 1, ts: 5 }, 'capitals:2': { best: 0.6, stars: 1, plays: 1, ts: 6 } });
+    expect(merged['capitals:1']).toEqual({ best: 0.97, stars: 3, plays: 2, ts: 5 });
+    expect(modeStars(merged, 'capitals')).toEqual({ stars: 4, max: 30, done: 2 });
+    const a = { ...emptyProgress(), levels: { 'capitals:1': r } };
+    const b = { ...emptyProgress() } as ReturnType<typeof emptyProgress>;
+    delete (b as Partial<typeof b>).levels; // progress saved by an older app version
+    expect(mergeProgress(a, b).levels).toEqual({ 'capitals:1': r });
+  });
+
+  it('starts a level through the quiz URL and shares only best percentages with friends', () => {
+    const def = levelById('capitals:10')!;
+    const cfg = levelConfig(def);
+    expect(cfg).toMatchObject({ mode: 'capitals', region: 'world', difficulty: 'expert', input: 'type', level: 'capitals:10' });
+    const back = configFromParams(new URLSearchParams(quizUrl(cfg).split('?')[1]));
+    expect(back?.level).toBe('capitals:10');
+    expect(levelById('nope:1')).toBeNull();
+    const p = { ...emptyProgress(), levels: { 'flags:1': { best: 0.834, stars: 2, plays: 3, ts: 1 } } };
+    expect(socialLevels(p)).toEqual({ levels: { 'flags:1': 83 } });
+  });
+});

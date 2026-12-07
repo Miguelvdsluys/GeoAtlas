@@ -84,7 +84,7 @@ function Splash() {
   return (
     <div className="topo-bg grid h-full min-h-screen place-items-center bg-navy text-white">
       <div className="flex flex-col items-center gap-5">
-        <img src="/favicon.svg" alt="" className="h-16 w-16 animate-pulse" />
+        <img src="/icons/globe.png" alt="" className="h-16 w-16 animate-pulse" />
         <div className="font-display text-3xl font-semibold">Geo<span className="text-sand">Atlas</span></div>
         <Spinner label={t('app.loading')} className="text-white/70" />
       </div>

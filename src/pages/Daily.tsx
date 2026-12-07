@@ -8,6 +8,7 @@ import { QuizRunner } from '@/components/quiz/QuizRunner';
 import { PageHeader } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { MODE_META } from '@/lib/quiz/types';
+import { FriendsDaily } from '@/components/FriendsBoard';
 
 export default function Daily() {
   const tx = useT();
@@ -69,6 +70,8 @@ export default function Daily() {
           <div className="card card-pad col-span-2"><div className="label">{t('daily.avg')}</div><div className="stat-value mt-2">{Object.keys(daily).length ? `${Math.round((Object.values(daily).reduce((a, d) => a + d.score, 0) / Object.keys(daily).length) * 100)}%` : '—'}</div></div>
         </div>
       </div>
+
+      {result && <div className="card mt-6 p-5 sm:p-6"><FriendsDaily day={today} /></div>}
 
       <div className="card mt-6 p-5 sm:p-6">
         <div className="mb-4 flex items-center justify-between">

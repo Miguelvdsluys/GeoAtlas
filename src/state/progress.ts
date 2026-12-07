@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { review, type ItemStat, type AnswerInput } from '@/lib/srs';
 import { addDays, dayKey } from '@/lib/random';
 import type { Difficulty } from '@/lib/xp';
+import { mergeLevels, nextLevelResult, type LevelResult } from '@/lib/levels';
 
 export interface QuizMistake { key: string; prompt: string; given: string; expected: string }
 export interface QuizRecord {
@@ -41,6 +42,8 @@ export interface ProgressData {
   mistakes: { key: string; ts: number }[];
   goals: Goal[];
   journey: Record<string, { best: number; done: boolean }>;
+  /** Best result per quiz level (lib/levels). */
+  levels: Record<string, LevelResult>;
   session: LearnSession | null;
   counters: Record<string, number>;
   updatedAt: number;
@@ -58,6 +61,8 @@ export interface ProgressActions {
   removeGoal: (id: string) => void;
   completeGoal: (id: string, day: string) => void;
   setJourney: (stage: string, score: number, passed: boolean) => void;
+  /** Stores an attempt at a level; returns the stored result. */
+  setLevel: (id: string, score: number) => LevelResult;
   setSession: (s: LearnSession | null) => void;
   addMinutes: (minutes: number) => void;
   clearMistake: (key: string) => void;
@@ -67,7 +72,7 @@ export interface ProgressActions {
 
 export const emptyProgress = (): ProgressData => ({
   version: 1, xp: 0, items: {}, quizzes: [], activity: {}, streak: { current: 0, best: 0, lastDay: null }, records: {}, daily: {},
-  achievements: {}, mistakes: [], goals: [], journey: {}, session: null, counters: {}, updatedAt: 0,
+  achievements: {}, mistakes: [], goals: [], journey: {}, levels: {}, session: null, counters: {}, updatedAt: 0,
 });
 
 const emptyDay = (): DayActivity => ({ xp: 0, answers: 0, correct: 0, ms: 0, quizzes: 0, minutes: 0 });
@@ -136,6 +141,11 @@ export const useProgress = create<ProgressData & ProgressActions>()(
       addGoal: (g) => set((s) => ({ goals: [...s.goals, g], updatedAt: Date.now() })),
       removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id), updatedAt: Date.now() })),
       completeGoal: (id, day) => set((s) => ({ goals: s.goals.map((g) => (g.id === id ? { ...g, completedDay: day } : g)), updatedAt: Date.now() })),
+      setLevel: (id, score) => {
+        const result = nextLevelResult(get().levels?.[id], score);
+        set((s) => ({ levels: { ...(s.levels ?? {}), [id]: result }, updatedAt: Date.now() }));
+        return result;
+      },
       setJourney: (stage, score, passed) => set((s) => {
         const cur = s.journey[stage];
         return { journey: { ...s.journey, [stage]: { best: Math.max(cur?.best ?? 0, score), done: !!cur?.done || passed } }, updatedAt: Date.now() };
@@ -157,8 +167,8 @@ export const useProgress = create<ProgressData & ProgressActions>()(
 
 export function progressSnapshot(): ProgressData {
   const s = useProgress.getState();
-  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, session, counters, updatedAt } = s;
-  return { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, session, counters, updatedAt };
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, session, counters, updatedAt } = s;
+  return { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, session, counters, updatedAt };
 }
 
 /** Current streak as displayed: 0 if the last active day is before yesterday. */
@@ -195,7 +205,7 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
   return {
     version: 1,
     xp: Math.max(a.xp, b.xp),
-    items, activity, records, counters, journey, streak,
+    items, activity, records, counters, journey, streak, levels: mergeLevels(a.levels, b.levels),
     quizzes: [...quizMap.values()].sort((x, y) => y.ts - x.ts).slice(0, 300),
     daily: { ...a.daily, ...b.daily },
     achievements: Object.fromEntries([...new Set([...Object.keys(a.achievements), ...Object.keys(b.achievements)])].map((k) => [k, Math.min(a.achievements[k] ?? Infinity, b.achievements[k] ?? Infinity)])),

@@ -30,7 +30,7 @@ const MOBILE_MAIN = ['/', '/atlas', '/quizzes', '/learn'];
 function Logo({ collapsed }: { collapsed?: boolean }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
-      <img src="/favicon.svg" alt="" className="h-9 w-9 shrink-0" />
+      <img src="/icons/globe.png" alt="" className="h-9 w-9 shrink-0" />
       {!collapsed && (
         <div className="min-w-0 leading-none">
           <div className="font-display text-[1.35rem] font-semibold tracking-tight text-white">Geo<span className="text-sand">Atlas</span></div>

@@ -7,10 +7,14 @@ import path from 'node:path';
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
-    // In the native app (Capacitor) assets are bundled, so no service worker is needed.
-    mode !== 'app' && VitePWA({
+    // In the native app (Capacitor) assets are bundled, so no service worker is needed (disabled, but the
+    // registration module still resolves so src/lib/pwa.ts builds in both modes).
+    VitePWA({
+      disable: mode === 'app',
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/*.png'],
+      // Registered from src/lib/pwa.ts, which also reloads into a new version and checks for updates.
+      injectRegister: false,
+      includeAssets: ['favicon.png', 'icons/*.png'],
       manifest: {
         name: 'GeoAtlas – ontdek en leer de wereld',
         short_name: 'GeoAtlas',
