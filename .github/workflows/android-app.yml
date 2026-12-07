@@ -92,7 +92,7 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "path=$RUNNER_TEMP/release.jks" >> "$GITHUB_OUTPUT"
 
-      - name: Build signed release (APK + AAB)
+      - name: Build signed release (APK) and Google Play bundle (AAB)
         if: ${{ steps.keystore.outputs.path != '' }}
         working-directory: android
         env:
@@ -100,7 +100,10 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease bundleRelease --no-daemon
+        # The Play bundle is the 'play' build type: no in-app APK installer (Play forbids it), updates via Play.
+        run: |
+          ./gradlew assembleRelease bundlePlay --no-daemon
+          cp app/build/outputs/bundle/play/app-play.aab ../GeoAtlas-play.aab
 
       # Fixed download link for phones:
       # https://github.com/<owner>/<repo>/releases/latest/download/GeoAtlas.apk
@@ -123,11 +126,14 @@ jobs:
           fi
           APK_SHA256=$(sha256sum GeoAtlas.apk | cut -d' ' -f1)
           printf 'Nieuwste versie van de GeoAtlas Android-app (build %s, branch %s). Download GeoAtlas.apk op je telefoon en open het om te installeren. Bestaande installaties werken zichzelf bij vanuit de app (Instellingen → App-versie).\n\nversionCode: %s\nnativeHash: %s\nbundleChecksum: %s\napkChecksum: %s\n' "$APP_VERSION_NAME" "$GITHUB_REF_NAME" "$APP_VERSION_CODE" "$VITE_NATIVE_HASH" "$BUNDLE_SHA256" "$APK_SHA256" > notes.md
+          # The Google Play upload (AAB) is attached too, so it can be downloaded for the Play Console.
+          assets="GeoAtlas.apk bundle.zip"
+          [ -f GeoAtlas-play.aab ] && assets="$assets GeoAtlas-play.aab"
           if gh release view android-app >/dev/null 2>&1; then
-            gh release upload android-app GeoAtlas.apk bundle.zip --clobber
+            gh release upload android-app $assets --clobber
             gh release edit android-app --title "GeoAtlas Android $APP_VERSION_NAME" --notes-file notes.md --latest
           else
-            gh release create android-app GeoAtlas.apk bundle.zip --target "$GITHUB_SHA" --latest \
+            gh release create android-app $assets --target "$GITHUB_SHA" --latest \
               --title "GeoAtlas Android $APP_VERSION_NAME" --notes-file notes.md
           fi
         env:
@@ -140,7 +146,7 @@ jobs:
           name: GeoAtlas-release
           path: |
             android/app/build/outputs/apk/release/app-release.apk
-            android/app/build/outputs/bundle/release/app-release.aab
+            GeoAtlas-play.aab
 
   live-update-e2e:
     # Real end-to-end test of live updates on an Android emulator (Actions > Android app > Run workflow > live_update_test).

@@ -4,7 +4,7 @@ import { installApk } from '@/lib/apkInstall';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Download, RefreshCw, X } from 'lucide-react';
 import { useT } from '@/i18n';
-import { canSelfUpdate, fetchLatest, CURRENT_VERSION_CODE, type LatestRelease } from '@/lib/update';
+import { canSelfUpdate, fetchLatest, getDistribution, CURRENT_VERSION_CODE, type LatestRelease } from '@/lib/update';
 import { liveUpdateReady, prepareUpdate, applyNow, type UpdateOutcome } from '@/lib/liveUpdate';
 
 const DISMISS_KEY = 'geoatlas-update-dismissed';
@@ -61,6 +61,8 @@ export function UpdatePrompt() {
 export function ApkInstallButton({ latest, className, label }: { latest: LatestRelease; className: string; label?: string }) {
   const { t } = useT();
   const [pct, setPct] = useState<number | null>(null);
+  const [play, setPlay] = useState(false);
+  useEffect(() => { void getDistribution().then((d) => setPlay(d === 'play')); }, []);
   const run = async () => {
     setPct(0);
     try {
@@ -74,7 +76,7 @@ export function ApkInstallButton({ latest, className, label }: { latest: LatestR
   };
   return (
     <button className={className} onClick={() => void run()} disabled={pct !== null}>
-      {pct !== null ? t('update.downloading', { pct: Math.max(0, pct) }) : label ?? t('update.install')}
+      {play ? t('update.playStore') : pct !== null ? t('update.downloading', { pct: Math.max(0, pct) }) : label ?? t('update.install')}
     </button>
   );
 }

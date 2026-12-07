@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Cloud, CloudOff, LogIn, LogOut, RefreshCw, UserPlus, Mail, KeyRound } from 'lucide-react';
+import { Cloud, CloudOff, LogIn, LogOut, RefreshCw, UserPlus, Mail, KeyRound, Trash2 } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useAuth, cloudEnabled } from '@/state/auth';
-import { Seg, toast } from '@/components/ui';
+import { Modal, Seg, toast } from '@/components/ui';
 import { isNative, nativeGoogleAvailable } from '@/lib/native';
 import { syncErrorKey } from '@/lib/syncError';
 
@@ -43,6 +43,7 @@ export default function Account() {
           <button className="btn-secondary" onClick={() => void auth.syncNow()} disabled={auth.sync === 'syncing'}><RefreshCw className={`h-4 w-4 ${auth.sync === 'syncing' ? 'animate-spin' : ''}`} />{t('auth.syncNow')}</button>
           <button className="btn-ghost" onClick={() => void auth.signOut()}><LogOut className="h-4 w-4" />{t('auth.signOut')}</button>
         </div>
+        <DeleteAccount />
       </section>
     );
   }
@@ -71,5 +72,47 @@ export default function Account() {
         </form>
       </div>
     </section>
+  );
+}
+
+/** Permanently deletes the account and its cloud data (required for apps in Google Play). */
+function DeleteAccount() {
+  const { t } = useT();
+  const auth = useAuth();
+  const [open, setOpen] = useState(false);
+  const [pw, setPw] = useState('');
+  const [wipe, setWipe] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const needsPw = !!auth.user?.password;
+  const run = async () => {
+    setBusy(true); setErr(null);
+    try {
+      await auth.deleteAccount({ password: pw, wipeLocal: wipe });
+      setOpen(false);
+      toast({ title: t('account.deleted') });
+    } catch (e) {
+      const code = ((e as { code?: string })?.code ?? 'unknown').replace('auth/', '');
+      setErr(code === 'wrong-password' || code === 'invalid-credential' ? t('account.wrongPassword') : t('account.deleteFailed', { code }));
+    } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <button className="btn-ghost text-xs text-bad sm:self-end" onClick={() => { setOpen(true); setErr(null); setPw(''); }}><Trash2 className="h-4 w-4" />{t('account.delete')}</button>
+      <Modal open={open} onClose={() => !busy && setOpen(false)} title={t('account.deleteTitle')}>
+        <p className="text-sm text-muted">{t('account.deleteText')}</p>
+        <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); void run(); }}>
+          {needsPw
+            ? <label className="block"><span className="label flex items-center gap-1"><KeyRound className="h-3 w-3" />{t('auth.password')}</span><input className="input mt-1" type="password" required value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></label>
+            : <p className="rounded-xl bg-raised p-3 text-xs text-muted">{t('account.deleteGoogle')}</p>}
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />{t('account.wipeLocal')}</label>
+          {err && <p role="alert" className="text-sm font-semibold text-bad">{err}</p>}
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" className="btn-secondary" onClick={() => setOpen(false)} disabled={busy}>{t('common.cancel')}</button>
+            <button className="btn bg-bad text-white hover:brightness-110" disabled={busy}><Trash2 className="h-4 w-4" />{busy ? t('account.deleting') : t('account.deleteConfirm')}</button>
+          </div>
+        </form>
+      </Modal>
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Download, Upload, Trash2, Languages, Palette, Accessibility, Volume2, Database, Info, RefreshCw, Bell } from 'lucide-react';
+import { Download, Upload, Trash2, Languages, Palette, Accessibility, Volume2, Database, Info, RefreshCw, Bell, ShieldCheck } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useSettings, type ThemePref, type MotionPref } from '@/state/settings';
@@ -7,11 +7,13 @@ import { useProgress, progressSnapshot, mergeProgress, emptyProgress, type Progr
 import Account from '@/components/Account';
 import { ApkInstallButton } from '@/components/UpdatePrompt';
 import { Modal, PageHeader, Seg, toast } from '@/components/ui';
-import { isNative } from '@/lib/native';
+import { isNative, openExternal } from '@/lib/native';
 import { syncDailyReminders } from '@/lib/reminders';
 import { dayKey } from '@/lib/random';
 import { canSelfUpdate, CURRENT_VERSION_NAME, fetchLatest, type LatestRelease } from '@/lib/update';
 import { prepareUpdate, applyNow } from '@/lib/liveUpdate';
+
+const PRIVACY_URL = 'https://geoatlas-game.web.app/privacy.html';
 
 export default function Settings() {
   const atlas = useAtlas();
@@ -105,6 +107,7 @@ export default function Settings() {
             <p className="mt-1 text-xs">{t('about.images')}</p>
           </div>
           <p className="text-xs">{t('about.version')}</p>
+          <button className="btn-secondary" onClick={() => void openExternal(PRIVACY_URL)}><ShieldCheck className="h-4 w-4" />{t('settings.privacy')}</button>
         </div>
       </Card>
 

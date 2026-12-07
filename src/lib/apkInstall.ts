@@ -4,7 +4,7 @@
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { openExternal } from './native';
-import { APK_URL, type LatestRelease } from './update';
+import { APK_URL, PLAY_URL, getDistribution, type LatestRelease } from './update';
 
 interface ApkInstallerPlugin {
   canInstall(): Promise<{ allowed: boolean }>;
@@ -14,10 +14,15 @@ interface ApkInstallerPlugin {
 }
 const ApkInstaller = registerPlugin<ApkInstallerPlugin>('ApkInstaller');
 
-export type ApkInstallResult = 'installer' | 'needs-permission' | 'browser';
+export type ApkInstallResult = 'installer' | 'needs-permission' | 'browser' | 'store';
 
 /** Downloads and opens the new APK in Android's installer; reports download progress in percent. */
 export async function installApk(latest: LatestRelease | null, onProgress?: (pct: number) => void): Promise<ApkInstallResult> {
+  if ((await getDistribution()) === 'play') {
+    // Installed from Google Play: native updates come through the Play Store.
+    await openExternal(PLAY_URL);
+    return 'store';
+  }
   let allowed: boolean;
   try {
     ({ allowed } = await ApkInstaller.canInstall());
