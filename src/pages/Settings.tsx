@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
-import { Download, Upload, Trash2, Languages, Palette, Accessibility, Volume2, Database, Info, RefreshCw } from 'lucide-react';
+import { Download, Upload, Trash2, Languages, Palette, Accessibility, Volume2, Database, Info, RefreshCw, Bell } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useSettings, type ThemePref, type MotionPref } from '@/state/settings';
 import { useProgress, progressSnapshot, mergeProgress, emptyProgress, type ProgressData } from '@/state/progress';
 import Account from '@/components/Account';
 import { Modal, PageHeader, Seg, toast } from '@/components/ui';
-import { openExternal } from '@/lib/native';
+import { isNative, openExternal } from '@/lib/native';
+import { syncDailyReminders } from '@/lib/reminders';
+import { dayKey } from '@/lib/random';
 import { APK_URL, canSelfUpdate, CURRENT_VERSION_NAME, fetchLatest, type LatestRelease } from '@/lib/update';
 import { prepareUpdate, applyNow } from '@/lib/liveUpdate';
 
@@ -60,6 +62,22 @@ export default function Settings() {
           <div className="label mb-2 mt-5">{t('settings.weeklyGoal')}</div>
           <Seg value={String(s.weeklyGoalXp)} onChange={(v) => s.set({ weeklyGoalXp: Number(v) })} options={[300, 750, 1500, 3000].map((n) => ({ value: String(n), label: `${tx.num(n)} XP` }))} />
         </Card>
+        {isNative && (
+          <Card icon={<Bell className="h-5 w-5" />} title={t('settings.reminder')} text={t('settings.reminderText')}>
+            <Seg
+              value={s.dailyReminder ? 'on' : 'off'}
+              onChange={(v) => {
+                const on = v === 'on';
+                s.set({ dailyReminder: on });
+                if (on) {
+                  const doneToday = !!useProgress.getState().daily[dayKey()];
+                  void syncDailyReminders({ enabled: true, doneToday, lang: s.lang, ask: true }).then((ok) => { if (!ok) toast({ tone: 'error', title: t('settings.reminderBlocked') }); });
+                }
+              }}
+              options={[{ value: 'on', label: t('common.on') }, { value: 'off', label: t('common.off') }]}
+            />
+          </Card>
+        )}
       </div>
 
       {canSelfUpdate && <AppVersion />}
