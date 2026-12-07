@@ -50,3 +50,17 @@ describe('quiz levels', () => {
     expect(socialLevels(p)).toEqual({ levels: { 'flags:1': 83 } });
   });
 });
+
+describe('country suggestions', () => {
+  it('puts an exact name first, so Enter picks the country you typed', async () => {
+    const { suggest } = await import('@/lib/fuzzy');
+    const items = [
+      { n: 'Congo (DRC)', alt: ['Congo-Kinshasa'] }, { n: 'Equatoriaal-Guinea', alt: [] }, { n: 'Guinee-Bissau', alt: [] },
+      { n: 'Guinee', alt: [] }, { n: 'Congo', alt: ['Congo-Brazzaville'] },
+    ];
+    const spell = (i: { n: string; alt: string[] }) => [i.n, ...i.alt];
+    expect(suggest('Congo', items, spell)[0].n).toBe('Congo');
+    expect(suggest('Guinee', items, spell)[0].n).toBe('Guinee');
+    expect(suggest('Gui', items, spell).map((i) => i.n)).toEqual(['Guinee', 'Guinee-Bissau', 'Equatoriaal-Guinea']);
+  });
+});
