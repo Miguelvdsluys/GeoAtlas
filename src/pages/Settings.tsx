@@ -5,11 +5,12 @@ import { useT } from '@/i18n';
 import { useSettings, type ThemePref, type MotionPref } from '@/state/settings';
 import { useProgress, progressSnapshot, mergeProgress, emptyProgress, type ProgressData } from '@/state/progress';
 import Account from '@/components/Account';
+import { ApkInstallButton } from '@/components/UpdatePrompt';
 import { Modal, PageHeader, Seg, toast } from '@/components/ui';
-import { isNative, openExternal } from '@/lib/native';
+import { isNative } from '@/lib/native';
 import { syncDailyReminders } from '@/lib/reminders';
 import { dayKey } from '@/lib/random';
-import { APK_URL, canSelfUpdate, CURRENT_VERSION_NAME, fetchLatest, type LatestRelease } from '@/lib/update';
+import { canSelfUpdate, CURRENT_VERSION_NAME, fetchLatest, type LatestRelease } from '@/lib/update';
 import { prepareUpdate, applyNow } from '@/lib/liveUpdate';
 
 export default function Settings() {
@@ -148,7 +149,7 @@ function AppVersion() {
         {state === 'ready' ? (
           <button className="btn-primary" onClick={() => void applyNow()}><RefreshCw className="h-4 w-4" />{t('update.restart')}</button>
         ) : state === 'needs-apk' && latest ? (
-          <button className="btn-primary" onClick={() => void openExternal(APK_URL)}><Download className="h-4 w-4" />{t('update.install')} {latest.versionName}</button>
+          <ApkInstallButton latest={latest} className="btn-primary" label={`${t('update.install')} ${latest.versionName}`} />
         ) : (
           <button className="btn-secondary" onClick={() => void check()} disabled={state === 'checking'}><RefreshCw className={`h-4 w-4 ${state === 'checking' ? 'animate-spin' : ''}`} />{state === 'checking' ? t('update.checking') : t('update.check')}</button>
         )}

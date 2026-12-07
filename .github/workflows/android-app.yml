@@ -121,7 +121,8 @@ jobs:
           else
             cp android/app/build/outputs/apk/debug/app-debug.apk GeoAtlas.apk
           fi
-          printf 'Nieuwste testversie van de GeoAtlas Android-app (build %s, branch %s). Download GeoAtlas.apk op je telefoon en open het om te installeren. Bestaande installaties werken zichzelf bij via bundle.zip (live update).\n\nversionCode: %s\nnativeHash: %s\nbundleChecksum: %s\n' "$APP_VERSION_NAME" "$GITHUB_REF_NAME" "$APP_VERSION_CODE" "$VITE_NATIVE_HASH" "$BUNDLE_SHA256" > notes.md
+          APK_SHA256=$(sha256sum GeoAtlas.apk | cut -d' ' -f1)
+          printf 'Nieuwste versie van de GeoAtlas Android-app (build %s, branch %s). Download GeoAtlas.apk op je telefoon en open het om te installeren. Bestaande installaties werken zichzelf bij vanuit de app (Instellingen → App-versie).\n\nversionCode: %s\nnativeHash: %s\nbundleChecksum: %s\napkChecksum: %s\n' "$APP_VERSION_NAME" "$GITHUB_REF_NAME" "$APP_VERSION_CODE" "$VITE_NATIVE_HASH" "$BUNDLE_SHA256" "$APK_SHA256" > notes.md
           if gh release view android-app >/dev/null 2>&1; then
             gh release upload android-app GeoAtlas.apk bundle.zip --clobber
             gh release edit android-app --title "GeoAtlas Android $APP_VERSION_NAME" --notes-file notes.md --latest
