@@ -318,3 +318,16 @@ test('daily history: owner writes a map of recent days, only accepted friends re
   await assertFails(getDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'daily')));
   await assertSucceeds(deleteDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'daily')));
 });
+test('profile look: owner writes short ids, only accepted friends read it', async () => {
+  await seed('accepted');
+  const a = db('alice'), b = db('bob'), e = db('eve');
+  const look = { avatar: 'globe', frame: 'gold', banner: 'night', title: 'night-owl', badges: ['first-quiz'], updatedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'look'), look));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'look'), { ...look, badges: ['a', 'b', 'c', 'd'] }));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'look'), { ...look, title: 'x'.repeat(41) }));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'look'), { ...look, bio: 'hi' }));
+  await assertFails(setDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'look'), look));
+  await assertSucceeds(getDoc(doc(b, 'socialProfiles', 'alice', 'stats', 'look')));
+  await assertFails(getDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'look')));
+  await assertSucceeds(deleteDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'look')));
+});

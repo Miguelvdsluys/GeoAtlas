@@ -32,6 +32,7 @@ import {
 import { socialDatabase } from '@/state/socialFirebase';
 import { isNative } from '@/lib/native';
 import { loadAtlas } from '@/data/atlas';
+import { sharedLook, type Look } from '@/lib/cosmetics';
 
 async function socialServices() {
   const services = await firebaseServices();
@@ -68,6 +69,13 @@ async function publishDetail() {
       ...socialDetail(progressSnapshot(), atlas),
       updatedAt: serverTimestamp(),
     });
+  } catch {
+    /* rules not published yet, or offline */
+  }
+  try {
+    const { db, uid } = await context();
+    const atlas = await loadAtlas();
+    await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'look'), { ...sharedLook(progressSnapshot(), atlas), updatedAt: serverTimestamp() });
   } catch {
     /* rules not published yet, or offline */
   }
@@ -117,6 +125,7 @@ export async function stopSharing() {
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'detail')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'levels')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'daily')).catch(() => undefined);
+  await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'look')).catch(() => undefined);
 }
 /** Account deletion: removes the friend profile, shared statistics and every friendship of this user. */
 export async function deleteSocialData() {
@@ -126,7 +135,7 @@ export async function deleteSocialData() {
     getDocs(query(collection(db, 'friendships'), where('to', '==', uid))),
   ]);
   await Promise.all([...sent.docs, ...received.docs].map((d) => deleteDoc(d.ref)));
-  await Promise.all(['current', 'detail', 'levels', 'daily'].map((id) => deleteDoc(doc(db, 'socialProfiles', uid, 'stats', id))));
+  await Promise.all(['current', 'detail', 'levels', 'daily', 'look'].map((id) => deleteDoc(doc(db, 'socialProfiles', uid, 'stats', id))));
   await deleteDoc(doc(db, 'socialProfiles', uid));
 }
 export async function sendFriendRequest(code: string) {
@@ -156,6 +165,7 @@ export interface SocialPerson {
   detail?: SocialDetail;
   levels?: SocialLevels['levels'];
   daily?: SocialDaily['days'];
+  look?: Look;
 }
 export function useSocialData(uid?: string) {
   const [revision, setRevision] = useState(0);
@@ -246,8 +256,10 @@ export function useSocialData(uid?: string) {
             let stopDetail: (() => void) | null = null;
             let stopLevels: (() => void) | null = null;
             let stopDaily: (() => void) | null = null;
+            let stopLook: (() => void) | null = null;
             unsubs.push(() => stopLevels?.());
             unsubs.push(() => stopDaily?.());
+            unsubs.push(() => stopLook?.());
             let watchingStats = false;
             unsubs.push(() => stopStats?.());
             unsubs.push(() => stopDetail?.());
@@ -268,8 +280,10 @@ export function useSocialData(uid?: string) {
                     stopLevels = null;
                     stopDaily?.();
                     stopDaily = null;
+                    stopLook?.();
+                    stopLook = null;
                     watchingStats = false;
-                    patch(id, { stats: undefined, detail: undefined, levels: undefined, daily: undefined });
+                    patch(id, { stats: undefined, detail: undefined, levels: undefined, daily: undefined, look: undefined });
                   } else if (status === 'accepted' && !watchingStats) {
                     watchingStats = true;
                     stopStats = onSnapshot(
@@ -307,6 +321,11 @@ export function useSocialData(uid?: string) {
                       doc(db, 'socialProfiles', id, 'stats', 'daily'),
                       (stat) => patch(id, { daily: stat.exists() ? (stat.data() as SocialDaily).days : undefined }),
                       () => patch(id, { daily: undefined }),
+                    );
+                    stopLook = onSnapshot(
+                      doc(db, 'socialProfiles', id, 'stats', 'look'),
+                      (stat) => patch(id, { look: stat.exists() ? (stat.data() as Look) : undefined }),
+                      () => patch(id, { look: undefined }),
                     );
                   }
                 },

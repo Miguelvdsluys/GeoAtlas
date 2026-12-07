@@ -5,8 +5,10 @@ import { useAuth } from '@/state/auth';
 import { useProgress } from '@/state/progress';
 import { useSocialData } from '@/state/social';
 import { starsFor } from '@/lib/levels';
+import type { Look } from '@/lib/cosmetics';
+import { Avatar } from '@/components/profile/Look';
 
-interface Row { uid: string; name: string; me: boolean; score: number | null }
+interface Row { uid: string; name: string; me: boolean; score: number | null; look?: Look }
 
 /** Accepted friends with their shared data; `state` explains why the list is empty. */
 export function useFriendResults() {
@@ -34,6 +36,7 @@ function Board({ title, rows, empty, stars }: { title: string; rows: Row[]; empt
         {played.map((r, i) => (
           <li key={r.uid} className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm ${r.me ? 'bg-accent/10 font-semibold' : 'bg-raised'}`}>
             <span className="w-5 text-center font-mono text-xs text-muted">{i + 1}</span>
+            <Avatar look={r.look} size={26} />
             <span className="min-w-0 flex-1 truncate">{r.me ? t('friends.you') : r.name}</span>
             {stars && <span className="flex text-warn" aria-label={t('levels.stars', { n: starsFor((r.score ?? 0) / 100) })}>{[1, 2, 3].map((s) => <Star key={s} className={`h-3.5 w-3.5 ${s <= starsFor((r.score ?? 0) / 100) ? 'fill-current' : 'opacity-25'}`} />)}</span>}
             <span className="flex w-14 items-center justify-end gap-1 font-display text-base font-semibold tabular-nums">{r.score === top && played.length > 1 && <Crown className="h-3.5 w-3.5 text-warn" />}{r.score}%</span>
@@ -42,6 +45,7 @@ function Board({ title, rows, empty, stars }: { title: string; rows: Row[]; empt
         {waiting.map((r) => (
           <li key={r.uid} className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-muted">
             <span className="w-5" />
+            <Avatar look={r.look} size={26} className="opacity-60" />
             <span className="min-w-0 flex-1 truncate">{r.me ? t('friends.you') : r.name}</span>
             <span className="text-xs">{t('friendsBoard.notYet')}</span>
           </li>
@@ -67,11 +71,12 @@ function Hint({ state }: { state: 'signed-out' | 'not-sharing' | 'loading' }) {
 export function FriendsDaily({ day, title }: { day: string; title?: string }) {
   const { t } = useT();
   const mine = useProgress((s) => s.daily[day]);
+  const myLook = useProgress((s) => s.look);
   const { state, me, friends } = useFriendResults();
   if (state !== 'ready') return <Hint state={state} />;
   const rows: Row[] = [
-    { uid: me.uid, name: me.name, me: true, score: mine ? Math.round(mine.score * 100) : null },
-    ...friends.map((f) => ({ uid: f.uid, name: f.profile?.name ?? '', me: false, score: f.daily?.[day] ?? (f.stats && f.stats.day === day && f.stats.dailyScore >= 0 ? f.stats.dailyScore : null) })),
+    { uid: me.uid, name: me.name, me: true, score: mine ? Math.round(mine.score * 100) : null, look: myLook },
+    ...friends.map((f) => ({ uid: f.uid, name: f.profile?.name ?? '', me: false, look: f.look, score: f.daily?.[day] ?? (f.stats && f.stats.day === day && f.stats.dailyScore >= 0 ? f.stats.dailyScore : null) })),
   ];
   return <Board title={title ?? t('friendsBoard.dailyTitle')} rows={rows} empty={t('friendsBoard.noFriends')} />;
 }
@@ -80,11 +85,12 @@ export function FriendsDaily({ day, title }: { day: string; title?: string }) {
 export function FriendsLevel({ id }: { id: string }) {
   const { t } = useT();
   const mine = useProgress((s) => s.levels?.[id]);
+  const myLook = useProgress((s) => s.look);
   const { state, me, friends } = useFriendResults();
   if (state !== 'ready') return <Hint state={state} />;
   const rows: Row[] = [
-    { uid: me.uid, name: me.name, me: true, score: mine ? Math.round(mine.best * 100) : null },
-    ...friends.map((f) => ({ uid: f.uid, name: f.profile?.name ?? '', me: false, score: f.levels?.[id] ?? null })),
+    { uid: me.uid, name: me.name, me: true, score: mine ? Math.round(mine.best * 100) : null, look: myLook },
+    ...friends.map((f) => ({ uid: f.uid, name: f.profile?.name ?? '', me: false, look: f.look, score: f.levels?.[id] ?? null })),
   ];
   return <Board title={t('friendsBoard.levelTitle')} rows={rows} empty={t('friendsBoard.noFriends')} stars />;
 }

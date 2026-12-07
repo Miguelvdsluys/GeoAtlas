@@ -100,6 +100,11 @@ body {
   background-size: 600px 600px;
 }
 [data-theme='dark'] .topo-bg { filter: invert(1) hue-rotate(180deg) brightness(1.2); }
+/* light contour lines for the dark 'topo' profile banner */
+.topo-light { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%23e9d8b4' stroke-opacity='.35' stroke-width='1'%3E%3Cpath d='M120 300c0-90 70-170 170-170s190 60 190 160-80 190-190 190-170-90-170-180z'/%3E%3Cpath d='M160 300c0-70 55-130 135-130s150 50 150 125-65 150-150 150-135-75-135-145z'/%3E%3Cpath d='M200 300c0-50 40-90 100-90s110 35 110 90-50 110-110 110-100-60-100-110z'/%3E%3Cpath d='M245 300c0-30 25-55 60-55s65 22 65 55-30 65-65 65-60-35-60-65z'/%3E%3Cpath d='M-40 80c80-30 160 10 230-20s120-90 210-70 180 60 240 30'/%3E%3Cpath d='M-40 120c90-30 160 20 240-10s130-80 210-60 170 60 230 30'/%3E%3Cpath d='M-40 520c70 20 150-30 230 0s140 70 220 50 150-50 230-30'/%3E%3Cpath d='M-40 560c80 20 150-20 230 5s140 60 220 45 150-40 230-25'/%3E%3C/g%3E%3C/svg%3E"); background-size: 420px 420px; }
+/* rotating profile frames (stopped by prefers-reduced-motion below) */
+.frame-spin { animation: frame-spin 6s linear infinite; }
+@keyframes frame-spin { to { transform: rotate(360deg); } }
 
 @layer components {
   .card { @apply rounded-2xl border border-line/80 bg-surface shadow-card; }
