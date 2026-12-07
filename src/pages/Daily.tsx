@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, CalendarDays, Play, Check, Flame, Gift } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useProgress, liveStreak } from '@/state/progress';
@@ -18,6 +18,7 @@ export default function Daily() {
   const today = dayKey();
   const [playing, setPlaying] = useState(false);
   const [month, setMonth] = useState(() => today.slice(0, 7));
+  const [picked, setPicked] = useState<string | null>(null);
   const theme = dailyTheme(today);
   const result = daily[today];
   const cfg = useMemo(() => dailyConfig(today), [today]);
@@ -88,15 +89,39 @@ export default function Daily() {
             if (!d) return <div key={`e${i}`} />;
             const r = daily[d];
             const isToday = d === today, future = d > today;
+            const sel = d === picked;
             return (
-              <div key={d} className={`flex aspect-square sm:aspect-auto sm:h-16 flex-col items-center justify-center rounded-xl border text-sm transition ${isToday ? 'border-accent' : 'border-line'} ${r ? (r.score >= 0.8 ? 'bg-good/15' : r.score >= 0.5 ? 'bg-warn/15' : 'bg-bad/10') : future ? 'opacity-40' : 'bg-raised/50'}`} title={r ? `${Math.round(r.score * 100)}% · +${r.xp} XP` : undefined}>
+              <button type="button" key={d} disabled={future} onClick={() => setPicked(sel ? null : d)} aria-pressed={sel}
+                aria-label={`${tx.date(d, { day: 'numeric', month: 'long' })}${r ? ` · ${Math.round(r.score * 100)}%` : ''}`}
+                className={`flex aspect-square sm:aspect-auto sm:h-16 flex-col items-center justify-center rounded-xl border text-sm transition ${sel ? 'ring-2 ring-accent' : ''} ${isToday ? 'border-accent' : 'border-line'} ${r ? (r.score >= 0.8 ? 'bg-good/15' : r.score >= 0.5 ? 'bg-warn/15' : 'bg-bad/10') : future ? 'opacity-40' : 'bg-raised/50'} ${future ? 'cursor-default' : 'hover:border-accent/60'}`}>
                 <span className={`font-semibold ${isToday ? 'text-accent' : ''}`}>{Number(d.slice(8))}</span>
                 {r && <span className="text-[10px] font-bold text-muted">{Math.round(r.score * 100)}%</span>}
-              </div>
+              </button>
             );
           })}
         </div>
+        {picked ? <DayDetail day={picked} /> : <p className="mt-4 text-center text-sm text-muted">{t('daily.pickDay')}</p>}
       </div>
+    </div>
+  );
+}
+
+/** One day of the calendar: your own result and how your friends did that day. */
+function DayDetail({ day }: { day: string }) {
+  const tx = useT();
+  const { t } = tx;
+  const r = useProgress((s) => s.daily[day]);
+  const theme = dailyTheme(day);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [day]);
+  return (
+    <div ref={ref} className="mt-5 scroll-mb-24 grid gap-5 border-t border-line pt-5 sm:grid-cols-2">
+      <div>
+        <div className="label">{tx.date(day, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+        <div className="h-display mt-1 text-lg">{t(`dailyTheme.${theme.id}` as never)}</div>
+        <p className="mt-2 text-sm">{r ? t('daily.score', { correct: r.correct, total: r.total, pct: Math.round(r.score * 100), xp: r.xp }) : t('daily.notPlayed')}</p>
+      </div>
+      <FriendsDaily day={day} title={day === dayKey() ? undefined : t('friendsBoard.dayTitle')} />
     </div>
   );
 }

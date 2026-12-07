@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { LEVEL_COUNT, LEVEL_MODES, levelById, levelConfig, levelsFor, levelUnlocked, mergeLevels, modeStars, nextLevelResult, starsFor } from '@/lib/levels';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
-import { socialLevels } from '@/lib/social';
+import { socialDaily, socialLevels } from '@/lib/social';
 import { emptyProgress, mergeProgress } from '@/state/progress';
 
 describe('quiz levels', () => {
@@ -48,6 +48,12 @@ describe('quiz levels', () => {
     expect(levelById('nope:1')).toBeNull();
     const p = { ...emptyProgress(), levels: { 'flags:1': { best: 0.834, stars: 2, plays: 3, ts: 1 } } };
     expect(socialLevels(p)).toEqual({ levels: { 'flags:1': 83 } });
+  });
+
+  it('shares the daily-challenge scores of the last 120 days', () => {
+    const r = (score: number) => ({ score, correct: 1, total: 1, xp: 1 });
+    const p = { ...emptyProgress(), daily: { '2026-12-07': r(0.9), '2026-12-01': r(0.456), '2026-01-01': r(1) } } as never;
+    expect(socialDaily(p, '2026-12-07')).toEqual({ days: { '2026-12-07': 90, '2026-12-01': 46 } });
   });
 });
 

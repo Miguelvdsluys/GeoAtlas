@@ -100,6 +100,15 @@ export function socialStats(p: ProgressData, today = dayKey()): SocialStats {
     lastDay: p.streak.lastDay || '',
   };
 }
+/** Daily-challenge score (0-100) per day for the last DAILY_DAYS days, so friends can compare earlier days too. */
+export interface SocialDaily { days: Record<string, number> }
+export const DAILY_DAYS = 120;
+export function socialDaily(p: ProgressData, today = dayKey()): SocialDaily {
+  const from = addDays(today, -(DAILY_DAYS - 1));
+  const days: Record<string, number> = {};
+  for (const [d, r] of Object.entries(p.daily)) if (d >= from && d <= today) days[d] = Math.max(0, Math.min(100, Math.round(r.score * 100)));
+  return { days };
+}
 /** Best score (0-100) per played quiz level, shared with friends so they can compare a level after playing it. */
 export interface SocialLevels { levels: Record<string, number> }
 export function socialLevels(p: ProgressData): SocialLevels {
