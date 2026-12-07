@@ -40,7 +40,7 @@ service cloud.firestore {
             (accepted(uid, request.auth.uid) || accepted(request.auth.uid, uid))));
         allow create, update: if signedIn() && request.auth.uid == uid
           && getAfter(/databases/$(database)/documents/socialProfiles/$(uid)).data.active == true
-          && ((statId == 'current' && validSummary()) || (statId == 'detail' && validDetail()));
+          && ((statId == 'current' && validSummary()) || (statId == 'detail' && validDetail()) || (statId == 'levels' && validLevels()));
         allow delete: if signedIn() && request.auth.uid == uid;
         function validSummary() {
           return request.resource.data.keys().hasOnly(['xp','week','weekXp','day','dailyScore','answers','correct','quizzes','badges','streak','lastDay','updatedAt'])
@@ -56,6 +56,13 @@ service cloud.firestore {
           && request.resource.data.streak is int && request.resource.data.streak >= 0
           && request.resource.data.lastDay is string && request.resource.data.lastDay.size() <= 10
           && request.resource.data.updatedAt == request.time;
+        }
+        // Best score (0-100) per quiz level, keyed by level id.
+        function validLevels() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['levels', 'updatedAt'])
+            && d.levels is map && d.levels.size() <= 250
+            && d.updatedAt == request.time;
         }
         // Extra numbers for comparing with friends: counts, percentages and three short lists, nothing private.
         function validDetail() {

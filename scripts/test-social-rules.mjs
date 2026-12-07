@@ -294,3 +294,15 @@ test('account deletion: a user can remove all of their own data, and nobody else
     }
   });
 });
+test('level scores: owner writes a small map, only accepted friends read it', async () => {
+  await seed('accepted');
+  const a = db('alice'), b = db('bob'), e = db('eve');
+  const levels = (n = 3) => ({ levels: Object.fromEntries(Array.from({ length: n }, (_, i) => [`flags:${i + 1}`, 80])), updatedAt: serverTimestamp() });
+  await assertSucceeds(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'levels'), levels()));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'levels'), levels(300)));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'levels'), { ...levels(), email: 'x' }));
+  await assertFails(setDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'levels'), levels()));
+  await assertSucceeds(getDoc(doc(b, 'socialProfiles', 'alice', 'stats', 'levels')));
+  await assertFails(getDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'levels')));
+  await assertSucceeds(deleteDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'levels')));
+});

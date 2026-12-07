@@ -16,15 +16,9 @@ const out = path.resolve('store');
 fs.mkdirSync(path.join(out, 'screenshots', lang), { recursive: true });
 
 const NAVY = '#0b1b2b';
-const globe = (size) => `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}">
-  <defs><radialGradient id="o" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#1d6f8f"/><stop offset="1" stop-color="#0b2a44"/></radialGradient></defs>
-  <circle cx="32" cy="32" r="21" fill="url(#o)"/>
-  <path d="M22 22c4-3 9-2 11 1 2 3-1 5 2 7s7 0 8 3-3 7-7 7c-3 0-4 3-7 2s-2-5-5-6-5-3-4-7 1-5 2-7z" fill="#2bb58a"/>
-  <path d="M40 18c3 1 6 4 7 7-2 0-4-1-5-3s-3-2-2-4z" fill="#2bb58a"/>
-  <g fill="none" stroke="#e9d8b4" stroke-opacity=".55" stroke-width="1.2"><ellipse cx="32" cy="32" rx="9" ry="21"/><path d="M11 32h42M14 22h36M14 42h36"/></g>
-  <circle cx="32" cy="32" r="21" fill="none" stroke="#e9d8b4" stroke-width="2"/>
-</svg>`;
+// The globe from the logo package (store/brand), drawn so it fills 66% of `size`, like the app icon.
+const GLOBE = `data:image/png;base64,${fs.readFileSync('store/brand/geoatlas-globe-transparent.png').toString('base64')}`;
+const globe = (size) => `<div style="width:${size}px;height:${size}px;display:grid;place-items:center"><img src="${GLOBE}" style="width:${Math.round(size * 0.66 / 0.69)}px;height:${Math.round(size * 0.66 / 0.69)}px"></div>`;
 
 /** Sample progress so the screenshots show a used app (same shape as the persisted zustand store). */
 async function sampleProgress() {

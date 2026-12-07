@@ -100,6 +100,13 @@ export function socialStats(p: ProgressData, today = dayKey()): SocialStats {
     lastDay: p.streak.lastDay || '',
   };
 }
+/** Best score (0-100) per played quiz level, shared with friends so they can compare a level after playing it. */
+export interface SocialLevels { levels: Record<string, number> }
+export function socialLevels(p: ProgressData): SocialLevels {
+  const levels: Record<string, number> = {};
+  for (const [id, r] of Object.entries(p.levels ?? {})) if (r.plays > 0) levels[id] = Math.round(r.best * 100);
+  return { levels };
+}
 export function rankingValue(
   stats: SocialStats,
   metric: Ranking,

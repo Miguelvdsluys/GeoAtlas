@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Play, Trophy, Search } from 'lucide-react';
+import { Play, Trophy, Search, Star, Lock } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress, recordKey } from '@/state/progress';
@@ -14,6 +14,7 @@ import { MODE_META, type GameMode, type InputMode, type QuizConfig, type QuizMod
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
 export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
+import { levelConfig, levelsFor, levelUnlocked, modeStars, type LevelMode } from '@/lib/levels';
 
 export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania', 'weak', 'custom'];
 const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adaptive'];
@@ -27,6 +28,7 @@ export default function Quizzes() {
   const { t } = useT();
   const records = useProgress((s) => s.records);
   const counters = useProgress((s) => s.counters);
+  const levels = useProgress((s) => s.levels) ?? {};
   const [setup, setSetup] = useState<Mode | null>(null);
   const [runKey, setRunKey] = useState(0);
   const running = params.get('start') === '1' ? configFromParams(params) : null;
@@ -61,6 +63,7 @@ export default function Quizzes() {
               <div className="mt-auto flex items-center gap-3 pt-1 text-xs font-semibold text-faint">
                 <span>{t('quizzes.played', { n: plays })}</span>
                 {best > 0 && <span className="flex items-center gap-1 text-sand"><Trophy className="h-3.5 w-3.5" />{t('quizzes.best', { n: best })}</span>}
+                {m !== 'all-countries' && (() => { const st = modeStars(levels, m as LevelMode); return <span className="flex items-center gap-1 text-warn" title={t('levels.progress', { done: st.done })}><Star className="h-3.5 w-3.5 fill-current" />{st.stars}/{st.max}</span>; })()}
                 <Play className="ml-auto h-4 w-4 text-accent opacity-0 transition group-hover:opacity-100" />
               </div>
             </motion.button>
@@ -86,6 +89,7 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
   const [search, setSearch] = useState('');
   const set = (p: Partial<QuizConfig>) => setCfg((c) => ({ ...c, ...p }));
   const isAll = mode === 'all-countries';
+  const [tab, setTab] = useState<'levels' | 'free'>(isAll || initial ? 'free' : 'levels');
   const recKey = recordKey(mode, cfg.region, cfg.difficulty, cfg.gameMode);
   const record = isAll ? records[`all:${cfg.region}:${cfg.timeLimit}`]?.value : records[recKey]?.value;
   const customList = useMemo(() => atlas.playable.filter((c) => !search || tx.name(c).toLowerCase().includes(search.toLowerCase())).sort((a, b) => tx.name(a).localeCompare(tx.name(b))), [atlas, search, tx]);
@@ -93,6 +97,12 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
   return (
     <Modal open onClose={onClose} title={t(`mode.${mode}.name` as never)} wide>
       <p className="-mt-2 mb-5 text-sm text-muted">{t(`mode.${mode}.desc` as never)}</p>
+      {!isAll && (
+        <div className="mb-5">
+          <Seg value={tab} onChange={setTab} options={[{ value: 'levels', label: t('levels.tab') }, { value: 'free', label: t('levels.free') }]} />
+        </div>
+      )}
+      {tab === 'levels' && !isAll ? <LevelPicker mode={mode as LevelMode} onStart={onStart} /> : (<>
       <div className="space-y-5">
         {meta.variants.length > 1 && (
           <Field label={t('setup.variant')}>
@@ -157,6 +167,7 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
         {record ? <span className="flex items-center gap-1.5 text-sm font-semibold text-sand"><Trophy className="h-4 w-4" />{t('setup.yourRecord', { n: record })}</span> : <span />}
         <button className="btn-primary px-6" disabled={!canStart} onClick={() => onStart(cfg)}><Play className="h-4 w-4" />{t('setup.start')}</button>
       </div>
+      </>)}
     </Modal>
   );
 }
@@ -167,6 +178,49 @@ function Field({ label, help, children }: { label: string; help?: string; childr
       <div className="label mb-2">{label}</div>
       {children}
       {help && <p className="mt-1.5 text-xs text-muted">{help}</p>}
+    </div>
+  );
+}
+
+const TIER_STYLE: Record<string, string> = { beginner: 'bg-good', medium: 'bg-accent', advanced: 'bg-warn', expert: 'bg-bad' };
+
+/** The ten levels of a quiz type: locked until the previous one is passed, with the stars earned so far. */
+function LevelPicker({ mode, onStart }: { mode: LevelMode; onStart: (c: QuizConfig) => void }) {
+  const { t } = useT();
+  const levels = useProgress((s) => s.levels) ?? {};
+  const defs = levelsFor(mode);
+  const st = modeStars(levels, mode);
+  return (
+    <div>
+      <div className="mb-3 flex items-start justify-between gap-4 text-sm">
+        <span className="text-muted">{t('levels.intro')}</span>
+        <span className="flex shrink-0 items-center gap-1 font-semibold text-warn"><Star className="h-4 w-4 fill-current" />{st.stars}/{st.max}</span>
+      </div>
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {defs.map((d) => {
+          const open = levelUnlocked(levels, d);
+          const res = levels[d.id];
+          return (
+            <li key={d.id}>
+              <button type="button" disabled={!open} onClick={() => onStart(levelConfig(d))}
+                className={`relative flex h-full w-full flex-col items-start gap-1 overflow-hidden rounded-2xl border p-3 pt-4 text-left transition ${open ? 'border-line bg-surface hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lift' : 'cursor-not-allowed border-line/60 bg-raised/60 opacity-60'}`}
+                aria-label={`${t('levels.level', { n: d.n })}: ${t(`region.${d.region}` as never)}, ${t(`diff.${d.tier}` as never)}${open ? '' : ` (${t('levels.locked')})`}`}>
+                <span className={`absolute inset-x-0 top-0 h-1 ${TIER_STYLE[d.tier]}`} />
+                <span className="flex w-full items-center justify-between">
+                  <span className="font-display text-2xl font-semibold">{d.n}</span>
+                  {open ? <span className="flex text-warn">{[1, 2, 3].map((s) => <Star key={s} className={`h-3.5 w-3.5 ${s <= (res?.stars ?? 0) ? 'fill-current' : 'opacity-25'}`} />)}</span> : <Lock className="h-4 w-4 text-faint" />}
+                </span>
+                <span className="text-xs font-semibold">{t(`region.${d.region}` as never)}</span>
+                <span className="text-[11px] text-muted">{t(`diff.${d.tier}` as never)}{d.master ? ` · ${t('levels.master')}` : ''}</span>
+                {res && <span className="text-[11px] font-semibold text-accent">{t('levels.best', { pct: Math.round(res.best * 100) })}</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-muted">
+        {(['beginner', 'medium', 'advanced', 'expert'] as const).map((tier) => <span key={tier} className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${TIER_STYLE[tier]}`} />{t(`diff.${tier}` as never)}</span>)}
+      </div>
     </div>
   );
 }

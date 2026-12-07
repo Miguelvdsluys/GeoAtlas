@@ -18,9 +18,11 @@ import { progressSnapshot } from '@/state/progress';
 import {
   parseFriendCode,
   socialDetail,
+  socialLevels,
   socialStats,
   type Friendship,
   type SocialDetail,
+  type SocialLevels,
   type SocialProfile,
   type SocialStats,
 } from '@/lib/social';
@@ -57,12 +59,22 @@ export async function publishSocialStats() {
  */
 async function publishDetail() {
   try {
+    await publishLevels();
     const { db, uid } = await context();
     const atlas = await loadAtlas();
     await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'detail'), {
       ...socialDetail(progressSnapshot(), atlas),
       updatedAt: serverTimestamp(),
     });
+  } catch {
+    /* rules not published yet, or offline */
+  }
+}
+/** Level scores for friends (best effort, like the detail document). */
+async function publishLevels() {
+  try {
+    const { db, uid } = await context();
+    await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'levels'), { ...socialLevels(progressSnapshot()), updatedAt: serverTimestamp() });
   } catch {
     /* rules not published yet, or offline */
   }
@@ -95,6 +107,7 @@ export async function stopSharing() {
   batch.delete(doc(db, 'socialProfiles', uid, 'stats', 'current'));
   await batch.commit();
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'detail')).catch(() => undefined);
+  await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'levels')).catch(() => undefined);
 }
 /** Account deletion: removes the friend profile, shared statistics and every friendship of this user. */
 export async function deleteSocialData() {
@@ -104,7 +117,7 @@ export async function deleteSocialData() {
     getDocs(query(collection(db, 'friendships'), where('to', '==', uid))),
   ]);
   await Promise.all([...sent.docs, ...received.docs].map((d) => deleteDoc(d.ref)));
-  await Promise.all(['current', 'detail'].map((id) => deleteDoc(doc(db, 'socialProfiles', uid, 'stats', id))));
+  await Promise.all(['current', 'detail', 'levels'].map((id) => deleteDoc(doc(db, 'socialProfiles', uid, 'stats', id))));
   await deleteDoc(doc(db, 'socialProfiles', uid));
 }
 export async function sendFriendRequest(code: string) {
@@ -132,6 +145,7 @@ export interface SocialPerson {
   profile?: SocialProfile;
   stats?: SocialStats;
   detail?: SocialDetail;
+  levels?: SocialLevels['levels'];
 }
 export function useSocialData(uid?: string) {
   const [revision, setRevision] = useState(0);
@@ -220,6 +234,8 @@ export function useSocialData(uid?: string) {
           peers.forEach((status, id) => {
             let stopStats: (() => void) | null = null;
             let stopDetail: (() => void) | null = null;
+            let stopLevels: (() => void) | null = null;
+            unsubs.push(() => stopLevels?.());
             let watchingStats = false;
             unsubs.push(() => stopStats?.());
             unsubs.push(() => stopDetail?.());
@@ -236,8 +252,10 @@ export function useSocialData(uid?: string) {
                     stopStats = null;
                     stopDetail?.();
                     stopDetail = null;
+                    stopLevels?.();
+                    stopLevels = null;
                     watchingStats = false;
-                    patch(id, { stats: undefined, detail: undefined });
+                    patch(id, { stats: undefined, detail: undefined, levels: undefined });
                   } else if (status === 'accepted' && !watchingStats) {
                     watchingStats = true;
                     stopStats = onSnapshot(
@@ -265,6 +283,11 @@ export function useSocialData(uid?: string) {
                             : undefined,
                         }),
                       () => patch(id, { detail: undefined }),
+                    );
+                    stopLevels = onSnapshot(
+                      doc(db, 'socialProfiles', id, 'stats', 'levels'),
+                      (stat) => patch(id, { levels: stat.exists() ? (stat.data() as SocialLevels).levels : undefined }),
+                      () => patch(id, { levels: undefined }),
                     );
                   }
                 },

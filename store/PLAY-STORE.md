@@ -63,6 +63,7 @@ WERELDATLAS
 
 QUIZZEN
 • Zeventien spelvormen: landen aanwijzen op de kaart, hoofdsteden, vlaggen, silhouetten, buurlanden, grensroutes, plaatsbepaling, hoger-lager, tegen de klok en meer
+• Elke quiz heeft tien levels, van beginner tot expert: verdien sterren en speel het volgende level vrij
 • Kies een werelddeel en moeilijkheid, of speel de hele wereld
 • Elke dag een nieuwe dagelijkse uitdaging, met een herinnering in de middag
 
@@ -76,7 +77,7 @@ VOORTGANG EN STATISTIEKEN
 • Verdien XP, levels en prestaties
 
 SAMEN SPELEN
-• Voeg vrienden toe, vergelijk je statistieken en strijd om de week-XP
+• Voeg vrienden toe, vergelijk je statistieken en zie hoe zij een level of de dagelijkse uitdaging deden
 • Speel live multiplayer tegen elkaar
 
 Geen reclame. Werkt zonder account; met een gratis account wordt je voortgang op al je apparaten bewaard.
@@ -101,6 +102,7 @@ WORLD ATLAS
 
 QUIZZES
 • Seventeen game modes: find countries on the map, capitals, flags, silhouettes, neighbours, border routes, pinpointing, higher-lower, against the clock and more
+• Every quiz has ten levels, from beginner to expert: earn stars and unlock the next level
 • Pick a continent and difficulty, or play the whole world
 • A new daily challenge every day, with an afternoon reminder
 
@@ -114,7 +116,7 @@ PROGRESS AND STATISTICS
 • Earn XP, levels and achievements
 
 PLAY TOGETHER
-• Add friends, compare your statistics and compete for weekly XP
+• Add friends, compare your statistics and see how they did on a level or the daily challenge
 • Play live multiplayer against each other
 
 No ads. Works without an account; a free account keeps your progress on all your devices.

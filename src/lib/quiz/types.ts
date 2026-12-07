@@ -22,6 +22,7 @@ export interface QuizConfig {
   seed?: string;
   daily?: string; // day key when this is a daily challenge
   journey?: string; // learning journey stage id
+  level?: string; // level id (`${mode}:${n}`), see lib/levels
   /** preset item ids for "practise these" flows */
   focusIds?: string[];
 }
