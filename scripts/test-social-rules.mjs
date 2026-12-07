@@ -271,3 +271,26 @@ test('detailed comparison stats: owner writes valid data, only accepted friends 
   await assertSucceeds(getDoc(doc(db('bob'), 'socialProfiles', 'alice', 'stats', 'detail')));
   await assertFails(getDoc(doc(db('eve'), 'socialProfiles', 'alice', 'stats', 'detail')));
 });
+test('account deletion: a user can remove all of their own data, and nobody else can', async () => {
+  await seed('accepted');
+  const b = db('bob'), e = db('eve');
+  await assertFails(deleteDoc(doc(e, 'users', 'bob')));
+  await assertFails(deleteDoc(doc(e, 'socialProfiles', 'bob')));
+  await assertFails(deleteDoc(doc(e, 'socialProfiles', 'bob', 'stats', 'current')));
+  // Same steps as deleteSocialData() + deleting the progress document.
+  const [sent, received] = await Promise.all([
+    getDocs(query(collection(b, 'friendships'), where('from', '==', 'bob'))),
+    getDocs(query(collection(b, 'friendships'), where('to', '==', 'bob'))),
+  ]);
+  await assertSucceeds(Promise.all([...sent.docs, ...received.docs].map((d) => deleteDoc(d.ref))));
+  await assertSucceeds(deleteDoc(doc(b, 'socialProfiles', 'bob', 'stats', 'current')));
+  await assertSucceeds(deleteDoc(doc(b, 'socialProfiles', 'bob', 'stats', 'detail')));
+  await assertSucceeds(deleteDoc(doc(b, 'socialProfiles', 'bob')));
+  await assertSucceeds(deleteDoc(doc(b, 'users', 'bob')));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const s = ctx.firestore();
+    for (const p of [['friendships', 'alice~bob'], ['socialProfiles', 'bob'], ['users', 'bob']]) {
+      if ((await getDoc(doc(s, ...p))).exists()) throw new Error(`${p.join('/')} still exists`);
+    }
+  });
+});

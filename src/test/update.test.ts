@@ -33,3 +33,10 @@ describe('live updates', async () => {
     expect(canLiveUpdate(parseRelease({ name: 'GeoAtlas Android 1.0.9', body: 'versionCode: 9' }), '8de4f66c785a0dd8')).toBe(false); // old release without bundle
   });
 });
+
+describe('distribution', () => {
+  it('reports the browser build as web, so it never sends anyone to an APK or the Play Store', async () => {
+    const { getDistribution } = await import('@/lib/update');
+    expect(await getDistribution()).toBe('web');
+  });
+});

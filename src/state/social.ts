@@ -9,6 +9,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  getDocs,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -94,6 +95,17 @@ export async function stopSharing() {
   batch.delete(doc(db, 'socialProfiles', uid, 'stats', 'current'));
   await batch.commit();
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'detail')).catch(() => undefined);
+}
+/** Account deletion: removes the friend profile, shared statistics and every friendship of this user. */
+export async function deleteSocialData() {
+  const { db, uid } = await context();
+  const [sent, received] = await Promise.all([
+    getDocs(query(collection(db, 'friendships'), where('from', '==', uid))),
+    getDocs(query(collection(db, 'friendships'), where('to', '==', uid))),
+  ]);
+  await Promise.all([...sent.docs, ...received.docs].map((d) => deleteDoc(d.ref)));
+  await Promise.all(['current', 'detail'].map((id) => deleteDoc(doc(db, 'socialProfiles', uid, 'stats', id))));
+  await deleteDoc(doc(db, 'socialProfiles', uid));
 }
 export async function sendFriendRequest(code: string) {
   const to = parseFriendCode(code);

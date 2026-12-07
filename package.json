@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "store": "node scripts/store-assets.mjs nl && node scripts/store-assets.mjs en",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

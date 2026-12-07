@@ -35,7 +35,7 @@ async function fb(): Promise<FB> {
 
 export { fb as firebaseServices };
 
-export interface AuthUser { uid: string; email: string | null; name: string | null; photo: string | null }
+export interface AuthUser { uid: string; email: string | null; name: string | null; photo: string | null; password: boolean }
 interface AuthState {
   user: AuthUser | null;
   status: 'idle' | 'loading' | 'ready';
@@ -50,9 +50,11 @@ interface AuthState {
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
   updateName: (name: string) => Promise<void>;
+  /** Permanently deletes the account and all its cloud data (asks to confirm the sign-in first). */
+  deleteAccount: (o: { password?: string; wipeLocal: boolean }) => Promise<void>;
 }
 
-const toUser = (u: User): AuthUser => ({ uid: u.uid, email: u.email, name: u.displayName, photo: u.photoURL });
+const toUser = (u: User): AuthUser => ({ uid: u.uid, email: u.email, name: u.displayName, photo: u.photoURL, password: u.providerData.some((p) => p.providerId === 'password') });
 function errCode(e: unknown): string {
   const code = (e as { code?: string })?.code ?? (e as Error)?.message ?? 'unknown';
   return code.replace('auth/', '');
@@ -139,6 +141,41 @@ export const useAuth = create<AuthState>((set, get) => ({
     const { auth } = await fb();
     const { updateProfile } = await import('firebase/auth');
     if (auth.currentUser) { await updateProfile(auth.currentUser, { displayName: name }); set({ user: toUser(auth.currentUser) }); }
+  },
+  deleteAccount: async ({ password, wipeLocal }) => {
+    set({ error: null });
+    try {
+      const { auth, db } = await fb();
+      const user = auth.currentUser;
+      if (!user) throw Object.assign(new Error('no-user'), { code: 'no-current-user' });
+      const authMod = await import('firebase/auth');
+      // Deleting an account needs a recent sign-in: confirm it first, so nothing is removed if that fails.
+      if (user.providerData.some((p) => p.providerId === 'password')) {
+        await authMod.reauthenticateWithCredential(user, authMod.EmailAuthProvider.credential(user.email ?? '', password ?? ''));
+      } else if (isNative) {
+        if (!nativeGoogleAvailable) throw Object.assign(new Error('google-unavailable'), { code: 'google-unavailable' });
+        const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+        const res = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+        const idToken = res.credential?.idToken;
+        if (!idToken) throw Object.assign(new Error('no-id-token'), { code: 'popup-closed-by-user' });
+        await authMod.reauthenticateWithCredential(user, authMod.GoogleAuthProvider.credential(idToken));
+      } else {
+        await authMod.reauthenticateWithPopup(user, new authMod.GoogleAuthProvider());
+      }
+      // Stop saving, then remove the friend data, the progress document and finally the account itself.
+      unsubProgress?.();
+      unsubProgress = null;
+      if (pushTimer) clearTimeout(pushTimer);
+      await (await import('./social')).deleteSocialData();
+      const { doc, deleteDoc } = await import('firebase/firestore/lite');
+      await deleteDoc(doc(db, 'users', user.uid));
+      await authMod.deleteUser(user);
+      if (nativeGoogleAvailable) {
+        try { const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication'); await FirebaseAuthentication.signOut(); } catch { /* not signed in natively */ }
+      }
+      if (wipeLocal) useProgress.getState().reset();
+      set({ user: null, sync: 'off', lastSync: null });
+    } catch (e) { set({ error: errCode(e) }); throw e; }
   },
   /** Pull remote progress, merge with local (guest progress is kept), then push the merged result. */
   syncNow: async () => {

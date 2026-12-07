@@ -2,10 +2,13 @@
  * In-app update check for the sideloaded Android app.
  * Compares the build number baked in at build time with the latest GitHub release.
  */
+import { registerPlugin } from '@capacitor/core';
 import { isNative, platform } from './native';
 
 export const REPO = 'Miguelvdsluys/GeoAtlas';
 export const APK_URL = `https://github.com/${REPO}/releases/latest/download/GeoAtlas.apk`;
+export const APP_ID = 'com.geoatlas.game';
+export const PLAY_URL = `https://play.google.com/store/apps/details?id=${APP_ID}`;
 /** Release feed (GitHub API). Overridable at build time for the automated live-update test. */
 export const FEED_URL: string = import.meta.env.VITE_UPDATE_FEED || `https://api.github.com/repos/${REPO}/releases/latest`;
 export const CURRENT_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE) || 0;
@@ -72,4 +75,16 @@ export async function fetchLatest(force = false): Promise<LatestRelease | null> 
   const latest = parseRelease(await res.json());
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), latest })); } catch { /* ignore */ }
   return latest;
+}
+
+export type Distribution = 'play' | 'sideload' | 'web';
+const DistributionPlugin = registerPlugin<{ get(): Promise<{ store: string }> }>('Distribution');
+let distributionPromise: Promise<Distribution> | null = null;
+/** How this app was distributed: the Google Play build updates its native layer through Play, never with an APK. */
+export function getDistribution(): Promise<Distribution> {
+  if (!isNative) return Promise.resolve('web');
+  distributionPromise ??= DistributionPlugin.get()
+    .then((r) => (r.store === 'play' ? 'play' : 'sideload') as Distribution)
+    .catch(() => 'sideload' as Distribution); // apps from before the plugin existed are all sideloaded
+  return distributionPromise;
 }
