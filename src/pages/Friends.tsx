@@ -35,9 +35,13 @@ import {
 } from '@/lib/social';
 import { dayKey } from '@/lib/random';
 import { levelFromXp } from '@/lib/xp';
+import { useAtlas } from '@/data/atlas';
+import { socialDetail } from '@/lib/social';
+import { FriendCompare } from '@/components/FriendCompare';
 
 export default function Friends() {
   const { t, num } = useT();
+  const atlas = useAtlas();
   const user = useAuth((s) => s.user);
   const progress = useProgress();
   const {
@@ -195,16 +199,17 @@ export default function Friends() {
       </div>
     );
   const myStats = socialStats(progress, today);
+  const myDetail = socialDetail(progress, atlas, today);
   const accepted = requests.filter((r) => r.status === 'accepted');
   const other = (r: (typeof requests)[number]) =>
     r.from === user.uid ? r.to : r.from;
   const ids = [...new Set(accepted.map(other))];
   const members = [
-    { uid: user.uid, name: profile.name, stats: myStats },
+    { uid: user.uid, name: profile.name, stats: myStats, detail: myDetail },
     ...ids.flatMap((uid) => {
       const person = people[uid];
       return person?.profile?.active && person.stats
-        ? [{ uid, name: person.profile.name, stats: person.stats }]
+        ? [{ uid, name: person.profile.name, stats: person.stats, detail: person.detail }]
         : [];
     }),
   ];
@@ -531,9 +536,12 @@ export default function Friends() {
       <Modal
         open={!!selectedMember}
         onClose={() => setSelected(null)}
-        title={selectedMember?.name}
+        title={selectedMember && selectedMember.uid !== user.uid ? `${t('cmp.compare')}: ${profile.name} – ${selectedMember.name}` : selectedMember?.name}
+        wide={!!selectedMember && selectedMember.uid !== user.uid}
       >
-        {selectedMember && showStats(selectedMember.stats)}
+        {selectedMember && (selectedMember.uid === user.uid
+          ? showStats(selectedMember.stats)
+          : <FriendCompare me={{ name: profile.name, stats: myStats, detail: myDetail }} friend={selectedMember} today={today} />)}
       </Modal>
       <Modal
         open={edit}

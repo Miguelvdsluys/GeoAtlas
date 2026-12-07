@@ -38,9 +38,12 @@ service cloud.firestore {
         allow get: if signedIn() && (request.auth.uid == uid ||
           (active(uid) && active(request.auth.uid) &&
             (accepted(uid, request.auth.uid) || accepted(request.auth.uid, uid))));
-        allow create, update: if signedIn() && request.auth.uid == uid && statId == 'current'
+        allow create, update: if signedIn() && request.auth.uid == uid
           && getAfter(/databases/$(database)/documents/socialProfiles/$(uid)).data.active == true
-          && request.resource.data.keys().hasOnly(['xp','week','weekXp','day','dailyScore','answers','correct','quizzes','badges','streak','lastDay','updatedAt'])
+          && ((statId == 'current' && validSummary()) || (statId == 'detail' && validDetail()));
+        allow delete: if signedIn() && request.auth.uid == uid;
+        function validSummary() {
+          return request.resource.data.keys().hasOnly(['xp','week','weekXp','day','dailyScore','answers','correct','quizzes','badges','streak','lastDay','updatedAt'])
           && request.resource.data.xp is number && request.resource.data.xp >= 0
           && request.resource.data.weekXp is number && request.resource.data.weekXp >= 0
           && request.resource.data.week is string && request.resource.data.week.size() == 10
@@ -53,7 +56,28 @@ service cloud.firestore {
           && request.resource.data.streak is int && request.resource.data.streak >= 0
           && request.resource.data.lastDay is string && request.resource.data.lastDay.size() <= 10
           && request.resource.data.updatedAt == request.time;
-        allow delete: if signedIn() && request.auth.uid == uid;
+        }
+        // Extra numbers for comparing with friends: counts, percentages and three short lists, nothing private.
+        function validDetail() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['knowledge','practised','mCountries','mCapitals','mFlags','mShapes','continents','skills','days','dayEnd','avgMs','bestStreak','perfect','dailyCount','dailyAvg','updatedAt'])
+            && d.knowledge is int && d.knowledge >= 0 && d.knowledge <= 100
+            && d.practised is int && d.practised >= 0 && d.practised <= 300
+            && d.mCountries is int && d.mCountries >= 0 && d.mCountries <= 300
+            && d.mCapitals is int && d.mCapitals >= 0 && d.mCapitals <= 300
+            && d.mFlags is int && d.mFlags >= 0 && d.mFlags <= 300
+            && d.mShapes is int && d.mShapes >= 0 && d.mShapes <= 300
+            && d.continents is list && d.continents.size() <= 8
+            && d.skills is list && d.skills.size() <= 12
+            && d.days is list && d.days.size() <= 14
+            && d.dayEnd is string && d.dayEnd.size() == 10
+            && d.avgMs is int && d.avgMs >= 0
+            && d.bestStreak is int && d.bestStreak >= 0
+            && d.perfect is int && d.perfect >= 0
+            && d.dailyCount is int && d.dailyCount >= 0
+            && d.dailyAvg is int && d.dailyAvg >= -1 && d.dailyAvg <= 100
+            && d.updatedAt == request.time;
+        }
       }
     }
     match /friendships/{id} {
