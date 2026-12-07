@@ -83,30 +83,6 @@ jobs:
           name: GeoAtlas-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      # Fixed download link for phones:
-      # https://github.com/<owner>/<repo>/releases/latest/download/GeoAtlas.apk
-      - name: Publish APK as GitHub release
-        if: github.ref == 'refs/heads/main'
-        # Only the newest commit of the branch publishes (delayed runs of older commits must not overwrite it),
-        # and the release is updated in place so the download link never disappears.
-        run: |
-          head=$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)
-          if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
-            echo "::notice::A newer commit ($head) exists on $GITHUB_REF_NAME; not publishing this older build."
-            exit 0
-          fi
-          cp android/app/build/outputs/apk/debug/app-debug.apk GeoAtlas.apk
-          printf 'Nieuwste testversie van de GeoAtlas Android-app (build %s, branch %s). Download GeoAtlas.apk op je telefoon en open het om te installeren. Bestaande installaties werken zichzelf bij via bundle.zip (live update).\n\nversionCode: %s\nnativeHash: %s\nbundleChecksum: %s\n' "$APP_VERSION_NAME" "$GITHUB_REF_NAME" "$APP_VERSION_CODE" "$VITE_NATIVE_HASH" "$BUNDLE_SHA256" > notes.md
-          if gh release view android-app >/dev/null 2>&1; then
-            gh release upload android-app GeoAtlas.apk bundle.zip --clobber
-            gh release edit android-app --title "GeoAtlas Android $APP_VERSION_NAME" --notes-file notes.md --latest
-          else
-            gh release create android-app GeoAtlas.apk bundle.zip --target "$GITHUB_SHA" --latest \
-              --title "GeoAtlas Android $APP_VERSION_NAME" --notes-file notes.md
-          fi
-        env:
-          GH_TOKEN: ${{ github.token }}
-
       - name: Decode signing key
         id: keystore
         if: ${{ env.HAS_KEY == 'true' }}
@@ -125,6 +101,36 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleRelease bundleRelease --no-daemon
+
+      # Fixed download link for phones:
+      # https://github.com/<owner>/<repo>/releases/latest/download/GeoAtlas.apk
+      - name: Publish APK as GitHub release
+        if: github.ref == 'refs/heads/main'
+        # Only the newest commit of the branch publishes (delayed runs of older commits must not overwrite it),
+        # and the release is updated in place so the download link never disappears.
+        run: |
+          head=$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+          if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::A newer commit ($head) exists on $GITHUB_REF_NAME; not publishing this older build."
+            exit 0
+          fi
+          # With the private release key configured, phones get the signed release build (needed for Android
+          # developer verification); otherwise the debug build signed with the public test key.
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk GeoAtlas.apk
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk GeoAtlas.apk
+          fi
+          printf 'Nieuwste testversie van de GeoAtlas Android-app (build %s, branch %s). Download GeoAtlas.apk op je telefoon en open het om te installeren. Bestaande installaties werken zichzelf bij via bundle.zip (live update).\n\nversionCode: %s\nnativeHash: %s\nbundleChecksum: %s\n' "$APP_VERSION_NAME" "$GITHUB_REF_NAME" "$APP_VERSION_CODE" "$VITE_NATIVE_HASH" "$BUNDLE_SHA256" > notes.md
+          if gh release view android-app >/dev/null 2>&1; then
+            gh release upload android-app GeoAtlas.apk bundle.zip --clobber
+            gh release edit android-app --title "GeoAtlas Android $APP_VERSION_NAME" --notes-file notes.md --latest
+          else
+            gh release create android-app GeoAtlas.apk bundle.zip --target "$GITHUB_SHA" --latest \
+              --title "GeoAtlas Android $APP_VERSION_NAME" --notes-file notes.md
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Upload release builds
         if: ${{ steps.keystore.outputs.path != '' }}
