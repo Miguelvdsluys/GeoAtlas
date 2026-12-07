@@ -65,15 +65,24 @@ export function isAccepted(input: string, accepted: string[]): boolean {
   return bestMatch(input, [0], () => accepted) !== null;
 }
 
-/** Prefix suggestions for autocomplete. */
+/**
+ * Suggestions for autocomplete: exact names first (so "Congo" or "Guinee" is not taken for "Congo (DRC)" or
+ * "Equatoriaal-Guinea" when you press Enter), then names that start with the input (shortest first), then names
+ * that contain it.
+ */
 export function suggest<T>(input: string, items: readonly T[], spellings: (t: T) => string[], limit = 6): T[] {
   const q = normalize(input);
   if (!q) return [];
-  const starts: T[] = [], contains: T[] = [];
+  const exact: T[] = [], starts: { it: T; len: number }[] = [], contains: T[] = [];
   for (const it of items) {
-    const ss = spellings(it).map(normalize);
-    if (ss.some((s) => s.startsWith(q))) starts.push(it);
-    else if (q.length >= 3 && ss.some((s) => s.includes(q))) contains.push(it);
+    const ss = spellings(it).map(normalize).filter(Boolean);
+    if (ss.includes(q)) exact.push(it);
+    else {
+      const pre = ss.filter((s) => s.startsWith(q));
+      if (pre.length) starts.push({ it, len: Math.min(...pre.map((s) => s.length)) });
+      else if (q.length >= 3 && ss.some((s) => s.includes(q))) contains.push(it);
+    }
   }
-  return [...starts, ...contains].slice(0, limit);
+  starts.sort((a, b) => a.len - b.len);
+  return [...exact, ...starts.map((s) => s.it), ...contains].slice(0, limit);
 }
