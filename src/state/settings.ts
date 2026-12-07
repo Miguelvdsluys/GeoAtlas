@@ -16,6 +16,8 @@ export interface SettingsState {
   showCapitals: boolean;
   sidebarCollapsed: boolean;
   weeklyGoalXp: number;
+  /** App only: an afternoon notification when the daily challenge is still open. */
+  dailyReminder: boolean;
   set: (p: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -31,6 +33,7 @@ export const useSettings = create<SettingsState>()(
       showCapitals: false,
       sidebarCollapsed: false,
       weeklyGoalXp: 750,
+      dailyReminder: true,
       set: (p) => set(p),
     }),
     { name: 'geoatlas-settings', version: 1 },

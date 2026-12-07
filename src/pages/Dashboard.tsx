@@ -48,6 +48,21 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      {/* daily challenge, prominent until it is done today */}
+      {!daily && (
+        <section className="card relative overflow-hidden border-sand/40 bg-sand/10 p-5 sm:p-6" aria-label={t('nav.daily')}>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-sand/20 text-sand"><CalendarDays className="h-7 w-7" /></span>
+            <div className="min-w-0 flex-1 basis-48">
+              <div className="label">{t('nav.daily')} · {t(`dailyTheme.${theme.id}` as never)}</div>
+              <h2 className="font-display text-xl font-semibold leading-tight">{t('dash.dailyHeroTitle')}</h2>
+              <p className="mt-0.5 text-sm text-muted">{t('dash.dailyTodo', { n: theme.modes.length })}</p>
+            </div>
+            <Link to="/daily" className="btn-primary w-full sm:w-auto"><Play className="h-4 w-4" />{t('dash.dailyHeroCta')}</Link>
+          </div>
+        </section>
+      )}
+
       {/* hero */}
       <section className="card relative overflow-hidden bg-navy text-white">
         <div className="topo-bg absolute inset-0 opacity-60" />
@@ -110,8 +125,8 @@ export default function Dashboard() {
         </div>
 
         <div className="flex flex-col gap-6">
-          {/* daily */}
-          <Link to="/daily" className="card group relative overflow-hidden p-5 transition hover:shadow-lift">
+          {/* daily (once done; until then it is the banner at the top) */}
+          {daily && <Link to="/daily" className="card group relative overflow-hidden p-5 transition hover:shadow-lift">
             <div className="flex items-start gap-4">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sand/15 text-sand"><CalendarDays className="h-6 w-6" /></span>
               <div className="min-w-0 flex-1">
@@ -121,7 +136,7 @@ export default function Dashboard() {
               </div>
               <ArrowRight className="h-5 w-5 text-faint transition group-hover:translate-x-1 group-hover:text-accent" />
             </div>
-          </Link>
+          </Link>}
           {/* recommendation */}
           <div className="card p-5">
             <div className="label mb-1 flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-accent" />{t('dash.recommended')}</div>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Route, Routes, Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { AtlasProvider } from '@/data/atlas';
@@ -10,6 +10,9 @@ import { useT, translate } from '@/i18n';
 import Dashboard from '@/pages/Dashboard';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { initNative, setStatusBar } from '@/lib/native';
+import { onReminderTap, syncDailyReminders } from '@/lib/reminders';
+import { useProgress } from '@/state/progress';
+import { dayKey } from '@/lib/random';
 
 const Atlas = lazy(() => import('@/pages/Atlas'));
 const Quizzes = lazy(() => import('@/pages/Quizzes'));
@@ -58,7 +61,21 @@ function NativeBridge() {
       if (window.history.length > 1) navigate(-1); else navigate('/');
       return true;
     });
+    void onReminderTap((route) => navigate(route));
   }, [navigate]);
+  // Daily-challenge reminder: re-plan on start, when the challenge is done, on settings changes and on resume.
+  const reminder = useSettings((s) => s.dailyReminder);
+  const lang = useSettings((s) => s.lang);
+  const [day, setDay] = useState(dayKey);
+  const doneToday = useProgress((s) => !!s.daily[day]);
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') setDay(dayKey()); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+  useEffect(() => {
+    void syncDailyReminders({ enabled: reminder, doneToday, lang, ask: true });
+  }, [reminder, doneToday, lang, day]);
   return null;
 }
 
