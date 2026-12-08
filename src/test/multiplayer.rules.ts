@@ -40,6 +40,7 @@ import {
   type MatchPlayer,
   type MatchRound,
   type MatchAnswer,
+  MATCH_MODES,
 } from '@/lib/multiplayer';
 const current = vi.hoisted(() => ({ uid: 'alice', db: null as unknown }));
 vi.mock('@/state/auth', () => ({
@@ -211,6 +212,12 @@ describe('live multiplayer API and server rules', () => {
     } finally {
       stop();
     }
+  });
+  it('accepts every game mode, 15 rounds and 10/30 second questions, but no other speeds', async () => {
+    as('alice');
+    for (const mode of MATCH_MODES) await expect(createMatch('Alice', mode, 15, atlas.playable, undefined, 10)).resolves.toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+    await expect(createMatch('Alice', 'flags', 5, atlas.playable, undefined, 30)).resolves.toBeTruthy();
+    await expect(createMatch('Alice', 'flags', 5, atlas.playable, undefined, 15)).rejects.toMatchObject({ code: 'permission-denied' });
   });
   it('restricts host controls and hides questions, answers and private progress from outsiders', async () => {
     const code = await lobby();

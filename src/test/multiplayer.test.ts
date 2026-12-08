@@ -45,11 +45,22 @@ describe('live geography matches', () => {
     'continents',
     'population',
     'area',
+    'shapes',
+    'flag-pick',
+    'capital-country',
+    'currencies',
+    'domains',
+    'odd-one-out',
+    'landlocked',
+    'highest',
     'mixed',
   ])('generates deterministic valid %s matches', (mode) => {
-    const qs = makeMatchQuestions(atlas.playable, mode, 10, 'ABC234');
-    expect(qs).toHaveLength(10);
-    expect(qs).toEqual(makeMatchQuestions(atlas.playable, mode, 10, 'ABC234'));
+    const qs = makeMatchQuestions(atlas.playable, mode, 15, 'ABC234');
+    expect(qs).toHaveLength(15);
+    if (mode !== 'mixed') expect(qs.every((q) => q.kind === mode)).toBe(true);
+    else expect(new Set(qs.map((q) => q.kind)).size).toBe(14);
+    expect(qs).toEqual(makeMatchQuestions(atlas.playable, mode, 15, 'ABC234'));
+    expect(qs).toEqual(makeMatchQuestions(atlas.playable, mode, 15, 'ABC234'));
     for (const q of qs) {
       expect(q.options).toHaveLength(4);
       expect(q.correct).toBeGreaterThanOrEqual(0);
@@ -65,6 +76,23 @@ describe('live geography matches', () => {
           .map((o) => atlas.playable.find((c) => c.name.nl === o.nl)!)
           .map((c) => (q.kind === 'area' ? c.area! : c.population!.value));
         expect(values[q.correct]).toBe(Math.max(...values));
+      }
+      const byName = (o: { nl: string }) => atlas.playable.find((c) => c.name.nl === o.nl)!;
+      if (q.kind === 'shapes' || q.kind === 'capital-country' || q.kind === 'currencies' || q.kind === 'domains' || q.kind === 'landlocked')
+        expect(q.options[q.correct].nl).toBe(country.name.nl);
+      if (q.kind === 'flag-pick') expect(q.options[q.correct].nl).toBe(country.cca2.toLowerCase());
+      if (q.kind === 'capital-country') expect(q.prompt.nl).toContain(country.capitals[0].nl);
+      if (q.kind === 'domains') expect(q.prompt.nl).toContain(country.tld[0]);
+      if (q.kind === 'landlocked') expect(q.options.filter((o) => byName(o).landlocked)).toHaveLength(1);
+      if (q.kind === 'odd-one-out') {
+        const conts = q.options.map((o) => byName(o).continent);
+        expect(conts.filter((c) => c === conts[q.correct])).toHaveLength(1);
+        expect(new Set(conts.filter((_, i) => i !== q.correct)).size).toBe(1);
+      }
+      if (q.kind === 'highest') {
+        const values = q.options.map((o) => byName(o).highest!.elevation);
+        expect(values[q.correct]).toBe(Math.max(...values));
+        expect(new Set(values).size).toBe(4);
       }
       if (q.kind === 'continents')
         expect(q.options[q.correct].en).toBe(

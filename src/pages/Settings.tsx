@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Download, Upload, Trash2, Languages, Palette, Accessibility, Volume2, Database, Info, RefreshCw, Bell, ShieldCheck } from 'lucide-react';
+import { Download, Upload, Trash2, Languages, Palette, Accessibility, Volume2, Database, Info, RefreshCw, Bell, ShieldCheck, ChevronDown } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useSettings, type ThemePref, type MotionPref } from '@/state/settings';
@@ -93,23 +93,35 @@ export default function Settings() {
         </div>
       </Card>
 
-      <Card icon={<Info className="h-5 w-5" />} title={t('settings.about')}>
-        <div className="space-y-3 text-sm text-muted">
-          <p>{t('about.scope', { un: counts.un, obs: counts.obs, part: counts.part, terr: counts.terr })}</p>
-          <p>{t('about.disputed')}</p>
-          <p>{t('about.capitals')}</p>
-          <p>{t('about.borders')}</p>
-          <p>{t('about.answers')}</p>
-          <div className="rounded-xl bg-raised p-4">
-            <div className="label mb-2">{t('about.sources')}</div>
-            <ul className="space-y-1 text-xs">{Object.entries(atlas.meta.sources).map(([k, v]) => <li key={k}><b className="text-ink">{t(`source.${k}` as never)}:</b> {v}</li>)}</ul>
-            <p className="mt-2 text-xs">{t('about.generated', { date: tx.date(atlas.meta.generated) })}</p>
-            <p className="mt-1 text-xs">{t('about.images')}</p>
+      {isNative ? (
+        // In the app only the privacy policy is needed here (required for Google Play); the data notes stay on the website.
+        <section className="card card-pad flex flex-wrap items-center justify-between gap-3">
+          <span className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5 text-accent" />{t('settings.privacy')}</span>
+          <button className="btn-secondary" onClick={() => void openExternal(PRIVACY_URL)}>{t('settings.privacyOpen')}</button>
+        </section>
+      ) : (
+        <details className="card group">
+          <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-sm font-semibold text-muted [&::-webkit-details-marker]:hidden">
+            <Info className="h-4 w-4 text-accent" />{t('settings.about')}
+            <ChevronDown className="ml-auto h-4 w-4 transition group-open:rotate-180" />
+          </summary>
+          <div className="space-y-2 px-4 pb-4 text-xs leading-relaxed text-muted">
+            <p>{t('about.scope', { un: counts.un, obs: counts.obs, part: counts.part, terr: counts.terr })}</p>
+            <p>{t('about.disputed')}</p>
+            <p>{t('about.capitals')}</p>
+            <p>{t('about.borders')}</p>
+            <p>{t('about.answers')}</p>
+            <div className="rounded-xl bg-raised p-3">
+              <div className="label mb-1.5">{t('about.sources')}</div>
+              <ul className="space-y-0.5 text-[11px]">{Object.entries(atlas.meta.sources).map(([k, v]) => <li key={k}><b className="text-ink">{t(`source.${k}` as never)}:</b> {v}</li>)}</ul>
+              <p className="mt-1.5 text-[11px]">{t('about.generated', { date: tx.date(atlas.meta.generated) })}</p>
+              <p className="mt-1 text-[11px]">{t('about.images')}</p>
+            </div>
+            <p className="text-[11px]">{t('about.version')}</p>
+            <button className="btn-ghost px-0 text-xs" onClick={() => void openExternal(PRIVACY_URL)}><ShieldCheck className="h-3.5 w-3.5" />{t('settings.privacy')}</button>
           </div>
-          <p className="text-xs">{t('about.version')}</p>
-          <button className="btn-secondary" onClick={() => void openExternal(PRIVACY_URL)}><ShieldCheck className="h-4 w-4" />{t('settings.privacy')}</button>
-        </div>
-      </Card>
+        </details>
+      )}
 
       <Modal open={confirm} onClose={() => setConfirm(false)} title={t('settings.resetTitle')}>
         <p className="text-sm text-muted">{t('settings.resetText')}</p>

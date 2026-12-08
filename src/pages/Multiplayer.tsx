@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Check,
   Copy,
@@ -7,6 +7,7 @@ import {
   Gamepad2,
   Play,
   RefreshCw,
+  Share2,
   Trophy,
 } from 'lucide-react';
 import { useGameScreen } from '@/hooks/useGameScreen';
@@ -14,6 +15,9 @@ import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { Modal, PageHeader, Seg } from '@/components/ui';
 import { useAuth } from '@/state/auth';
+import { useProgress } from '@/state/progress';
+import { Flag } from '@/components/map/Silhouette';
+import { MatchStats, ModePicker, Podium, QuestionVisual, shareInvite } from '@/components/multiplayer/Extras';
 import {
   advanceMatch,
   publishMatchPoints,
@@ -42,6 +46,9 @@ export default function Multiplayer() {
   const [saved, setSaved] = useState('');
   const [mode, setMode] = useState<MatchMode>('mixed');
   const [roundCount, setRoundCount] = useState('5');
+  const [speed, setSpeed] = useState('20');
+  const [params] = useSearchParams();
+  const addMatch = useProgress((s) => s.addMatch);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -65,6 +72,13 @@ export default function Multiplayer() {
       setSaved('');
     }
   }, [user?.uid]);
+  useEffect(() => {
+    const join = params.get('join')?.toUpperCase();
+    if (join && /^[A-HJ-NP-Z2-9]{6}$/.test(join)) {
+      setEntry(join);
+      setNotice(t('multi.joinFromLink', { code: join }));
+    }
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(timer);
@@ -149,6 +163,20 @@ export default function Multiplayer() {
       setError(e.code || e.message),
     );
   }, [host, code, room?.round, answeredKey]);
+  const scores = room
+    ? matchScoreboard(
+        data.players,
+        data.rounds,
+        data.answers,
+        room.seconds,
+        data.livePoints,
+      )
+    : [];
+  const mine = scores.find((s) => s.uid === user?.uid);
+  useEffect(() => {
+    if (room?.status !== 'finished' || !mine || !code) return;
+    addMatch({ code, ts: Date.now(), mode: room.mode, rank: mine.rank, players: scores.length, score: mine.score, correct: mine.correct, rounds: room.totalRounds });
+  }, [room?.status, code, !!mine]); // eslint-disable-line react-hooks/exhaustive-deps
   const messages: Record<string, string> = {
     'permission-denied': t('multi.errorPermission'),
     unauthenticated: t('multi.errorAuth'),
@@ -211,17 +239,6 @@ export default function Multiplayer() {
         </section>
       </div>
     );
-  const modeOptions = (
-    [
-      'mixed',
-      'capitals',
-      'flags',
-      'neighbors',
-      'continents',
-      'population',
-      'area',
-    ] as const
-  ).map((value) => ({ value, label: t(`multi.mode.${value}`) }));
   const enter = (c: string) =>
     run(async () => {
       await joinMatch(c, name);
@@ -234,6 +251,8 @@ export default function Multiplayer() {
         mode,
         Number(roundCount),
         atlas.playable,
+        undefined,
+        Number(speed),
       );
       remember(c);
     });
@@ -242,15 +261,6 @@ export default function Multiplayer() {
     remember('');
     setLeaving(false);
   };
-  const scores = room
-    ? matchScoreboard(
-        data.players,
-        data.rounds,
-        data.answers,
-        room.seconds,
-        data.livePoints,
-      )
-    : [];
   const scoreboard = (
     <section className="card overflow-hidden">
       <div className="card-pad flex items-center gap-2">
@@ -322,36 +332,37 @@ export default function Multiplayer() {
           </label>
           <p className="mt-3 text-xs text-muted">{t('multi.privacy')}</p>
         </section>
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid items-start gap-6 lg:grid-cols-2">
           <section className="card card-pad space-y-4">
             <h2 className="h-display flex items-center gap-2 text-2xl">
               <Gamepad2 className="h-6 w-6 text-accent" />
               {t('multi.create')}
             </h2>
-            <label className="block">
-              <span className="label">{t('multi.game')}</span>
-              <select
-                className="input mt-2"
-                value={mode}
-                onChange={(e) => setMode(e.target.value as MatchMode)}
-              >
-                {modeOptions.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </label>
             <div>
-              <div className="label mb-2">{t('multi.rounds')}</div>
-              <Seg
-                value={roundCount}
-                onChange={setRoundCount}
-                options={[
-                  { value: '5', label: '5' },
-                  { value: '10', label: '10' },
-                ]}
-              />
+              <div className="label mb-2">{t('multi.game')}</div>
+              <ModePicker value={mode} onChange={setMode} />
+            </div>
+            <div className="flex flex-wrap gap-4">
+              <div>
+                <div className="label mb-2">{t('multi.rounds')}</div>
+                <Seg
+                  value={roundCount}
+                  onChange={setRoundCount}
+                  options={[
+                    { value: '5', label: '5' },
+                    { value: '10', label: '10' },
+                    { value: '15', label: '15' },
+                  ]}
+                />
+              </div>
+              <div>
+                <div className="label mb-2">{t('multi.speed')}</div>
+                <Seg
+                  value={speed}
+                  onChange={setSpeed}
+                  options={(['10', '20', '30'] as const).map((v) => ({ value: v, label: t(`multi.speed.${v}`) }))}
+                />
+              </div>
             </div>
             <p className="text-sm text-muted">{t('multi.rules')}</p>
             <button
@@ -404,6 +415,7 @@ export default function Multiplayer() {
             )}
           </section>
         </div>
+        <MatchStats />
       </div>
     );
   return (
@@ -479,10 +491,27 @@ export default function Multiplayer() {
             <h2 className="h-display text-2xl">{t('multi.lobby')}</h2>
             <span className="text-sm text-muted">
               {room.playerCount}/8 · {t(`multi.mode.${room.mode}`)} ·{' '}
-              {room.totalRounds} {t('multi.rounds')}
+              {room.totalRounds} {t('multi.rounds')} · {room.seconds}s
             </span>
           </div>
-          <p className="text-muted">{t('multi.invite')}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-1 text-muted">{t('multi.invite')}</p>
+            <button
+              className="btn-secondary"
+              onClick={() =>
+                void run(async () => {
+                  try {
+                    if ((await shareInvite(code, t('multi.shareText', { code }))) === 'copied') setNotice(t('multi.linkCopied'));
+                  } catch {
+                    throw new Error('copy-failed');
+                  }
+                })
+              }
+            >
+              <Share2 className="h-4 w-4" />
+              {t('multi.share')}
+            </button>
+          </div>
           <ul className="space-y-2">
             {data.players.map((p) => (
               <li
@@ -546,15 +575,7 @@ export default function Multiplayer() {
           {current ? (
             <>
               <h2 className="h-display text-2xl">{current.prompt[lang]}</h2>
-              {current.kind === 'flags' && (
-                <div
-                  role="img"
-                  aria-label={t('multi.flag')}
-                  className="match-flag py-4 text-center text-8xl"
-                >
-                  {current.flag}
-                </div>
-              )}
+              <QuestionVisual round={current} />
               <div className="match-options grid gap-3 sm:grid-cols-2">
                 {current.options.map((option, i) => {
                   const picked = data.ownAnswer?.choice === i;
@@ -586,7 +607,11 @@ export default function Multiplayer() {
                       <span className="mr-2 text-muted">
                         {String.fromCharCode(65 + i)}.
                       </span>
-                      {option[lang]}
+                      {current.kind === 'flag-pick' ? (
+                        <Flag code={option.nl} alt={String.fromCharCode(65 + i)} className="inline-block h-12 w-auto rounded align-middle shadow-sm" />
+                      ) : (
+                        option[lang]
+                      )}
                       {revealed && i === current.correct && (
                         <Check className="ml-2 inline h-4 w-4 text-accent" />
                       )}
@@ -620,7 +645,12 @@ export default function Multiplayer() {
                       ? 'multi.correctAnswer'
                       : 'multi.wrongAnswer',
                   )}{' '}
-                  {t('multi.answer')}: {current.options[current.correct][lang]}
+                  {t('multi.answer')}:{' '}
+                  {current.kind === 'flag-pick' ? (
+                    <Flag code={current.options[current.correct].nl} className="inline-block h-6 w-auto rounded align-middle" />
+                  ) : (
+                    current.options[current.correct][lang]
+                  )}
                 </p>
               )}
             </>
@@ -651,8 +681,8 @@ export default function Multiplayer() {
       )}
       {room?.status === 'finished' && (
         <section className="card card-pad space-y-3 text-center">
-          <Trophy className="mx-auto h-12 w-12 text-warn" />
           <h2 className="h-display text-3xl">{t('multi.finished')}</h2>
+          <Podium scores={scores} me={user.uid} />
           <p className="text-muted">
             {scores
               .filter((s) => s.rank === 1)
