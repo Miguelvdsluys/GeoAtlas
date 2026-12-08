@@ -10,6 +10,7 @@ import {
   UserPlus,
   Users,
   X,
+  Swords,
 } from 'lucide-react';
 import { useT, type TKey } from '@/i18n';
 import { Modal, PageHeader, Seg } from '@/components/ui';
@@ -517,6 +518,12 @@ export default function Friends() {
                     : t('friends.unavailable')}
                 </span>
               </button>
+              {people[uid]?.profile?.active && (
+                <Link className="btn-secondary ml-auto shrink-0 px-3 py-1.5 text-xs" to={`/multiplayer?challenge=${uid}`}>
+                  <Swords className="h-3.5 w-3.5" />
+                  {t('invite.challenge')}
+                </Link>
+              )}
               <button
                 className="btn-ghost shrink-0"
                 disabled={busy}

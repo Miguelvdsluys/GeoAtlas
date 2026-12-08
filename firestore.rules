@@ -105,6 +105,24 @@ service cloud.firestore {
         }
       }
     }
+    // Invitations to a live match, sent to an accepted friend. One per room and friend; the receiver or sender deletes it.
+    match /invites/{id} {
+      allow read: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow delete: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'fromName', 'code', 'mode', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to != request.auth.uid
+        && request.resource.data.code is string && request.resource.data.code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && id == request.resource.data.code + '~' + request.resource.data.to
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() >= 2 && request.resource.data.fromName.size() <= 40
+        && request.resource.data.mode is string && request.resource.data.mode.size() <= 20
+        && request.resource.data.createdAt == request.time
+        && active(request.auth.uid) && active(request.resource.data.to)
+        && (accepted(request.auth.uid, request.resource.data.to) || accepted(request.resource.data.to, request.auth.uid))
+        && exists(/databases/$(database)/documents/multiplayer/$(request.resource.data.code)/players/$(request.auth.uid))
+        && get(/databases/$(database)/documents/multiplayer/$(request.resource.data.code)).data.status == 'lobby';
+    }
     match /friendships/{id} {
       allow read: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
       allow create: if signedIn()

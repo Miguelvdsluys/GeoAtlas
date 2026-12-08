@@ -11,6 +11,7 @@ import { useProgress, liveStreak } from '@/state/progress';
 import { useAuth } from '@/state/auth';
 import { levelFromXp, rankOf } from '@/lib/xp';
 import { Avatar } from '@/components/profile/Look';
+import { InviteBanner } from '@/components/multiplayer/InviteBanner';
 
 export const NAV: { to: string; key: TKey; icon: LucideIcon }[] = [
   { to: '/', key: 'nav.dashboard', icon: LayoutDashboard },
@@ -156,6 +157,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </motion.div>
         </AnimatePresence>
       </main>
+      <InviteBanner />
 
       {/* mobile bottom nav */}
       <nav className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-navy/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('nav.main')}>
