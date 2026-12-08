@@ -96,6 +96,8 @@ describe('multiplayer screens', () => {
         'mixed',
         5,
         atlas.playable,
+        undefined,
+        20,
       ),
     );
     const start = await screen.findByRole('button', {

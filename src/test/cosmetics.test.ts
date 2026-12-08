@@ -58,3 +58,23 @@ describe('profile cosmetics', () => {
     expect(mergeProgress(emptyProgress(), emptyProgress())).not.toHaveProperty('look');
   });
 });
+
+describe('multiplayer history', () => {
+  it('stores each finished match once, counts wins and podiums, and unlocks multiplayer items', async () => {
+    const { useProgress, progressSnapshot } = await import('@/state/progress');
+    useProgress.getState().reset();
+    const m = (code: string, rank: number) => ({ code, ts: Date.now(), mode: 'flags', rank, players: 3, score: 4000, correct: 4, rounds: 5 });
+    for (let i = 0; i < 5; i++) useProgress.getState().addMatch(m(`AAA23${i}`, 1));
+    useProgress.getState().addMatch(m('AAA230', 1));
+    useProgress.getState().addMatch(m('BBB234', 3));
+    const p = progressSnapshot();
+    expect(p.matches).toHaveLength(6);
+    expect(p.counters).toMatchObject({ 'mp:played': 6, 'mp:wins': 5, 'mp:podium': 6 });
+    const ctx = lookCtx(p, atlas);
+    expect(unlocked(COSMETICS.find((c) => c.id === 'trophy')!, ctx)).toBe(true);
+    expect(unlocked(COSMETICS.find((c) => c.id === 'champion')!, ctx)).toBe(false);
+    const merged = mergeProgress(p, { ...emptyProgress(), matches: [m('CCC234', 2)] });
+    expect(merged.matches?.map((x) => x.code)).toContain('CCC234');
+    expect(merged.matches).toHaveLength(7);
+  });
+});

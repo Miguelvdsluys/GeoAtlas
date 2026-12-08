@@ -17,6 +17,7 @@ export const FRAME_STYLE: Record<string, FrameStyle> = {
   flame: { bg: 'conic-gradient(#ffd166, #ff6a3d, #c2185b, #ff6a3d, #ffd166)', spin: true },
   compass: { bg: 'repeating-conic-gradient(#0b1b2b 0 3deg, #e9d8b4 3deg 15deg)' },
   laurel: { bg: grad('#d9f2a5', '#5f9e3f', '#2f5d36', '#a7d08c') },
+  trophy: { bg: 'repeating-conic-gradient(#f4d06f 0 20deg, #c7d1da 20deg 40deg, #c98b5a 40deg 60deg)' },
   rainbow: { bg: 'conic-gradient(#ff5f6d, #ffc371, #f9f871, #5ee7a0, #4fb3ff, #a77bf3, #ff5f6d)', spin: true },
   aurora: { bg: 'conic-gradient(#7af5c8, #5aa9e6, #a77bf3, #f37bd0, #7af5c8)', spin: true },
 };
@@ -32,6 +33,7 @@ export const BANNER_STYLE: Record<string, { bg: string; topo?: boolean }> = {
   night: { bg: `${stars}, linear-gradient(160deg, #050a1c, #1b2550 70%, #3a2f6b)` },
   sunrise: { bg: 'linear-gradient(160deg, #6a7bd1, #ff8f6b 60%, #ffd27a)' },
   aurora: { bg: `${stars}, linear-gradient(160deg, #06141f, #0d3b3a 40%, #2bd1a0 75%, #6b5bd6)` },
+  arena: { bg: 'radial-gradient(circle at 50% 120%, #ff7a59 0, transparent 55%), linear-gradient(135deg, #1b1240, #3d348b 60%, #6b3fa0)' },
   gold: { bg: 'linear-gradient(135deg, #2e2006, #a9792a 45%, #f4d06f 65%, #a9792a)' },
   topo: { bg: 'linear-gradient(135deg, #0b1b2b, #173b4f)', topo: true },
 };

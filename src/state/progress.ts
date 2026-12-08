@@ -24,6 +24,8 @@ export interface QuizRecord {
   mistakes: QuizMistake[];
   daily?: boolean;
 }
+/** One finished live multiplayer match, from your point of view. */
+export interface MatchResult { code: string; ts: number; mode: string; rank: number; players: number; score: number; correct: number; rounds: number }
 export interface DayActivity { xp: number; answers: number; correct: number; ms: number; quizzes: number; minutes: number }
 export interface RecordEntry { value: number; ts: number }
 export interface Goal { id: string; skill: 'cap' | 'flag' | 'loc' | 'shape'; region: string; createdDay: string; deadline: string; completedDay?: string }
@@ -47,6 +49,8 @@ export interface ProgressData {
   levels: Record<string, LevelResult>;
   /** Chosen profile avatar, frame, banner, title and showcased badges (lib/cosmetics). */
   look?: Look;
+  /** The most recent finished multiplayer matches (newest first). */
+  matches?: MatchResult[];
   session: LearnSession | null;
   counters: Record<string, number>;
   updatedAt: number;
@@ -67,6 +71,8 @@ export interface ProgressActions {
   /** Stores an attempt at a level; returns the stored result. */
   setLevel: (id: string, score: number) => LevelResult;
   setLook: (patch: Look) => void;
+  /** Stores a finished multiplayer match once (by room code) and updates the multiplayer counters. */
+  addMatch: (r: MatchResult) => void;
   setSession: (s: LearnSession | null) => void;
   addMinutes: (minutes: number) => void;
   clearMistake: (key: string) => void;
@@ -151,6 +157,14 @@ export const useProgress = create<ProgressData & ProgressActions>()(
         return result;
       },
       setLook: (patch) => set((s) => ({ look: { ...(s.look ?? {}), ...patch }, updatedAt: Date.now() })),
+      addMatch: (r) => set((s) => {
+        if ((s.matches ?? []).some((m) => m.code === r.code)) return {};
+        const c = { ...s.counters };
+        c['mp:played'] = (c['mp:played'] || 0) + 1;
+        if (r.rank === 1 && r.players >= 2) c['mp:wins'] = (c['mp:wins'] || 0) + 1;
+        if (r.rank <= 3 && r.players >= 2) c['mp:podium'] = (c['mp:podium'] || 0) + 1;
+        return { matches: [r, ...(s.matches ?? [])].slice(0, 30), counters: c, updatedAt: Date.now() };
+      }),
       setJourney: (stage, score, passed) => set((s) => {
         const cur = s.journey[stage];
         return { journey: { ...s.journey, [stage]: { best: Math.max(cur?.best ?? 0, score), done: !!cur?.done || passed } }, updatedAt: Date.now() };
@@ -172,8 +186,8 @@ export const useProgress = create<ProgressData & ProgressActions>()(
 
 export function progressSnapshot(): ProgressData {
   const s = useProgress.getState();
-  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, session, counters, updatedAt } = s;
-  return { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(look ? { look } : {}), session, counters, updatedAt };
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, matches, session, counters, updatedAt } = s;
+  return { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(look ? { look } : {}), ...(matches?.length ? { matches } : {}), session, counters, updatedAt };
 }
 
 /** Current streak as displayed: 0 if the last active day is before yesterday. */
@@ -217,6 +231,7 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     mistakes: [...a.mistakes, ...b.mistakes.filter((m) => !a.mistakes.some((x) => x.key === m.key))].slice(0, 150),
     goals: [...goals.values()],
     ...(a.look || b.look ? { look: a.updatedAt >= b.updatedAt ? (a.look ?? b.look) : (b.look ?? a.look) } : {}),
+    ...(a.matches?.length || b.matches?.length ? { matches: [...new Map([...(a.matches ?? []), ...(b.matches ?? [])].map((m) => [m.code, m])).values()].sort((x, y) => y.ts - x.ts).slice(0, 30) } : {}),
     session: a.session ?? b.session,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };

@@ -59,6 +59,7 @@ export async function createMatch(
   totalRounds: number,
   countries: Country[],
   codes?: string[],
+  seconds = 20,
 ): Promise<string> {
   const { db, uid } = await context();
   const n = playerName(name);
@@ -73,7 +74,7 @@ export async function createMatch(
           host: uid,
           mode,
           totalRounds,
-          seconds: 20,
+          seconds,
           playerCount: 1,
           status: 'lobby',
           phase: 'lobby',
@@ -125,7 +126,7 @@ export async function startRematch(
         break; // taken by an unrelated room: try the next code
       }
       try {
-        return await createMatch(name, room.mode, room.totalRounds, countries, [next]);
+        return await createMatch(name, room.mode, room.totalRounds, countries, [next], room.seconds);
       } catch (e) {
         if ((e as Error).message !== 'room-code-taken') throw e; // someone else just created it: look again
       }

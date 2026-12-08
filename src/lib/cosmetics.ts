@@ -14,7 +14,7 @@ export type Kind = 'avatar' | 'frame' | 'banner' | 'title';
 /** What it takes to unlock an item. */
 export type Req =
   | { k: 'free' }
-  | { k: 'level' | 'quizzes' | 'streak' | 'daily' | 'stars' | 'perfect' | 'passport' | 'badges' | 'masters' | 'night' | 'early'; n: number }
+  | { k: 'level' | 'quizzes' | 'streak' | 'daily' | 'stars' | 'perfect' | 'passport' | 'badges' | 'masters' | 'night' | 'early' | 'mpPlayed' | 'mpWins'; n: number }
   | { k: 'ach'; id: string };
 
 export interface Cosmetic { id: string; kind: Kind; req: Req; rarity: Rarity }
@@ -35,6 +35,7 @@ export const AVATAR_STYLE: Record<string, { icon: string; from: string; to: stri
   telescope: { icon: 'Telescope', from: '#4a5d9c', to: '#151e3f' },
   bird: { icon: 'Bird', from: '#f39a6b', to: '#b2473e' },
   rocket: { icon: 'Rocket', from: '#ef6f6c', to: '#5b2a86' },
+  gamepad: { icon: 'Gamepad2', from: '#ff7a59', to: '#3d348b' },
   crown: { icon: 'Crown', from: '#f4d06f', to: '#b07a1f' },
 };
 
@@ -56,6 +57,7 @@ export const COSMETICS: Cosmetic[] = [
   C('avatar', 'telescope', 'epic', { k: 'ach', id: 'mystery-solver' }),
   C('avatar', 'bird', 'epic', { k: 'daily', n: 30 }),
   C('avatar', 'rocket', 'epic', { k: 'level', n: 20 }),
+  C('avatar', 'gamepad', 'rare', { k: 'mpPlayed', n: 10 }),
   C('avatar', 'crown', 'legendary', { k: 'level', n: 30 }),
   // frames
   C('frame', 'none', 'common', free),
@@ -69,6 +71,7 @@ export const COSMETICS: Cosmetic[] = [
   C('frame', 'flame', 'epic', { k: 'streak', n: 30 }),
   C('frame', 'compass', 'epic', { k: 'passport', n: 50 }),
   C('frame', 'laurel', 'epic', { k: 'perfect', n: 25 }),
+  C('frame', 'trophy', 'epic', { k: 'mpWins', n: 5 }),
   C('frame', 'rainbow', 'legendary', { k: 'badges', n: 15 }),
   C('frame', 'aurora', 'legendary', { k: 'masters', n: 5 }),
   // banners
@@ -81,6 +84,7 @@ export const COSMETICS: Cosmetic[] = [
   C('banner', 'night', 'epic', { k: 'night', n: 5 }),
   C('banner', 'sunrise', 'epic', { k: 'early', n: 5 }),
   C('banner', 'aurora', 'epic', { k: 'level', n: 25 }),
+  C('banner', 'arena', 'epic', { k: 'mpPlayed', n: 25 }),
   C('banner', 'gold', 'legendary', { k: 'stars', n: 150 }),
   C('banner', 'topo', 'legendary', { k: 'passport', n: 100 }),
   // titles: one per rank, then titles from badges and habits
@@ -98,6 +102,8 @@ export const COSMETICS: Cosmetic[] = [
   C('title', 'unstoppable', 'epic', { k: 'ach', id: 'streak-30' }),
   C('title', 'walking-atlas', 'epic', { k: 'ach', id: 'name-100' }),
   C('title', 'level-climber', 'epic', { k: 'masters', n: 1 }),
+  C('title', 'challenger', 'rare', { k: 'mpPlayed', n: 5 }),
+  C('title', 'champion', 'epic', { k: 'mpWins', n: 10 }),
   C('title', 'flag-master', 'legendary', { k: 'ach', id: 'flag-master' }),
   C('title', 'capital-hero', 'legendary', { k: 'ach', id: 'capital-expert' }),
   C('title', 'world-wonder', 'legendary', { k: 'ach', id: 'journey-complete' }),
@@ -109,7 +115,7 @@ export const MAX_BADGES = 3;
 /** The numbers every requirement is measured against, computed once per render. */
 export interface LookCtx {
   level: number; quizzes: number; streak: number; daily: number; stars: number; perfect: number; passport: number;
-  badges: number; masters: number; night: number; early: number; achievements: Record<string, number>;
+  badges: number; masters: number; night: number; early: number; mpPlayed: number; mpWins: number; achievements: Record<string, number>;
 }
 export function lookCtx(p: ProgressData, atlas: AtlasData): LookCtx {
   const hours = p.quizzes.map((q) => new Date(q.ts).getHours());
@@ -126,6 +132,8 @@ export function lookCtx(p: ProgressData, atlas: AtlasData): LookCtx {
     masters: levels.filter(([id, r]) => id.endsWith(':10') && r.stars >= 3).length,
     night: Math.max(p.counters['quiz:night'] || 0, hours.filter((h) => h >= 23 || h < 4).length),
     early: Math.max(p.counters['quiz:early'] || 0, hours.filter((h) => h >= 5 && h < 7).length),
+    mpPlayed: p.counters['mp:played'] || 0,
+    mpWins: p.counters['mp:wins'] || 0,
     achievements: p.achievements,
   };
 }

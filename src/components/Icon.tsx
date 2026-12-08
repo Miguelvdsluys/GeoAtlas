@@ -1,13 +1,13 @@
 import {
   Sparkles, Target, Flame, Compass, Flag, Landmark, Route, Globe2, Crosshair, Search, Zap, Keyboard, CalendarCheck, Trophy, Star, Stamp,
   RotateCw, Map, MousePointerClick, MapPin, Shapes, Network, ArrowUpDown, Mountain, Waves, ListOrdered, Crown, Lightbulb, Timer,
-  Plane, Sailboat, Tent, Palmtree, Castle, Telescope, Bird, Rocket, type LucideIcon,
+  Plane, Sailboat, Tent, Palmtree, Castle, Telescope, Bird, Rocket, Gamepad2, type LucideIcon,
 } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
   Sparkles, Target, Flame, Compass, Flag, Landmark, Route, Globe2, Crosshair, Search, Zap, Keyboard, CalendarCheck, Trophy, Star, Stamp,
   RotateCw, Map, MousePointerClick, MapPin, Shapes, Network, ArrowUpDown, Mountain, Waves, ListOrdered, Crown, Lightbulb, Timer,
-  Plane, Sailboat, Tent, Palmtree, Castle, Telescope, Bird, Rocket,
+  Plane, Sailboat, Tent, Palmtree, Castle, Telescope, Bird, Rocket, Gamepad2,
 };
 export function Icon({ name, className, size }: { name: string; className?: string; size?: number }) {
   const C = ICONS[name] ?? Star;
