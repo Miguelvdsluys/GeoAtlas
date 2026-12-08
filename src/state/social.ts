@@ -135,6 +135,8 @@ export async function deleteSocialData() {
     getDocs(query(collection(db, 'friendships'), where('to', '==', uid))),
   ]);
   await Promise.all([...sent.docs, ...received.docs].map((d) => deleteDoc(d.ref)));
+  const invites = await Promise.all(['from', 'to'].map((f) => getDocs(query(collection(db, 'invites'), where(f, '==', uid))).catch(() => null)));
+  await Promise.all(invites.flatMap((q) => q?.docs ?? []).map((d) => deleteDoc(d.ref).catch(() => undefined)));
   await Promise.all(['current', 'detail', 'levels', 'daily', 'look'].map((id) => deleteDoc(doc(db, 'socialProfiles', uid, 'stats', id))));
   await deleteDoc(doc(db, 'socialProfiles', uid));
 }
@@ -154,6 +156,34 @@ export async function sendFriendRequest(code: string) {
 export async function acceptFriendRequest(id: string) {
   const { db } = await context();
   await updateDoc(doc(db, 'friendships', id), { status: 'accepted' });
+}
+/** An invitation from a friend to join a live match. */
+export interface MatchInvite { id: string; from: string; to: string; fromName: string; code: string; mode: string; createdAt: number }
+export const INVITE_TTL = 30 * 60_000;
+/** Invites an accepted friend to the match `code` (you must be in its lobby). */
+export async function sendMatchInvite(code: string, to: string, fromName: string, mode: string) {
+  const { db, uid } = await context();
+  await setDoc(doc(db, 'invites', `${code}~${to}`), { from: uid, to, fromName: fromName.trim().slice(0, 40), code, mode, createdAt: serverTimestamp() });
+}
+export async function deleteMatchInvite(id: string) {
+  const { db } = await context();
+  await deleteDoc(doc(db, 'invites', id)).catch(() => undefined);
+}
+/** Live list of recent invites sent to `uid` (newest first). Returns the unsubscribe function. */
+export function watchMatchInvites(uid: string, onChange: (invites: MatchInvite[]) => void): () => void {
+  let stop = () => {};
+  let alive = true;
+  void socialServices().then(({ db }) => {
+    if (!alive) return;
+    stop = onSnapshot(query(collection(db, 'invites'), where('to', '==', uid)), (snap) => {
+      const now = Date.now();
+      onChange(snap.docs
+        .map((d) => { const v = d.data(); return { id: d.id, from: v.from, to: v.to, fromName: v.fromName, code: v.code, mode: v.mode, createdAt: v.createdAt?.toMillis?.() ?? now } as MatchInvite; })
+        .filter((i) => now - i.createdAt < INVITE_TTL)
+        .sort((a, b) => b.createdAt - a.createdAt));
+    }, () => onChange([]));
+  }).catch(() => onChange([]));
+  return () => { alive = false; stop(); };
 }
 export async function removeFriendship(id: string) {
   const { db } = await context();

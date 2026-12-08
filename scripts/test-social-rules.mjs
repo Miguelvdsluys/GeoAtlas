@@ -331,3 +331,24 @@ test('profile look: owner writes short ids, only accepted friends read it', asyn
   await assertFails(getDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'look')));
   await assertSucceeds(deleteDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'look')));
 });
+test('match invites: only to accepted friends, from a lobby you are in; readable and removable by both', async () => {
+  await seed('accepted');
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const s = ctx.firestore();
+    await setDoc(doc(s, 'multiplayer', 'ABC234'), { host: 'alice', status: 'lobby' });
+    await setDoc(doc(s, 'multiplayer', 'ABC234', 'players', 'alice'), { name: 'Alice' });
+    await setDoc(doc(s, 'multiplayer', 'ABC234', 'players', 'eve'), { name: 'Eve' });
+  });
+  const a = db('alice'), b = db('bob'), e = db('eve');
+  const invite = (from, to, extra = {}) => ({ from, to, fromName: 'Alice', code: 'ABC234', mode: 'flags', createdAt: serverTimestamp(), ...extra });
+  await assertSucceeds(setDoc(doc(a, 'invites', 'ABC234~bob'), invite('alice', 'bob')));
+  await assertFails(setDoc(doc(a, 'invites', 'ABC234~eve'), invite('alice', 'eve'))); // not friends
+  await assertFails(setDoc(doc(e, 'invites', 'ABC234~bob'), invite('eve', 'bob'))); // eve is not bob's friend
+  await assertFails(setDoc(doc(a, 'invites', 'XYZ234~bob'), invite('alice', 'bob', { code: 'XYZ234' }))); // no such room
+  await assertFails(setDoc(doc(a, 'invites', 'other'), invite('alice', 'bob'))); // wrong id
+  await assertFails(setDoc(doc(a, 'invites', 'ABC234~bob'), invite('alice', 'bob', { note: 'hi' })));
+  await assertSucceeds(getDocs(query(collection(b, 'invites'), where('to', '==', 'bob'))));
+  await assertFails(getDocs(query(collection(e, 'invites'), where('to', '==', 'bob'))));
+  await assertFails(deleteDoc(doc(e, 'invites', 'ABC234~bob')));
+  await assertSucceeds(deleteDoc(doc(b, 'invites', 'ABC234~bob')));
+});

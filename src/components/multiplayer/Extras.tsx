@@ -12,6 +12,10 @@ import { COSMETICS, lookCtx, reqProgress } from '@/lib/cosmetics';
 import { Flag, Silhouette } from '@/components/map/Silhouette';
 import { ProgressBar } from '@/components/ui';
 import { Avatar, Banner } from '@/components/profile/Look';
+import { useFriendResults } from '@/components/FriendsBoard';
+import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Check, Send, UserPlus } from 'lucide-react';
 
 export const MODE_ICON: Record<MatchMode, LucideIcon> = {
   mixed: Shuffle, capitals: Landmark, flags: FlagIcon, shapes: Shapes, neighbors: Network, continents: Globe2,
@@ -198,6 +202,45 @@ export function MatchStats() {
           </ol>
         </section>
       </div>
+    </div>
+  );
+}
+
+/** In the lobby: invite friends with one tap; they get a banner with a Join button. */
+export function FriendInvites({ players, invite }: { players: string[]; invite: (uid: string) => Promise<void> }) {
+  const { t } = useT();
+  const { state, friends } = useFriendResults();
+  const [sent, setSent] = useState<Record<string, 'busy' | 'sent' | 'error'>>({});
+  if (state === 'loading') return null;
+  return (
+    <div className="rounded-2xl border border-line p-4">
+      <h3 className="label mb-2 flex items-center gap-1.5"><UserPlus className="h-3.5 w-3.5" />{t('invite.friends')}</h3>
+      {state !== 'ready' || friends.length === 0 ? (
+        <p className="text-sm text-muted">{state === 'ready' ? t('invite.noFriends') : t('friendsBoard.share')}{' '}<Link className="font-semibold text-accent" to="/friends">{t('friendsBoard.toFriends')}</Link></p>
+      ) : (
+        <ul className="space-y-2">
+          {friends.map((f) => {
+            const st = players.includes(f.uid) ? 'joined' : sent[f.uid];
+            return (
+              <li key={f.uid} className="flex items-center gap-3">
+                <Avatar look={f.look} size={32} />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{f.profile?.name}</span>
+                {st === 'joined' ? <span className="flex items-center gap-1 text-xs font-bold text-accent"><Check className="h-3.5 w-3.5" />{t('invite.joined')}</span>
+                  : st === 'sent' ? <span className="text-xs font-semibold text-muted">{t('invite.sent')}</span>
+                  : (
+                    <button className="btn-secondary px-3 py-1.5 text-xs" disabled={st === 'busy'}
+                      onClick={() => {
+                        setSent((s) => ({ ...s, [f.uid]: 'busy' }));
+                        invite(f.uid).then(() => setSent((s) => ({ ...s, [f.uid]: 'sent' }))).catch(() => setSent((s) => ({ ...s, [f.uid]: 'error' })));
+                      }}>
+                      <Send className="h-3.5 w-3.5" />{st === 'error' ? t('invite.retry') : t('invite.send')}
+                    </button>
+                  )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

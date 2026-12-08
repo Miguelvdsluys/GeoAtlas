@@ -17,7 +17,9 @@ import { Modal, PageHeader, Seg } from '@/components/ui';
 import { useAuth } from '@/state/auth';
 import { useProgress } from '@/state/progress';
 import { Flag } from '@/components/map/Silhouette';
-import { MatchStats, ModePicker, Podium, QuestionVisual, shareInvite } from '@/components/multiplayer/Extras';
+import { FriendInvites, MatchStats, ModePicker, Podium, QuestionVisual, shareInvite } from '@/components/multiplayer/Extras';
+import { useFriendResults } from '@/components/FriendsBoard';
+import { sendMatchInvite } from '@/state/social';
 import {
   advanceMatch,
   publishMatchPoints,
@@ -72,17 +74,34 @@ export default function Multiplayer() {
       setSaved('');
     }
   }, [user?.uid]);
+  const challenge = params.get('challenge') || '';
+  const { friends } = useFriendResults();
+  const challengeName = friends.find((f) => f.uid === challenge)?.profile?.name || '';
+  const autoJoined = useRef('');
   useEffect(() => {
     const join = params.get('join')?.toUpperCase();
     if (join && /^[A-HJ-NP-Z2-9]{6}$/.test(join)) {
       setEntry(join);
-      setNotice(t('multi.joinFromLink', { code: join }));
+      setNotice(t(params.get('go') ? 'invite.joining' : 'multi.joinFromLink', { code: join }));
     }
   }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (challenge && challengeName && !code) setNotice(t('invite.challengeNotice', { name: challengeName }));
+  }, [challenge, challengeName]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(timer);
   }, []);
+  // Accepting a friend's invite opens /multiplayer?join=CODE&go=1: join right away with your name.
+  useEffect(() => {
+    const join = params.get('join')?.toUpperCase() || '';
+    if (!params.get('go') || !user || code || name.trim().length < 2 || autoJoined.current === join || !/^[A-HJ-NP-Z2-9]{6}$/.test(join)) return;
+    autoJoined.current = join;
+    void run(async () => {
+      await joinMatch(join, name);
+      remember(join);
+    });
+  }, [params, user?.uid, name, code]); // eslint-disable-line react-hooks/exhaustive-deps
   const remember = (c: string) => {
     setCode(c);
     setSaved(c);
@@ -255,6 +274,10 @@ export default function Multiplayer() {
         Number(speed),
       );
       remember(c);
+      if (challenge) {
+        await sendMatchInvite(c, challenge, name, mode).catch(() => undefined);
+        if (challengeName) setNotice(t('invite.challengeSent', { name: challengeName }));
+      }
     });
   const exit = async () => {
     await leaveMatch(code);
@@ -530,6 +553,10 @@ export default function Multiplayer() {
               </li>
             ))}
           </ul>
+          <FriendInvites
+            players={data.players.map((p) => p.uid)}
+            invite={(uid) => sendMatchInvite(code, uid, me?.name || name, room.mode)}
+          />
           <div className="flex flex-wrap gap-3">
             {me && !host && (
               <button
