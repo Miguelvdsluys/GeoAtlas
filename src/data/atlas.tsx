@@ -13,6 +13,7 @@ async function getJSON<T>(p: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+import { FEATURE_COUNTRY_FIX } from '@/lib/quiz/features';
 export function buildAtlas(
   raw: { meta: AtlasMeta; countries: Country[] },
   topo: Topology<{ countries: GeometryCollection }>,
@@ -31,7 +32,10 @@ export function buildAtlas(
     if (!c.latlng) c.latlng = [c.centroid[1], c.centroid[0]];
     if (!c.bounds) c.bounds = [[c.centroid[0], c.centroid[1]], [c.centroid[0], c.centroid[1]]];
     if (c.sovereign === undefined) c.sovereign = false;
+    // the Dutch government has used Eswatini since 2018
+    if (c.id === 'SWZ' && c.name.nl === 'Swaziland') { c.name = { ...c.name, nl: 'Eswatini' }; if (!c.alt.includes('Swaziland')) c.alt = [...c.alt, 'Swaziland']; }
   }
+  for (const f of features) if (FEATURE_COUNTRY_FIX[f.id]) f.countries = FEATURE_COUNTRY_FIX[f.id];
   const byId = new Map(raw.countries.map((c) => [c.id, c]));
   return {
     meta: raw.meta,

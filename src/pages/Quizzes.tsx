@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Play, Trophy, Search, Star, Lock } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
+import { fmtDuration } from '@/components/quiz/LevelOutcome';
 import { useT } from '@/i18n';
 import { useProgress, recordKey } from '@/state/progress';
 import { Icon } from '@/components/Icon';
@@ -14,7 +15,7 @@ import { MODE_META, type GameMode, type InputMode, type QuizConfig, type QuizMod
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
 export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
-import { levelConfig, levelsFor, levelUnlocked, modeStars, type LevelMode } from '@/lib/levels';
+import { levelConfig, levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds } from '@/lib/levels';
 
 export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania', 'weak', 'custom'];
 const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adaptive'];
@@ -213,7 +214,8 @@ function LevelPicker({ mode, onStart }: { mode: LevelMode; onStart: (c: QuizConf
                 </span>
                 <span className="text-xs font-semibold">{levelPlace(d)}</span>
                 <span className="text-[11px] text-muted">{t(`diff.${d.tier}` as never)}{d.master ? ` · ${t('levels.master')}` : ''}</span>
-                {res && <span className="text-[11px] font-semibold text-accent">{t('levels.best', { pct: Math.round(res.best * 100) })}</span>}
+                <span className="text-[11px] text-muted">{t('levels.need', { n: levelNeeds(d)[0], total: d.count })}</span>
+                {res && <span className="text-[11px] font-semibold text-accent">{t('levels.bestCount', { n: Math.round(res.best * d.count), total: d.count })}{res.ms ? ` · ${fmtDuration(res.ms)}` : ''}</span>}
               </button>
             </li>
           );

@@ -3,12 +3,13 @@ import type { T } from '@/i18n';
 import type { Geometry } from 'geojson';
 import { countryMastery, itemKey, priority, type ItemStat } from '@/lib/srs';
 import { pick, sample, shuffle, weightedPick, type RNG } from '@/lib/random';
-import { shortestBorderPath, mainClimateGroup } from '@/lib/geo';
+import { shortestBorderPath, mainClimateGroup, distanceKm, distanceToGeometry } from '@/lib/geo';
 import { dailyTheme } from './daily';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
 import type {
   BorderQ, ChoiceQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, Option, OrderQ, Question, QuizConfig, QuizModeId, TypeQ,
 } from './types';
+import { FAMOUS_FEATURES, featureKindLabel, featurePhrase, goodFeatureName } from './features';
 
 export interface GenContext {
   atlas: AtlasData;
@@ -83,7 +84,8 @@ export function quizPool(atlas: AtlasData, cfg: QuizConfig, items: Record<string
   return sorted.slice(0, Math.max(Math.min(12, sorted.length), Math.round(sorted.length * frac)));
 }
 
-export const optionCount = (cfg: QuizConfig) => ({ beginner: 3, medium: 4, advanced: 5, expert: 6, adaptive: 4 }[cfg.difficulty]);
+/** Always at least four answers to choose from; harder levels add more. */
+export const optionCount = (cfg: QuizConfig) => ({ beginner: 4, medium: 4, advanced: 5, expert: 6, adaptive: 4 }[cfg.difficulty]);
 export const useTyping = (cfg: QuizConfig) => cfg.input === 'type';
 
 /** Choose a subject country, avoiding repeats; adaptive mode prefers weak/due items for that skill. */
@@ -242,7 +244,8 @@ const silhouettes: Gen = (ctx, pool) => {
   const { tx, cfg, rng } = ctx;
   const c = chooseCountry(ctx, pool, 'shape', (x) => (x.area ?? 0) > 300 || cfg.difficulty === 'expert');
   if (!c) return null;
-  const rotated = cfg.variant === 'rotated' || (cfg.difficulty === 'expert' && rng() < 0.5);
+  // only the "rotated" variant turns the shape, so every question matches the chosen category
+  const rotated = cfg.variant === 'rotated';
   return choiceOrType(ctx, {
     id: nid('shape'), skill: 'shape', items: [itemKey('shape', c.id)], prompt: { type: 'silhouette', id: c.id, rotate: rotated ? Math.round(45 + rng() * 270) : 0 },
     title: rotated ? tx.t('q.shapeRotated') : tx.t('q.shape'), hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }),
@@ -263,22 +266,44 @@ const neighbors: Gen = (ctx, pool) => {
   return q;
 };
 
+/**
+ * Features to ask about: on beginner level only famous ones, on medium also other big ones, and from advanced on
+ * everything up to `maxRank`. Never features with an abbreviated or technical name.
+ */
 function featureTargets(ctx: GenContext, pool: Country[], kinds: PhysFeature['kind'][], maxRank: number): PhysFeature[] {
   const ids = new Set(pool.map((c) => c.id));
   const world = ctx.cfg.region === 'world';
-  return ctx.atlas.features.filter((f) => kinds.includes(f.kind) && (f.rank ?? 9) <= maxRank && (world || f.countries.some((c) => ids.has(c))));
+  const all = ctx.atlas.features.filter((f) => kinds.includes(f.kind) && (world || f.countries.some((c) => ids.has(c))) && goodFeatureName(f));
+  const famous = all.filter((f) => FAMOUS_FEATURES.has(f.id));
+  const d = ctx.cfg.difficulty;
+  if (d === 'beginner' && famous.length >= 4) return famous;
+  if (d === 'beginner' || d === 'medium') {
+    const known = all.filter((f) => FAMOUS_FEATURES.has(f.id) || (f.rank ?? 9) <= Math.min(maxRank, 3));
+    if (known.length >= 4) return known;
+  }
+  return all.filter((f) => FAMOUS_FEATURES.has(f.id) || (f.rank ?? 9) <= maxRank);
 }
+/** Countries of a feature that lie close to its label point: the nearest one and any within 200 km of it. */
+function nearFeature(atlas: AtlasData, cs: Country[], at: [number, number]): Country[] {
+  const ds = cs.map((c) => { const g = atlas.shapeById.get(c.id)?.geometry; return { c, d: g ? distanceToGeometry(at, g) : Infinity }; });
+  const min = Math.min(...ds.map((x) => x.d));
+  return ds.filter((x) => x.d <= Math.min(min + 200, 700)).map((x) => x.c);
+}
+/** "het meer Titicaca", "de Noordzee" … */
+const featureName = (tx: T, f: PhysFeature) => featurePhrase(tx.lang, f, tx.fname(f), tx.kind(featureKindLabel(f)));
 
 const pinpoint: Gen = (ctx, pool) => {
   const { tx, cfg, rng, atlas } = ctx;
   const variant = cfg.variant === 'mixed' || cfg.variant === 'default' ? pick(['cities', 'cities', 'capitals', 'peaks', 'lakes', 'rivers', 'islands'], rng) : cfg.variant;
   const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
   if (variant === 'cities' || variant === 'capitals') {
-    const minPop = variant === 'capitals' ? 0 : hard ? 300000 : 1000000;
+    const minPop = variant === 'capitals' ? 0 : hard ? 300000 : cfg.difficulty === 'beginner' ? 2000000 : 1000000;
+    // easier levels: only the biggest cities of a country (Karachi and Lahore, not Faisalabad)
+    const topN = hard ? 99 : cfg.difficulty === 'beginner' ? 2 : 4;
     // capitals come from the official capital list (every country has one); cities from Natural Earth populated places
     const cities = variant === 'capitals'
       ? pool.flatMap((c) => c.capitals.map((cap) => ({ c, x: { name: tx.capital(cap), lat: cap.lat, lng: cap.lng, pop: c.cities.find((ci) => ci.cap)?.pop ?? 0 } })))
-      : pool.flatMap((c) => c.cities.filter((x) => x.pop >= minPop).map((x) => ({ c, x })));
+      : pool.flatMap((c) => c.cities.slice().sort((p, q) => q.pop - p.pop).slice(0, topN).filter((x) => x.pop >= minPop).map((x) => ({ c, x })));
     const placeKey = (x: { lat: number; lng: number }) => `pin:${Math.round(x.lat * 4)}:${Math.round(x.lng * 4)}`;
     const cands = cities.filter(({ x }) => !ctx.used.has(placeKey(x)));
     if (!cands.length) return null;
@@ -296,8 +321,8 @@ const pinpoint: Gen = (ctx, pool) => {
   const kinds: Record<string, PhysFeature['kind'][]> = { peaks: ['peak'], lakes: ['lake'], rivers: ['river'], islands: ['island', 'islands'] };
   const maxRank = hard ? 7 : 4;
   let feats = featureTargets(ctx, pool, kinds[variant] ?? ['peak'], variant === 'peaks' ? 9 : maxRank);
-  if (variant === 'peaks') feats = feats.filter((f) => (f.elevation ?? 0) > (hard ? 2500 : 4000));
-  if (variant === 'lakes') feats = feats.filter((f) => (f.areaKm2 ?? 0) > (hard ? 800 : 4000));
+  if (variant === 'peaks') feats = feats.filter((f) => FAMOUS_FEATURES.has(f.id) || (f.elevation ?? 0) > (hard ? 2500 : 4000));
+  if (variant === 'lakes') feats = feats.filter((f) => FAMOUS_FEATURES.has(f.id) || (f.areaKm2 ?? 0) > (hard ? 800 : 4000));
   feats = feats.filter((f) => !ctx.used.has(`pin:${f.id}`) && (f.point || variant === 'peaks' || ctx.physGeoms?.has(f.id)));
   if (!feats.length) return null;
   const f = pick(feats, rng);
@@ -305,10 +330,10 @@ const pinpoint: Gen = (ctx, pool) => {
   const cs = f.countries.map((id) => tx.name(atlas.byId.get(id))).filter(Boolean).join(', ');
   const q: MapPointQ = {
     id: nid('pin'), kind: 'map-point', skill: 'pin', items: [`pin:${f.id}`],
-    title: tx.t('q.pinFeature', { kind: tx.kind(f.kind), name: tx.fname(f) }),
+    title: tx.t('q.pinFeature', { thing: featureName(tx, f) }),
     target: { lng: f.lng, lat: f.lat, featureId: f.point || f.kind === 'peak' ? undefined : f.id, name: tx.fname(f) },
     tolerance: f.kind === 'river' ? 60 : 40, pointScore: true, hint: cs ? tx.t('q.hint.inCountry', { country: cs }) : undefined,
-    explain: tx.t('q.explain.feature', { name: tx.fname(f), kind: tx.kind(f.kind), countries: cs || '—' }) + (f.elevation ? ` (${tx.num(f.elevation)} m)` : ''),
+    explain: tx.t('q.explain.feature', { name: tx.fname(f), kind: tx.kind(featureKindLabel(f)), countries: cs || '—' }) + (f.elevation ? ` (${tx.num(f.elevation)} m)` : ''),
   };
   return q;
 };
@@ -412,30 +437,35 @@ const physical: Gen = (ctx, pool) => {
   }
   const ids = new Set(pool.map((c) => c.id));
   const feats = featureTargets(ctx, pool, PHYS_KINDS[topic] ?? ['river'], hard ? 6 : topic === 'rivers' ? 3 : 4)
-    .filter((f) => f.countries.length > 0 && !ctx.used.has(`phys:${f.id}`) && (f.kind !== 'peak' || (f.elevation ?? 0) > 3500));
+    .filter((f) => f.countries.length > 0 && !ctx.used.has(`phys:${f.id}`) && (FAMOUS_FEATURES.has(f.id) || f.kind !== 'peak' || (f.elevation ?? 0) > 3500)
+      && (FAMOUS_FEATURES.has(f.id) || f.kind !== 'lake' || (f.areaKm2 ?? 0) > (hard ? 300 : 1000)));
   if (!feats.length) return null;
   const f = pick(feats, rng);
   ctx.used.add(`phys:${f.id}`);
   const fn = tx.fname(f);
   const cs = f.countries.map((id) => atlas.byId.get(id)).filter((c): c is Country => !!c && c.sovereign);
-  const explain = tx.t('q.explain.feature', { name: fn, kind: tx.kind(f.kind), countries: cs.map((c) => tx.name(c)).join(', ') || '—' });
+  const explain = tx.t('q.explain.feature', { name: fn, kind: tx.kind(featureKindLabel(f)), countries: cs.map((c) => tx.name(c)).join(', ') || '—' });
   const clickable = !f.point && f.kind !== 'peak' && ctx.physGeoms?.has(f.id);
   // Half the time (when possible) answer on the map
   if (clickable && rng() < 0.5) {
     const q: MapPointQ = {
-      id: nid('physclick'), kind: 'map-point', skill: 'phys', items: [`phys:${f.id}`], title: tx.t('q.physClick', { kind: tx.kind(f.kind), name: fn }),
+      id: nid('physclick'), kind: 'map-point', skill: 'phys', items: [`phys:${f.id}`], title: tx.t('q.physClick', { thing: featureName(tx, f) }),
       target: { lng: f.lng, lat: f.lat, featureId: f.id, name: fn }, tolerance: f.kind === 'river' ? 120 : f.kind === 'strait' ? 150 : 80, pointScore: false, explain,
       hint: cs[0] ? tx.t('q.hint.near', { country: tx.name(cs[0]) }) : undefined,
     };
     return q;
   }
-  if (!cs.length) return null;
-  const correct = pick(cs.filter((c) => ids.has(c.id) || cfg.region === 'world').length ? cs.filter((c) => ids.has(c.id) || cfg.region === 'world') : cs, rng);
+  // Natural Earth links some features to countries that are merely nearby (Belgium for the Channel): only accept
+  // countries that really lie at the feature (rivers are checked along their whole course in the data already)
+  const sure = f.kind === 'river' ? cs : nearFeature(atlas, cs, [f.lng, f.lat]);
+  if (!sure.length) return null;
+  const local = sure.filter((c) => ids.has(c.id) || cfg.region === 'world');
+  const correct = pick(local.length ? local : sure, rng);
   const ds = distractors(ctx, correct, optionCount(cfg) - 1, (x) => !f.countries.includes(x.id));
   const titleKey = f.kind === 'river' ? 'q.physRiver' : ['sea', 'gulf', 'bay', 'ocean', 'strait'].includes(f.kind) ? 'q.physSea' : 'q.physIn';
   const q: ChoiceQ = {
     id: nid('phys'), kind: 'choice', skill: 'phys', items: [`phys:${f.id}`], prompt: { type: 'feature', featureId: f.id, lng: f.lng, lat: f.lat },
-    title: tx.t(titleKey as never, { name: fn, kind: tx.kind(f.kind) }), options: shuffle([correct, ...ds], rng).map((c) => countryOption(tx, c)), answer: correct.id,
+    title: tx.t(titleKey as never, { name: fn, thing: featureName(tx, f) }), options: shuffle([correct, ...ds], rng).map((c) => countryOption(tx, c)), answer: correct.id,
     optionStyle: 'country', explain,
   };
   return q;
@@ -529,6 +559,9 @@ function yearOptions(year: number, n: number, rng: RNG, spread: number, max = ne
   }
   return [...out];
 }
+/** Languages most people know, as wrong answers on the easier levels. */
+const WORLD_LANGUAGES = ['eng', 'fra', 'spa', 'por', 'deu', 'ita', 'nld', 'rus', 'ara', 'zho', 'jpn', 'kor', 'hin', 'tur', 'swe', 'pol', 'ell', 'fas', 'swa', 'tha', 'vie', 'ind', 'ukr', 'heb'];
+const SIGN_LANG = /sign/i;
 const currencyName = (tx: T, code: string, fallback: string) => {
   try { return new Intl.DisplayNames([tx.locale], { type: 'currency' }).of(code) || fallback; } catch { return fallback; }
 };
@@ -588,14 +621,21 @@ const trivia: Gen = (ctx, pool) => {
       const c = chooseCountry(ctx, pool, 'triv-lang', (x) => x.languages.length >= 1 && x.languages.length <= 3);
       if (!c) return null;
       const own = new Set(c.languages.map((l) => l.code));
-      const right = pick(c.languages, rng);
-      const others = new Map<string, string>();
-      for (const x of shuffle(atlas.playable.filter((x) => x.continent !== c.continent), rng)) {
-        for (const l of x.languages) if (!own.has(l.code) && !others.has(l.code)) others.set(l.code, tx.language(l.code, l.en));
-        if (others.size >= 30) break;
-      }
+      // ask for the country's own language (Uzbek for Uzbekistan), not a shared one like Russian or English
+      const spread = (code: string) => atlas.playable.filter((x) => x.languages.some((l) => l.code === code)).length;
+      const right = c.languages.slice().sort((a, b) => spread(a.code) - spread(b.code))[0];
       const rightLabel = tx.language(right.code, right.en);
-      const wrong = shuffle([...others.entries()].filter(([, v]) => v !== rightLabel), rng).slice(0, n - 1);
+      // wrong answers: well-known languages on easy levels, languages of the same part of the world on hard ones
+      const hardLang = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
+      const others = new Map<string, string>();
+      const from = hardLang ? shuffle(atlas.playable.filter((x) => x.continent === c.continent && x.id !== c.id), rng) : [];
+      for (const x of from) for (const l of x.languages) if (!own.has(l.code) && !others.has(l.code) && !SIGN_LANG.test(l.en)) others.set(l.code, tx.language(l.code, l.en));
+      for (const code of shuffle(WORLD_LANGUAGES, rng)) {
+        if (others.size >= n + 4) break;
+        const label = tx.language(code, code);
+        if (!own.has(code) && !others.has(code) && label !== code) others.set(code, label);
+      }
+      const wrong = [...others.entries()].filter(([, v]) => v !== rightLabel).slice(0, n - 1);
       if (wrong.length < n - 1) return null;
       return {
         ...base('lang', c), prompt: { type: 'flag', code: c.cca2 }, title: tx.t('q.trivia.language', { country: tx.name(c) }), answer: right.code, optionStyle: 'text',
@@ -617,14 +657,25 @@ const trivia: Gen = (ctx, pool) => {
       const c = chooseCountry(ctx, pool, 'triv-city', (x) => !!LARGEST_CITY[x.id]);
       if (!c) return null;
       const big = LARGEST_CITY[c.id];
-      const right = (tx.lang === 'nl' && big.nl) || big.en;
+      const bigCity = c.cities.find((ci) => ci.name === big.en || ci.nl === big.nl);
+      const right = (tx.lang === 'nl' && big.nl) || (bigCity ? tx.city(bigCity) : big.en);
       const cap = c.capitals[0] ? tx.capital(c.capitals[0]) : '';
       const names = new Set([right.toLowerCase()]);
+      // places already among the options: another spelling of the same city (Istanbul/Istanboel, Delhi/New Delhi) is skipped
+      const taken: [number, number][] = [];
+      if (bigCity) taken.push([bigCity.lng, bigCity.lat]);
+      if (c.capitals[0]) taken.push([c.capitals[0].lng, c.capitals[0].lat]);
       const opts = [{ id: 'right', label: right }];
-      const add = (label: string) => { if (label && !names.has(label.toLowerCase()) && !label.toLowerCase().startsWith(right.toLowerCase())) { names.add(label.toLowerCase()); opts.push({ id: `o${opts.length}`, label }); } };
+      const add = (label: string, at?: [number, number]) => {
+        if (!label || names.has(label.toLowerCase()) || label.toLowerCase().startsWith(right.toLowerCase())) return;
+        if (at && taken.some((p) => distanceKm(p, at) < 40)) return;
+        names.add(label.toLowerCase());
+        if (at) taken.push(at);
+        opts.push({ id: `o${opts.length}`, label });
+      };
       add(cap);
-      for (const ci of c.cities) { if (opts.length >= n) break; add(tx.city(ci)); }
-      if (opts.length < 3) return null;
+      for (const ci of c.cities) { if (opts.length >= n) break; add(tx.city(ci), [ci.lng, ci.lat]); }
+      if (opts.length < Math.min(n, 4)) return null;
       return {
         ...base('city', c), prompt: { type: 'flag', code: c.cca2 }, title: tx.t('q.trivia.largestCity', { country: tx.name(c) }), answer: 'right', optionStyle: 'text',
         options: shuffle(opts.slice(0, n), rng), explain: tx.t('q.explain.largestCity', { country: tx.name(c), city: right, capital: cap }),
