@@ -61,6 +61,8 @@ function errCode(e: unknown): string {
 }
 
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
+/** The progress text this device last wrote to (or read from) the cloud, per account. */
+let lastCloud: { uid: string; progress: string } | null = null;
 let unsubProgress: (() => void) | null = null;
 
 export const useAuth = create<AuthState>((set, get) => ({
@@ -191,6 +193,7 @@ export const useAuth = create<AuthState>((set, get) => ({
         if (data.progress) {
           const remote = JSON.parse(data.progress) as ProgressData;
           useProgress.getState().replace(mergeProgress(progressSnapshot(), remote));
+          lastCloud = { uid: u.uid, progress: data.progress };
         }
         if (data.settings) useSettings.getState().set(data.settings as never);
       }
@@ -205,14 +208,28 @@ async function push() {
   try {
     useAuth.setState({ sync: 'syncing' });
     const { db } = await fb();
-    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore/lite');
+    const { doc, runTransaction, serverTimestamp } = await import('firebase/firestore/lite');
     const { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp } = useSettings.getState();
-    // stored as a JSON string to stay well within Firestore's field/nesting limits
-    await setDoc(doc(db, 'users', u.uid), {
-      progress: compactForSync(progressSnapshot()),
-      settings: { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp },
-      updatedAt: serverTimestamp(), email: u.email ?? null,
+    const ref = doc(db, 'users', u.uid);
+    let fromCloud: ProgressData | null = null;
+    let progress = '';
+    await runTransaction(db, async (tx) => {
+      // Another device may have saved since we last synced: merge its progress instead of overwriting it.
+      const remote = (await tx.get(ref)).data()?.progress as string | undefined;
+      const local = progressSnapshot();
+      const changed = !!remote && (lastCloud?.uid !== u.uid || lastCloud.progress !== remote);
+      fromCloud = changed ? (JSON.parse(remote) as ProgressData) : null;
+      // stored as a JSON string to stay well within Firestore's field/nesting limits
+      progress = compactForSync(fromCloud ? mergeProgress(local, fromCloud) : local);
+      tx.set(ref, {
+        progress,
+        settings: { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp },
+        updatedAt: serverTimestamp(), email: u.email ?? null,
+      });
     });
+    lastCloud = { uid: u.uid, progress };
+    // merge with the current local state: answers given while saving are kept too
+    if (fromCloud) useProgress.getState().replace(mergeProgress(progressSnapshot(), fromCloud));
     useAuth.setState({ sync: 'synced', lastSync: Date.now(), error: null });
     // Social sharing is opt-in and must never prevent private progress syncing.
     void import('./social').then(m => m.publishSocialStats()).catch(() => {});
