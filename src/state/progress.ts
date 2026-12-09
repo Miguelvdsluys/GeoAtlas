@@ -209,8 +209,12 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     const cur = activity[k];
     activity[k] = cur ? { xp: Math.max(cur.xp, v.xp), answers: Math.max(cur.answers, v.answers), correct: Math.max(cur.correct, v.correct), ms: Math.max(cur.ms, v.ms), quizzes: Math.max(cur.quizzes, v.quizzes), minutes: Math.max(cur.minutes, v.minutes) } : v;
   }
+  // The same quiz can come back from the cloud copy with its mistakes trimmed (compactForSync): keep the fullest copy.
   const quizMap = new Map<string, QuizRecord>();
-  for (const q of [...a.quizzes, ...b.quizzes]) quizMap.set(q.id, q);
+  for (const q of [...a.quizzes, ...b.quizzes]) {
+    const cur = quizMap.get(q.id);
+    if (!cur || q.mistakes.length > cur.mistakes.length) quizMap.set(q.id, q);
+  }
   const records: Record<string, RecordEntry> = { ...a.records };
   for (const [k, v] of Object.entries(b.records)) if (!records[k] || v.value > records[k].value) records[k] = v;
   const counters: Record<string, number> = { ...a.counters };
