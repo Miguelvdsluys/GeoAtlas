@@ -23,6 +23,8 @@ export interface QuizConfig {
   daily?: string; // day key when this is a daily challenge
   journey?: string; // learning journey stage id
   level?: string; // level id (`${mode}:${n}`), see lib/levels
+  /** Only the N best-known countries of the region (used by levels to grow from easy to hard). */
+  poolSize?: number;
   /** preset item ids for "practise these" flows */
   focusIds?: string[];
 }

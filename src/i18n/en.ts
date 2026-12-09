@@ -681,4 +681,12 @@ export const en: Dict = {
   'invite.challengeNotice': 'Pick a game mode and create a room: {name} gets an invitation right away.',
   'invite.challengeSent': '{name} has been invited. Wait for your friend to join, then start the match.',
   'invite.joining': 'Joining match {code}…',
+  'levels.top': '{n} best known',
+  'multi.mode.map': 'Map duel',
+  'multi.modeDesc.map': 'Drop a pin on the map: who gets closest?',
+  'multi.closest': '{name} got closest',
+  'multi.noPin': 'no pin',
+  'multi.pinResult': 'Your pin: {km} km off · {points} points',
+  'multi.pinMissed': 'You did not place a pin.',
+  'multi.pinHint': 'Tap the map and confirm your pin.',
 };

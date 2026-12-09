@@ -9,6 +9,7 @@ import { review } from '@/lib/srs';
 import { useProgress, mergeProgress, emptyProgress, liveStreak, progressSnapshot } from '@/state/progress';
 import { newlyUnlocked } from '@/lib/achievements';
 import { addDays, dayKey } from '@/lib/random';
+import { LEVEL_MODES, levelConfig, levelsFor } from '@/lib/levels';
 
 const atlas = loadTestAtlas();
 const physGeoms = loadPhysGeoms();
@@ -232,5 +233,25 @@ describe('against the clock quiz', () => {
     const qs = generate(cfgOf('blitz', { gameMode: 'time-attack', input: 'auto' }), 30, 'blitz');
     expect(qs.length).toBe(30);
     for (const q of qs) expect(q.kind).toBe('choice');
+  });
+});
+
+describe('level difficulty', () => {
+  it('starts with only famous countries and widens the pool level by level', () => {
+    const sizes = levelsFor('flags').map((d) => quizPool(atlas, levelConfig(d), {}).length);
+    expect(sizes[0]).toBeLessThanOrEqual(20);
+    expect(sizes.at(-1)).toBeGreaterThan(150);
+    const first = new Set(quizPool(atlas, levelConfig(levelsFor('flags')[0]), {}).map((c) => c.id));
+    for (const id of ['USA', 'FRA', 'DEU', 'BRA', 'JPN', 'CHN']) expect(first.has(id)).toBe(true);
+    for (const id of ['TUV', 'NRU', 'COM', 'BTN', 'PAK', 'TZA']) expect(first.has(id)).toBe(false);
+  });
+
+  it('can generate questions for every level of every quiz type', () => {
+    for (const m of LEVEL_MODES) {
+      for (const d of levelsFor(m)) {
+        const qs = generate(levelConfig(d), 3, d.id);
+        expect(qs.length, d.id).toBeGreaterThan(0);
+      }
+    }
   });
 });

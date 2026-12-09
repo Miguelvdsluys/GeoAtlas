@@ -23,8 +23,24 @@ export interface GenContext {
 }
 
 // ------------------------------------------------------------------------------------ pools
+/**
+ * Countries most people know (big economies, popular holiday destinations, frequently in the news). Size alone puts
+ * Mongolia or Chad ahead of the Netherlands or Greece; this list keeps the first levels about familiar countries.
+ */
+const WELL_KNOWN = new Set([
+  'USA', 'CAN', 'MEX', 'BRA', 'ARG', 'CHL', 'PER', 'COL', 'CUB', 'JAM', 'GBR', 'FRA', 'DEU', 'ITA', 'ESP', 'PRT', 'NLD', 'BEL',
+  'CHE', 'AUT', 'SWE', 'NOR', 'DNK', 'FIN', 'ISL', 'IRL', 'POL', 'GRC', 'TUR', 'RUS', 'UKR', 'CZE', 'HUN', 'HRV', 'CHN', 'JPN',
+  'KOR', 'IND', 'THA', 'IDN', 'VNM', 'PHL', 'SAU', 'ARE', 'ISR', 'IRN', 'PAK', 'AUS', 'NZL', 'EGY', 'ZAF', 'MAR', 'KEN', 'NGA',
+  'ETH', 'TZA', 'GHA', 'SEN', 'TUN', 'MDG',
+]);
+/** The countries nearly everyone can place: the first level is about these. */
+const ICONIC = new Set([
+  'USA', 'CAN', 'MEX', 'BRA', 'ARG', 'GBR', 'FRA', 'DEU', 'ITA', 'ESP', 'NLD', 'RUS', 'CHN', 'JPN', 'IND', 'AUS', 'EGY', 'ZAF',
+  'TUR', 'GRC',
+]);
 export function fame(c: Country): number {
-  return 0.55 * Math.log10(Math.max(1, c.population?.value ?? 1)) + 0.45 * Math.log10(Math.max(1, c.area ?? 1));
+  return 0.55 * Math.log10(Math.max(1, c.population?.value ?? 1)) + 0.45 * Math.log10(Math.max(1, c.area ?? 1))
+    + (WELL_KNOWN.has(c.id) ? 3 : 0) + (ICONIC.has(c.id) ? 3 : 0);
 }
 
 export function regionPool(atlas: AtlasData, cfg: Pick<QuizConfig, 'region' | 'customIds'>, items: Record<string, ItemStat> = {}): Country[] {
@@ -62,6 +78,7 @@ export function quizPool(atlas: AtlasData, cfg: QuizConfig, items: Record<string
   }
   if (cfg.region === 'custom' || cfg.region === 'weak' || cfg.focusIds?.length) return pool;
   const sorted = pool.slice().sort((a, b) => fame(b) - fame(a));
+  if (cfg.poolSize) return sorted.slice(0, Math.max(Math.min(8, sorted.length), cfg.poolSize));
   const frac = { beginner: 0.4, medium: 0.75, advanced: 1, expert: 1, adaptive: 1 }[cfg.difficulty];
   return sorted.slice(0, Math.max(Math.min(12, sorted.length), Math.round(sorted.length * frac)));
 }

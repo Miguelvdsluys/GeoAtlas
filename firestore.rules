@@ -151,7 +151,7 @@ service cloud.firestore {
       allow create: if signedIn() && code.matches('^[A-HJ-NP-Z2-9]{6}$')
         && request.resource.data.keys().hasOnly(['host','mode','totalRounds','seconds','playerCount','status','phase','round','createdAt','updatedAt'])
         && request.resource.data.host == request.auth.uid
-        && request.resource.data.mode in ['capitals','flags','neighbors','continents','population','area','shapes','flag-pick','capital-country','currencies','domains','odd-one-out','landlocked','highest','mixed']
+        && request.resource.data.mode in ['capitals','flags','neighbors','continents','population','area','shapes','flag-pick','capital-country','currencies','domains','odd-one-out','landlocked','highest','map','mixed']
         && request.resource.data.totalRounds in [5,10,15]
         && request.resource.data.seconds in [10,20,30] && request.resource.data.playerCount == 1
         && request.resource.data.status == 'lobby' && request.resource.data.phase == 'lobby' && request.resource.data.round == -1
@@ -206,13 +206,23 @@ service cloud.firestore {
         allow read: if host();
         allow create: if signedIn() && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.host == request.auth.uid
           && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.status == 'lobby'
-          && request.resource.data.keys().hasOnly(['kind','country','flag','prompt','options','correct'])
-          && request.resource.data.kind in ['capitals','flags','neighbors','continents','population','area','shapes','flag-pick','capital-country','currencies','domains','odd-one-out','landlocked','highest']
+          && request.resource.data.keys().hasOnly(['kind','country','flag','prompt','options','correct','target'])
+          && request.resource.data.kind in ['capitals','flags','neighbors','continents','population','area','shapes','flag-pick','capital-country','currencies','domains','odd-one-out','landlocked','highest','map']
           && request.resource.data.country is string && request.resource.data.flag is string
           && request.resource.data.prompt.keys().hasOnly(['nl','en'])
           && request.resource.data.prompt.nl is string && request.resource.data.prompt.en is string
-          && request.resource.data.options is list && request.resource.data.options.size() == 4
-          && request.resource.data.correct is int && request.resource.data.correct >= 0 && request.resource.data.correct < 4;
+          && request.resource.data.options is list && request.resource.data.correct is int
+          && (request.resource.data.kind == 'map'
+            // map questions are answered with a pin: the secret target replaces the options
+            ? request.resource.data.options.size() == 0 && request.resource.data.correct == 0 && validTarget(request.resource.data.target)
+            : request.resource.data.options.size() == 4 && request.resource.data.correct >= 0 && request.resource.data.correct < 4
+              && !('target' in request.resource.data));
+        function validTarget(t) {
+          return t is map && t.keys().hasOnly(['lat','lng','cos','name']) && t.keys().hasAll(['lat','lng','cos','name'])
+            && t.lat is number && t.lat >= -90 && t.lat <= 90 && t.lng is number && t.lng >= -180 && t.lng <= 180
+            && t.cos is number && t.cos >= 0 && t.cos <= 1
+            && t.name.keys().hasOnly(['nl','en']) && t.name.nl is string && t.name.en is string;
+        }
       }
       match /rounds/{index} {
         function question() { return get(/databases/$(database)/documents/multiplayer/$(code)/questions/$(index)).data; }
@@ -229,14 +239,25 @@ service cloud.firestore {
         allow update: if host() && room().phase == 'question' && index == string(room().round)
           && resource.data.correct == null && request.resource.data.correct == question().correct
           && request.resource.data.revealedAt == request.time
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['correct','revealedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['correct','revealedAt','target'])
+          && request.resource.data.get('target', null) == question().get('target', null)
           && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.phase == 'review';
         match /points/{uid} {
           function answer() { return get(/databases/$(database)/documents/multiplayer/$(code)/rounds/$(index)/answers/$(uid)).data; }
           function publicRound() { return get(/databases/$(database)/documents/multiplayer/$(code)/rounds/$(index)).data; }
           function earnedPoints() {
             let elapsed = answer().submittedAt.toMillis() - publicRound().startedAt.toMillis();
-            return answer().choice == question().correct ? 1000 + int(math.floor(500.0 * (1.0 - elapsed / (room().seconds * 1000.0)))) : 0;
+            return question().kind == 'map' ? pinPoints(question().target, answer())
+              : answer().choice == question().correct ? 1000 + int(math.floor(500.0 * (1.0 - elapsed / (room().seconds * 1000.0)))) : 0;
+          }
+          // Same sums as mapDistance and mapPoints in src/lib/multiplayer.ts: 1500 on the spot, 1 point less per 2 km.
+          function pinPoints(t, a) {
+            let dlat = a.lat - t.lat;
+            let raw = math.abs(a.lng - t.lng);
+            let dlng = (raw > 180 ? 360 - raw : raw) * t.cos;
+            let km = 111.2 * math.sqrt(dlat * dlat + dlng * dlng);
+            let p = 1500 - int(math.floor(km / 2));
+            return p > 0 ? p : 0;
           }
           allow read: if member();
           allow create: if host() && request.resource.data.keys().hasOnly(['points','createdAt'])
@@ -249,8 +270,12 @@ service cloud.firestore {
           allow list: if member() && (host() || round().correct != null);
           allow create: if member() && request.auth.uid == uid && room().status == 'playing' && room().phase == 'question'
             && index == string(room().round) && get(/databases/$(database)/documents/multiplayer/$(code)/players/$(uid)).data.active == true
-            && request.resource.data.keys().hasOnly(['choice','submittedAt'])
-            && request.resource.data.choice is int && request.resource.data.choice >= 0 && request.resource.data.choice < round().options.size()
+            && (round().kind == 'map'
+              ? request.resource.data.keys().hasOnly(['lat','lng','submittedAt'])
+                && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+                && request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+              : request.resource.data.keys().hasOnly(['choice','submittedAt'])
+                && request.resource.data.choice is int && request.resource.data.choice >= 0 && request.resource.data.choice < round().options.size())
             && request.resource.data.submittedAt == request.time
             && request.time >= round().startedAt && request.time <= round().startedAt + duration.value(room().seconds, 's')
             && getAfter(/databases/$(database)/documents/multiplayer/$(code)/players/$(uid)).data.lastAnswer == room().round;

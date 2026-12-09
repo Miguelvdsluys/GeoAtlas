@@ -41,6 +41,8 @@ import {
   type MatchRound,
   type MatchAnswer,
   MATCH_MODES,
+  mapDistance,
+  mapPoints,
 } from '@/lib/multiplayer';
 const current = vi.hoisted(() => ({ uid: 'alice', db: null as unknown }));
 vi.mock('@/state/auth', () => ({
@@ -212,6 +214,44 @@ describe('live multiplayer API and server rules', () => {
     } finally {
       stop();
     }
+  });
+  it('plays a map duel: pins are scored by distance and the target stays secret until the reveal', async () => {
+    as('alice');
+    const code = await createMatch('Alice', 'map', 5, atlas.playable);
+    as('bob');
+    await joinMatch(code, 'Bob');
+    await setMatchReady(code, true);
+    let a = as('alice');
+    await advanceMatch(code, -1, 'lobby');
+    const q = (await getDoc(doc(a, 'multiplayer', code, 'questions', '0'))).data()!;
+    expect(q.kind).toBe('map');
+    const b = as('bob');
+    const open = (await getDoc(doc(b, 'multiplayer', code, 'rounds', '0'))).data()!;
+    expect(open.target).toBeUndefined();
+    expect(open.options).toEqual([]);
+    // a multiple-choice answer does not fit a map question
+    await expect(submitMatchAnswer(code, 0, 0)).rejects.toMatchObject({ code: 'permission-denied' });
+    const far = { lat: q.target.lat > 0 ? q.target.lat - 9 : q.target.lat + 9, lng: q.target.lng };
+    await submitMatchAnswer(code, 0, far);
+    a = as('alice');
+    await submitMatchAnswer(code, 0, { lat: q.target.lat, lng: q.target.lng });
+    await publishMatchPoints(code, 0);
+    const points = Object.fromEntries(
+      (await getDocs(collection(a, 'multiplayer', code, 'rounds', '0', 'points'))).docs.map((d) => [d.id, d.data().points]),
+    );
+    expect(points.alice).toBe(1500);
+    expect(points.bob).toBe(mapPoints(mapDistance(q.target, far.lat, far.lng)));
+    expect(points.bob).toBeLessThan(1500);
+    expect(points.bob).toBeGreaterThan(900);
+    await advanceMatch(code, 0, 'question');
+    const revealed = (await getDoc(doc(as('bob'), 'multiplayer', code, 'rounds', '0'))).data()!;
+    expect(revealed.target).toEqual(q.target);
+    // the host cannot publish a false target either
+    as('alice');
+    await advanceMatch(code, 0, 'review');
+    await assertFails(
+      updateDoc(doc(as('alice'), 'multiplayer', code, 'rounds', '1'), { correct: 0, target: { ...q.target, lat: 0 }, revealedAt: Timestamp.now() }),
+    );
   });
   it('accepts every game mode, 15 rounds and 10/30 second questions, but no other speeds', async () => {
     as('alice');

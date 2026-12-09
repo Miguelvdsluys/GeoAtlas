@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadTestAtlas } from './fixtures';
 import {
+  mapDistance,
+  mapPoints,
   makeMatchQuestions,
   matchScoreboard,
   parseRoomCode,
@@ -53,15 +55,22 @@ describe('live geography matches', () => {
     'odd-one-out',
     'landlocked',
     'highest',
+    'map',
     'mixed',
   ])('generates deterministic valid %s matches', (mode) => {
     const qs = makeMatchQuestions(atlas.playable, mode, 15, 'ABC234');
     expect(qs).toHaveLength(15);
     if (mode !== 'mixed') expect(qs.every((q) => q.kind === mode)).toBe(true);
-    else expect(new Set(qs.map((q) => q.kind)).size).toBe(14);
+    else expect(new Set(qs.map((q) => q.kind)).size).toBe(15);
     expect(qs).toEqual(makeMatchQuestions(atlas.playable, mode, 15, 'ABC234'));
     expect(qs).toEqual(makeMatchQuestions(atlas.playable, mode, 15, 'ABC234'));
     for (const q of qs) {
+      if (q.kind === 'map') {
+        expect(q.options).toEqual([]);
+        expect(q.target!.cos).toBeCloseTo(Math.cos((q.target!.lat * Math.PI) / 180), 3);
+        expect(mapPoints(mapDistance(q.target!, q.target!.lat, q.target!.lng))).toBe(1500);
+        continue;
+      }
       expect(q.options).toHaveLength(4);
       expect(q.correct).toBeGreaterThanOrEqual(0);
       expect(q.correct).toBeLessThan(4);
@@ -178,5 +187,18 @@ describe('live geography matches', () => {
     expect(parseRoomCode(' abc234 ')).toBe('ABC234');
     expect(roomCode()).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
     expect(() => parseRoomCode('ab/cde')).toThrow('invalid-room-code');
+  });
+});
+
+describe('map duel scoring', () => {
+  it('scores pins by distance and wraps around the date line', () => {
+    const paris = { lat: 48.86, lng: 2.35, cos: Math.cos((48.86 * Math.PI) / 180) };
+    expect(mapPoints(mapDistance(paris, 48.86, 2.35))).toBe(1500);
+    const london = mapDistance(paris, 51.51, -0.13);
+    expect(london).toBeGreaterThan(300);
+    expect(london).toBeLessThan(380);
+    expect(mapPoints(mapDistance(paris, -33.9, 151.2))).toBe(0);
+    const fiji = { lat: -18, lng: 179, cos: Math.cos((-18 * Math.PI) / 180) };
+    expect(mapDistance(fiji, -18, -179)).toBeLessThan(250);
   });
 });

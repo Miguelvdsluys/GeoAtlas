@@ -18,6 +18,7 @@ import { useAuth } from '@/state/auth';
 import { useProgress } from '@/state/progress';
 import { Flag } from '@/components/map/Silhouette';
 import { FriendInvites, MatchStats, ModePicker, Podium, QuestionVisual, shareInvite } from '@/components/multiplayer/Extras';
+import { MapRound } from '@/components/multiplayer/MapRound';
 import { useFriendResults } from '@/components/FriendsBoard';
 import { sendMatchInvite } from '@/state/social';
 import {
@@ -148,7 +149,7 @@ export default function Multiplayer() {
     const next =
       room.phase === 'review' &&
       !!room.updatedAt &&
-      now >= room.updatedAt.toMillis() + 6000;
+      now >= room.updatedAt.toMillis() + (current?.kind === 'map' ? 10000 : 6000);
     if (!reveal && !next) return;
     const key = `${code}-${room.round}-${room.phase}`;
     if (auto.current === key) return;
@@ -603,7 +604,27 @@ export default function Multiplayer() {
             <>
               <h2 className="h-display text-2xl">{current.prompt[lang]}</h2>
               <QuestionVisual round={current} />
-              <div className="match-options grid gap-3 sm:grid-cols-2">
+              {current.kind === 'map' && (
+                <MapRound
+                  round={current}
+                  answers={data.answers[current.index] || []}
+                  players={data.players}
+                  me={user.uid}
+                  own={data.ownAnswer}
+                  canAnswer={!busy && seconds > 0 && room.phase === 'question' && !!me?.active && !!current.startedAt}
+                  onAnswer={(pin) =>
+                    void run(async () => {
+                      try {
+                        await submitMatchAnswer(code, room.round, pin);
+                      } catch (e) {
+                        if (remainingSeconds(current, room.seconds) === 0) throw new Error('answer-late');
+                        throw e;
+                      }
+                    })
+                  }
+                />
+              )}
+              {current.kind !== 'map' && <div className="match-options grid gap-3 sm:grid-cols-2">
                 {current.options.map((option, i) => {
                   const picked = data.ownAnswer?.choice === i;
                   const revealed = current.correct !== null;
@@ -645,7 +666,7 @@ export default function Multiplayer() {
                     </button>
                   );
                 })}
-              </div>
+              </div>}
               {room.phase === 'question' && (
                 <>
                   <p className="text-sm text-muted" role="status">
@@ -657,7 +678,7 @@ export default function Multiplayer() {
                         )
                       : seconds === 0
                         ? t('multi.timeUp')
-                        : t('multi.choose')}
+                        : t(current.kind === 'map' ? 'multi.pinHint' : 'multi.choose')}
                   </p>
                   <p className="text-xs text-muted">
                     {active.filter((p) => p.lastAnswer === room.round).length}/
@@ -665,7 +686,7 @@ export default function Multiplayer() {
                   </p>
                 </>
               )}
-              {room.phase === 'review' && current.correct !== null && (
+              {room.phase === 'review' && current.correct !== null && current.kind !== 'map' && (
                 <p className="rounded-xl bg-raised p-4 font-semibold">
                   {t(
                     data.ownAnswer?.choice === current.correct

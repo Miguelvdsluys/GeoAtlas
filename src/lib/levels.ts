@@ -15,6 +15,8 @@ export interface LevelDef {
   n: number; // 1-based
   tier: Tier;
   region: RegionId;
+  /** Only the N best-known countries of the region; undefined = all. */
+  pool?: number;
   difficulty: Difficulty;
   count: number;
   /** The final level of every ladder: more questions, and typing the answer where the quiz allows it. */
@@ -26,16 +28,20 @@ export interface LevelResult { best: number; stars: number; plays: number; ts: n
 export const LEVEL_COUNT = 10;
 export const PASS = 0.6;
 
-const LADDER: { region: RegionId; tier: Tier }[] = [
-  { region: 'europe', tier: 'beginner' },
-  { region: 'south-america', tier: 'beginner' },
-  { region: 'north-america', tier: 'beginner' },
-  { region: 'africa', tier: 'medium' },
-  { region: 'asia', tier: 'medium' },
-  { region: 'oceania', tier: 'medium' },
+/**
+ * From the best-known countries to all of them: every level adds less familiar countries, more answer options and
+ * look-alike distractors (difficulty), and the last level asks to type the answer.
+ */
+const LADDER: { region: RegionId; tier: Tier; pool?: number }[] = [
+  { region: 'world', tier: 'beginner', pool: 20 },
+  { region: 'europe', tier: 'beginner', pool: 20 },
+  { region: 'world', tier: 'beginner', pool: 40 },
+  { region: 'south-america', tier: 'medium' },
+  { region: 'asia', tier: 'medium', pool: 25 },
+  { region: 'africa', tier: 'medium', pool: 25 },
+  { region: 'world', tier: 'advanced', pool: 90 },
   { region: 'europe', tier: 'advanced' },
-  { region: 'world', tier: 'advanced' },
-  { region: 'world', tier: 'expert' },
+  { region: 'world', tier: 'expert', pool: 150 },
   { region: 'world', tier: 'expert' },
 ];
 
@@ -46,7 +52,7 @@ export function levelsFor(mode: LevelMode): LevelDef[] {
   return LADDER.map((step, i) => {
     const master = i === LADDER.length - 1;
     return {
-      id: `${mode}:${i + 1}`, mode, n: i + 1, tier: step.tier, region: step.region, difficulty: step.tier, master,
+      id: `${mode}:${i + 1}`, mode, n: i + 1, tier: step.tier, region: step.region, pool: step.pool, difficulty: step.tier, master,
       count: master ? Math.round(base * 1.5) : base,
     };
   });
@@ -75,7 +81,7 @@ export function levelConfig(def: LevelDef): QuizConfig {
     mode: def.mode, variant: meta.variants[0], region: def.region, difficulty: def.difficulty,
     gameMode: def.mode === 'blitz' ? 'time-attack' : 'normal', count: def.count,
     timeLimit: def.mode === 'blitz' ? (def.master ? 90 : 60) : 90,
-    input: def.master && meta.input ? 'type' : 'auto', customIds: [], level: def.id,
+    input: def.master && meta.input ? 'type' : 'auto', customIds: [], level: def.id, poolSize: def.pool,
   };
 }
 

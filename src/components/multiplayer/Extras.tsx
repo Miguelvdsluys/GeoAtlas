@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Anchor, AtSign, Brain, Building2, Coins, Crown, Flag as FlagIcon, Gamepad2, Globe2, Landmark, LayoutGrid, Lock, Maximize2,
+  Anchor, AtSign, Brain, Building2, Coins, Crown, Flag as FlagIcon, Gamepad2, Globe2, Landmark, LayoutGrid, Lock, MapPin, Maximize2,
   Medal, Mountain, Network, Search, Shapes, Shuffle, Timer, Trophy, Users, Zap, type LucideIcon,
 } from 'lucide-react';
 import { useT, type TKey } from '@/i18n';
@@ -20,7 +20,7 @@ import { Check, Send, UserPlus } from 'lucide-react';
 export const MODE_ICON: Record<MatchMode, LucideIcon> = {
   mixed: Shuffle, capitals: Landmark, flags: FlagIcon, shapes: Shapes, neighbors: Network, continents: Globe2,
   'flag-pick': LayoutGrid, population: Users, 'capital-country': Building2, 'odd-one-out': Search, area: Maximize2,
-  currencies: Coins, landlocked: Anchor, domains: AtSign, highest: Mountain,
+  currencies: Coins, landlocked: Anchor, domains: AtSign, highest: Mountain, map: MapPin,
 };
 
 /** Grid of game-mode cards to pick from when creating a match. */

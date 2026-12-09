@@ -10,7 +10,7 @@ describe('quiz levels', () => {
     for (const m of LEVEL_MODES) {
       const defs = levelsFor(m);
       expect(defs).toHaveLength(LEVEL_COUNT);
-      expect(defs[0]).toMatchObject({ region: 'europe', tier: 'beginner', n: 1 });
+      expect(defs[0]).toMatchObject({ region: 'world', tier: 'beginner', pool: 20, n: 1 });
       expect(defs.at(-1)).toMatchObject({ region: 'world', tier: 'expert', master: true });
       const order = ['beginner', 'medium', 'advanced', 'expert'];
       defs.forEach((d, i) => i && expect(order.indexOf(d.tier)).toBeGreaterThanOrEqual(order.indexOf(defs[i - 1].tier)));
