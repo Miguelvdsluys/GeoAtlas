@@ -190,6 +190,7 @@ function LevelPicker({ mode, onStart }: { mode: LevelMode; onStart: (c: QuizConf
   const levels = useProgress((s) => s.levels) ?? {};
   const defs = levelsFor(mode);
   const st = modeStars(levels, mode);
+  const levelPlace = (d: (typeof defs)[number]) => `${t(`region.${d.region}` as never)}${d.pool ? ` · ${t('levels.top', { n: d.pool })}` : ''}`;
   return (
     <div>
       <div className="mb-3 flex items-start justify-between gap-4 text-sm">
@@ -204,13 +205,13 @@ function LevelPicker({ mode, onStart }: { mode: LevelMode; onStart: (c: QuizConf
             <li key={d.id}>
               <button type="button" disabled={!open} onClick={() => onStart(levelConfig(d))}
                 className={`relative flex h-full w-full flex-col items-start gap-1 overflow-hidden rounded-2xl border p-3 pt-4 text-left transition ${open ? 'border-line bg-surface hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lift' : 'cursor-not-allowed border-line/60 bg-raised/60 opacity-60'}`}
-                aria-label={`${t('levels.level', { n: d.n })}: ${t(`region.${d.region}` as never)}, ${t(`diff.${d.tier}` as never)}${open ? '' : ` (${t('levels.locked')})`}`}>
+                aria-label={`${t('levels.level', { n: d.n })}: ${levelPlace(d)}, ${t(`diff.${d.tier}` as never)}${open ? '' : ` (${t('levels.locked')})`}`}>
                 <span className={`absolute inset-x-0 top-0 h-1 ${TIER_STYLE[d.tier]}`} />
                 <span className="flex w-full items-center justify-between">
                   <span className="font-display text-2xl font-semibold">{d.n}</span>
                   {open ? <span className="flex text-warn">{[1, 2, 3].map((s) => <Star key={s} className={`h-3.5 w-3.5 ${s <= (res?.stars ?? 0) ? 'fill-current' : 'opacity-25'}`} />)}</span> : <Lock className="h-4 w-4 text-faint" />}
                 </span>
-                <span className="text-xs font-semibold">{t(`region.${d.region}` as never)}</span>
+                <span className="text-xs font-semibold">{levelPlace(d)}</span>
                 <span className="text-[11px] text-muted">{t(`diff.${d.tier}` as never)}{d.master ? ` · ${t('levels.master')}` : ''}</span>
                 {res && <span className="text-[11px] font-semibold text-accent">{t('levels.best', { pct: Math.round(res.best * 100) })}</span>}
               </button>

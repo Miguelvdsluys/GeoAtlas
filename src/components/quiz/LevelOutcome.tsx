@@ -18,7 +18,7 @@ export function LevelOutcomePanel({ id, outcome, onPlay }: { id: string; outcome
   return (
     <div className="grid gap-5 border-b border-line p-5 sm:grid-cols-2">
       <div>
-        <div className="label">{t('levels.level', { n: def.n })} · {t(`diff.${def.tier}` as never)}</div>
+        <div className="label">{t('levels.level', { n: def.n })} · {t(`region.${def.region}` as never)}{def.pool ? ` · ${t('levels.top', { n: def.pool })}` : ''} · {t(`diff.${def.tier}` as never)}</div>
         <div className="mt-2 flex gap-1.5" aria-label={t('levels.stars', { n: outcome.stars })}>
           {[1, 2, 3].map((s) => (
             <motion.span key={s} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.2 + s * 0.15, type: 'spring' }}>

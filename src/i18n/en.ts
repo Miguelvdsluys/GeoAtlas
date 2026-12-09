@@ -681,4 +681,5 @@ export const en: Dict = {
   'invite.challengeNotice': 'Pick a game mode and create a room: {name} gets an invitation right away.',
   'invite.challengeSent': '{name} has been invited. Wait for your friend to join, then start the match.',
   'invite.joining': 'Joining match {code}…',
+  'levels.top': '{n} best known',
 };

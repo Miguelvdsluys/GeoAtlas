@@ -691,5 +691,6 @@ export const nl = {
   'invite.challengeNotice': 'Kies een spelvorm en maak een kamer: {name} krijgt meteen een uitnodiging.',
   'invite.challengeSent': '{name} is uitgenodigd. Wacht tot je vriend meedoet en start dan het potje.',
   'invite.joining': 'Je doet mee aan potje {code}…',
+  'levels.top': '{n} bekendste',
 };
 export type Dict = Record<keyof typeof nl, string>;
