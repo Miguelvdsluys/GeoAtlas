@@ -69,7 +69,7 @@ export interface ProgressActions {
   completeGoal: (id: string, day: string) => void;
   setJourney: (stage: string, score: number, passed: boolean) => void;
   /** Stores an attempt at a level; returns the stored result. */
-  setLevel: (id: string, score: number) => LevelResult;
+  setLevel: (id: string, score: number, ms?: number) => LevelResult;
   setLook: (patch: Look) => void;
   /** Stores a finished multiplayer match once (by room code) and updates the multiplayer counters. */
   addMatch: (r: MatchResult) => void;
@@ -151,8 +151,8 @@ export const useProgress = create<ProgressData & ProgressActions>()(
       addGoal: (g) => set((s) => ({ goals: [...s.goals, g], updatedAt: Date.now() })),
       removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id), updatedAt: Date.now() })),
       completeGoal: (id, day) => set((s) => ({ goals: s.goals.map((g) => (g.id === id ? { ...g, completedDay: day } : g)), updatedAt: Date.now() })),
-      setLevel: (id, score) => {
-        const result = nextLevelResult(get().levels?.[id], score);
+      setLevel: (id, score, ms) => {
+        const result = nextLevelResult(get().levels?.[id], score, Date.now(), ms);
         set((s) => ({ levels: { ...(s.levels ?? {}), [id]: result }, updatedAt: Date.now() }));
         return result;
       },

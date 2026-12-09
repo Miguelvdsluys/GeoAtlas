@@ -75,7 +75,7 @@ describe('question generators', () => {
     const expert = quizPool(atlas, cfgOf('flags', { region: 'europe', difficulty: 'expert' }), {});
     expect(beginner.length).toBeLessThan(expert.length);
     expect(beginner.map((c) => c.id)).toContain('DEU');
-    expect(optionCount(cfgOf('flags', { difficulty: 'beginner' }))).toBe(3);
+    expect(optionCount(cfgOf('flags', { difficulty: 'beginner' }))).toBe(4);
     expect(optionCount(cfgOf('flags', { difficulty: 'expert' }))).toBe(6);
   });
   it('expert mode respects explicitly requested typing', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LEVEL_COUNT, LEVEL_MODES, levelById, levelConfig, levelsFor, levelUnlocked, mergeLevels, modeStars, nextLevelResult, starsFor } from '@/lib/levels';
+import { LEVEL_COUNT, LEVEL_MODES, levelNeeds, levelScore, levelById, levelConfig, levelsFor, levelUnlocked, mergeLevels, modeStars, nextLevelResult, starsFor } from '@/lib/levels';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
 import { socialDaily, socialLevels } from '@/lib/social';
 import { emptyProgress, mergeProgress } from '@/state/progress';
@@ -68,5 +68,19 @@ describe('country suggestions', () => {
     expect(suggest('Congo', items, spell)[0].n).toBe('Congo');
     expect(suggest('Guinee', items, spell)[0].n).toBe('Guinee');
     expect(suggest('Gui', items, spell).map((i) => i.n)).toEqual(['Guinee', 'Guinee-Bissau', 'Equatoriaal-Guinea']);
+  });
+
+  it('has no time limit: a level is passed with enough correct answers and the time is only a statistic', () => {
+    for (const m of LEVEL_MODES) for (const d of levelsFor(m)) expect(levelConfig(d).gameMode).toBe('normal');
+    const d = levelsFor('flags')[0];
+    expect(levelNeeds(d)).toEqual([6, 8, 10]);
+    expect(starsFor(levelScore(5, 10))).toBe(0);
+    expect(starsFor(levelScore(6, 10))).toBe(1);
+    let r = nextLevelResult(undefined, 0.7, 1, 90000);
+    r = nextLevelResult(r, 0.4, 2, 30000); // failed attempts do not count for the fastest time
+    expect(r.ms).toBe(90000);
+    r = nextLevelResult(r, 0.9, 3, 60000);
+    expect(r).toMatchObject({ best: 0.9, stars: 2, ms: 60000 });
+    expect(mergeLevels({ 'flags:1': r }, { 'flags:1': { ...r, ms: 50000 } })['flags:1'].ms).toBe(50000);
   });
 });

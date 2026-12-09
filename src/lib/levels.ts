@@ -23,7 +23,8 @@ export interface LevelDef {
   master: boolean;
 }
 
-export interface LevelResult { best: number; stars: number; plays: number; ts: number }
+/** `best` is the best share of correct answers; `ms` the fastest time of a passed attempt (a statistic only). */
+export interface LevelResult { best: number; stars: number; plays: number; ts: number; ms?: number }
 
 export const LEVEL_COUNT = 10;
 export const PASS = 0.6;
@@ -79,8 +80,8 @@ export function levelConfig(def: LevelDef): QuizConfig {
   const meta = MODE_META[def.mode];
   return {
     mode: def.mode, variant: meta.variants[0], region: def.region, difficulty: def.difficulty,
-    gameMode: def.mode === 'blitz' ? 'time-attack' : 'normal', count: def.count,
-    timeLimit: def.mode === 'blitz' ? (def.master ? 90 : 60) : 90,
+    // levels never have a time limit: you pass them with enough correct answers, the time is only a statistic
+    gameMode: 'normal', count: def.count, timeLimit: 0,
     input: def.master && meta.input ? 'type' : 'auto', customIds: [], level: def.id, poolSize: def.pool,
   };
 }
@@ -96,17 +97,32 @@ export function modeStars(levels: Record<string, LevelResult>, mode: LevelMode):
 }
 
 /** Best result of a level after a new attempt. */
-export function nextLevelResult(cur: LevelResult | undefined, score: number, ts = Date.now()): LevelResult {
+export function nextLevelResult(cur: LevelResult | undefined, score: number, ts = Date.now(), ms?: number): LevelResult {
   const best = Math.max(cur?.best ?? 0, score);
-  return { best, stars: Math.max(cur?.stars ?? 0, starsFor(score)), plays: (cur?.plays ?? 0) + 1, ts };
+  const r: LevelResult = { best, stars: Math.max(cur?.stars ?? 0, starsFor(score)), plays: (cur?.plays ?? 0) + 1, ts };
+  const fastest = minMs(cur?.ms, ms && score >= PASS ? ms : undefined);
+  if (fastest) r.ms = fastest;
+  return r;
 }
+const minMs = (a?: number, b?: number) => (a && b ? Math.min(a, b) : a || b || undefined);
+
+/** Correct answers needed for a level (one star), and for two and three stars. */
+export function levelNeeds(def: Pick<LevelDef, 'count'>): [number, number, number] {
+  return [PASS, 0.8, 0.95].map((f) => Math.ceil(def.count * f - 1e-9)) as [number, number, number];
+}
+/** Score of a level attempt: the share of correct answers (partial credit does not count). */
+export const levelScore = (correct: number, total: number) => (total > 0 ? correct / total : 0);
 
 /** Merges level results from two devices: best score, most stars, most plays. */
 export function mergeLevels(a: Record<string, LevelResult> = {}, b: Record<string, LevelResult> = {}): Record<string, LevelResult> {
   const out = { ...a };
   for (const [k, v] of Object.entries(b)) {
     const c = out[k];
-    out[k] = c ? { best: Math.max(c.best, v.best), stars: Math.max(c.stars, v.stars), plays: Math.max(c.plays, v.plays), ts: Math.max(c.ts, v.ts) } : v;
+    if (!c) { out[k] = v; continue; }
+    const m: LevelResult = { best: Math.max(c.best, v.best), stars: Math.max(c.stars, v.stars), plays: Math.max(c.plays, v.plays), ts: Math.max(c.ts, v.ts) };
+    const ms = minMs(c.ms, v.ms);
+    if (ms) m.ms = ms;
+    out[k] = m;
   }
   return out;
 }

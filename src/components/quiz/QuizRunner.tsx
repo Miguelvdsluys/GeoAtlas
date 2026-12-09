@@ -15,7 +15,7 @@ import { sfx } from '@/lib/sound';
 import { QuestionView } from './Questions';
 import { checkAchievements } from './rewards';
 import { AnimatedNumber, Confetti, ProgressBar, Ring, Spinner } from '@/components/ui';
-import { starsFor } from '@/lib/levels';
+import { levelScore, starsFor } from '@/lib/levels';
 import { LevelOutcomePanel, type LevelOutcome } from './LevelOutcome';
 import { FriendsDaily } from '@/components/FriendsBoard';
 
@@ -108,8 +108,12 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
       if (cfg.daily) st.setDaily(cfg.daily, { score: accuracy, correct, total: n, xp: xpAnswers + bonus, ts: Date.now() });
       if (cfg.level) {
         const prevStars = st.levels?.[cfg.level]?.stars ?? 0;
-        const stored = st.setLevel(cfg.level, accuracy);
-        level = { score: accuracy, stars: starsFor(accuracy), prevStars, best: stored.best };
+        // a level is passed with enough correct answers; the time is only kept as a statistic
+        const total = Math.max(n, cfg.count || 0);
+        const score = levelScore(correct, total);
+        const ms = Date.now() - startTs;
+        const stored = st.setLevel(cfg.level, score, ms);
+        level = { score, stars: starsFor(score), prevStars, best: stored.best, correct, total, ms, bestMs: stored.ms };
       }
       if (cfg.journey) {
         const pass = { lesson: 0, locate: 0.8, capitals: 0.8, flags: 0.8, shapes: 0.7, challenge: 0.75 }[cfg.journey.split(':')[1] as 'lesson'] ?? 0.8;
