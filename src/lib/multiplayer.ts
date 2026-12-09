@@ -16,11 +16,12 @@ export type MatchMode =
   | 'odd-one-out'
   | 'landlocked'
   | 'highest'
+  | 'map'
   | 'mixed';
 /** Every question kind, in the order the mixed mode cycles through them. Keep in sync with firestore.rules. */
 export const MATCH_KINDS = [
   'capitals', 'flags', 'shapes', 'neighbors', 'continents', 'flag-pick', 'population', 'capital-country',
-  'odd-one-out', 'area', 'currencies', 'landlocked', 'domains', 'highest',
+  'odd-one-out', 'area', 'currencies', 'landlocked', 'domains', 'highest', 'map',
 ] as const satisfies readonly Exclude<MatchMode, 'mixed'>[];
 export const MATCH_MODES: MatchMode[] = ['mixed', ...MATCH_KINDS];
 const CONTINENT_NAMES: Record<string, LocalName> = {
@@ -31,13 +32,18 @@ const CONTINENT_NAMES: Record<string, LocalName> = {
   'south-america': { nl: 'Zuid-Amerika', en: 'South America' },
   oceania: { nl: 'Oceanië', en: 'Oceania' },
 };
+/** Where a map question points to; `cos` is cos(lat), stored so the security rules can work out the distance. */
+export interface MapTarget { lat: number; lng: number; cos: number; name: LocalName }
 export interface MatchQuestion {
   kind: Exclude<MatchMode, 'mixed'>;
   country: string;
   flag: string;
   prompt: LocalName;
+  /** Empty for map questions: those are answered with a pin. */
   options: LocalName[];
   correct: number;
+  /** Map questions only; kept secret until the round is revealed. */
+  target?: MapTarget;
 }
 export interface ServerTime {
   toMillis(): number;
@@ -62,15 +68,20 @@ export interface MatchPlayer {
   lastAnswer: number;
   joinedAt: ServerTime | null;
 }
-export interface MatchRound extends Omit<MatchQuestion, 'correct'> {
+export interface MatchRound extends Omit<MatchQuestion, 'correct' | 'target'> {
   index: number;
   correct: number | null;
+  target?: MapTarget | null;
   startedAt: ServerTime | null;
   revealedAt: ServerTime | null;
 }
 export interface MatchAnswer {
   uid: string;
-  choice: number;
+  /** Choice questions. */
+  choice?: number;
+  /** Map questions: the pin. */
+  lat?: number;
+  lng?: number;
   submittedAt: ServerTime | null;
 }
 export interface MatchScore {
@@ -267,6 +278,11 @@ function extraQuestion(kind: Exclude<MatchMode, 'mixed'>, country: Country, coun
     kind, country: answer.id, flag: '', prompt, options: opts.map((c) => c.name), correct: opts.indexOf(answer), ...q,
   });
   switch (kind) {
+    case 'map': {
+      const spot = mapSpot(country, rng);
+      if (!spot) return null;
+      return { kind, country: country.id, flag: '', prompt: spot.prompt, options: [], correct: 0, target: spot.target };
+    }
     case 'shapes': {
       const near = countries.filter((c) => c.continent === country.continent);
       const opts = choices(country, near.length >= 4 ? near : countries, rng);
@@ -328,11 +344,53 @@ function extraQuestion(kind: Exclude<MatchMode, 'mixed'>, country: Country, coun
   }
 }
 
+/** A capital (usually) or a natural landmark of the country, to find on the map. */
+function mapSpot(country: Country, rng: () => number): { prompt: LocalName; target: MapTarget } | null {
+  const cap = country.capitals[0];
+  const mark = country.landmarks.length && rng() < 0.3 ? country.landmarks[Math.floor(rng() * country.landmarks.length)] : null;
+  const at = (lat: number, lng: number, name: LocalName): MapTarget => {
+    const la = Math.round(lat * 100) / 100;
+    return { lat: la, lng: Math.round(lng * 100) / 100, cos: Math.round(Math.cos((la * Math.PI) / 180) * 1e4) / 1e4, name };
+  };
+  if (mark) return {
+    prompt: { nl: `Waar ligt ${mark.nl} (${country.name.nl})?`, en: `Where is ${mark.en} (${country.name.en})?` },
+    target: at(mark.lat, mark.lng, { nl: mark.nl, en: mark.en }),
+  };
+  if (!cap || cap.approx) return null;
+  return {
+    prompt: { nl: `Waar ligt ${cap.nl}, de hoofdstad van ${country.name.nl}?`, en: `Where is ${cap.en}, the capital of ${country.name.en}?` },
+    target: at(cap.lat, cap.lng, { nl: cap.nl, en: cap.en }),
+  };
+}
+
+/**
+ * Distance in km between a pin and the target, the way firestore.rules works it out (flat-earth approximation
+ * around the target; keep the two in sync, the rules check the points the host publishes).
+ */
+export function mapDistance(target: Pick<MapTarget, 'lat' | 'lng' | 'cos'>, lat: number, lng: number): number {
+  const dlat = lat - target.lat;
+  const raw = Math.abs(lng - target.lng);
+  const dlng = (raw > 180 ? 360 - raw : raw) * target.cos;
+  return 111.2 * Math.sqrt(dlat * dlat + dlng * dlng);
+}
+/** 1500 points on the spot, 1000 at 1000 km, nothing beyond 3000 km. */
+export function mapPoints(km: number): number {
+  const p = 1500 - Math.floor(km / 2);
+  return p > 0 ? p : 0;
+}
+export const isMapRound = (r: { kind: string }) => r.kind === 'map';
+
 export function roundPoints(
   round: MatchRound,
   answer: MatchAnswer,
   seconds: number,
 ): number {
+  if (isMapRound(round)) {
+    if (round.correct === null || !round.target || answer.lat == null || answer.lng == null || !round.startedAt || !answer.submittedAt) return 0;
+    const elapsed = answer.submittedAt.toMillis() - round.startedAt.toMillis();
+    if (elapsed < 0 || elapsed > seconds * 1000) return 0;
+    return mapPoints(mapDistance(round.target, answer.lat, answer.lng));
+  }
   if (
     round.correct === null ||
     answer.choice !== round.correct ||

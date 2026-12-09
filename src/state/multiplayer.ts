@@ -45,8 +45,9 @@ function playerName(name: string) {
   return n;
 }
 function questionRound(q: MatchQuestion, index: number) {
+  const { target: _secret, ...open } = q; // eslint-disable-line @typescript-eslint/no-unused-vars
   return {
-    ...q,
+    ...open,
     index,
     correct: null,
     startedAt: serverTimestamp(),
@@ -262,9 +263,11 @@ export async function advanceMatch(
       return;
     if (r.phase === 'question') {
       const question = await tx.get(doc(ref, 'questions', String(r.round)));
+      const q = question.data() as MatchQuestion;
       tx.update(doc(ref, 'rounds', String(r.round)), {
-        correct: question.data()!.correct,
+        correct: q.correct,
         revealedAt: serverTimestamp(),
+        ...(q.target ? { target: q.target } : {}),
       });
       tx.update(ref, { phase: 'review', updatedAt: serverTimestamp() });
     } else if (r.phase === 'review' && r.round === r.totalRounds - 1) {
@@ -295,13 +298,16 @@ export async function advanceMatch(
 export async function submitMatchAnswer(
   code: string,
   index: number,
-  choice: number,
+  choice: number | { lat: number; lng: number },
 ) {
   const { db, uid } = await context();
   const ref = roomRef(db, code);
   const batch = writeBatch(db);
+  const given = typeof choice === 'number' ? { choice }
+    // a pin, rounded to about a kilometre
+    : { lat: Math.max(-90, Math.min(90, Math.round(choice.lat * 100) / 100)), lng: Math.max(-180, Math.min(180, Math.round(choice.lng * 100) / 100)) };
   batch.set(doc(ref, 'rounds', String(index), 'answers', uid), {
-    choice,
+    ...given,
     submittedAt: serverTimestamp(),
   });
   batch.update(doc(ref, 'players', uid), {
@@ -338,6 +344,7 @@ export async function publishMatchPoints(code: string, index: number) {
         const scoredRound = {
           ...round.data(),
           correct: question.data()!.correct,
+          target: question.data()!.target ?? null,
         } as MatchRound;
         const points = roundPoints(
           scoredRound,

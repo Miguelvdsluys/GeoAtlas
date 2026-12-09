@@ -692,5 +692,12 @@ export const nl = {
   'invite.challengeSent': '{name} is uitgenodigd. Wacht tot je vriend meedoet en start dan het potje.',
   'invite.joining': 'Je doet mee aan potje {code}…',
   'levels.top': '{n} bekendste',
+  'multi.mode.map': 'Kaartduel',
+  'multi.modeDesc.map': 'Prik een speld op de kaart: wie zit het dichtstbij?',
+  'multi.closest': '{name} zat het dichtstbij',
+  'multi.noPin': 'geen speld',
+  'multi.pinResult': 'Jouw speld: {km} km ernaast · {points} punten',
+  'multi.pinMissed': 'Je hebt geen speld geplaatst.',
+  'multi.pinHint': 'Tik op de kaart en bevestig je speld.',
 };
 export type Dict = Record<keyof typeof nl, string>;
