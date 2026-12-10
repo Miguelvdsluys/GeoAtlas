@@ -190,7 +190,7 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
 // ------------------------------------------------------------------------------------- find on map
 export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus }: QProps<MapClickQ>) {
   const atlas = useAtlas();
-  const { name } = useT();
+  const { name, t: tr } = useT();
   const mapRef = useRef<MapHandle>(null);
   const [clicked, setClicked] = useState<string | null>(null);
   const [hintUsed, setHintUsed] = useState(false);
@@ -212,10 +212,18 @@ export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus 
     onAnswer({ score: ok ? 1 : 0, correct: ok, given: name(c), expected: name(atlas.byId.get(q.target)), hints: hintUsed ? 1 : 0 });
     if (!ok) setTimeout(() => mapRef.current?.flyTo([q.target, id], { maxZoom: 6 }), 200);
   };
+  // After a wrong click, name both countries on the map so the player sees what they clicked
+  const labels: MapMarker[] = [];
+  if (answered && clicked && clicked !== q.target) {
+    for (const id of [clicked, q.target]) {
+      const c = atlas.byId.get(id);
+      if (c) labels.push({ id: `lbl-${id}`, lng: c.centroid[0], lat: c.centroid[1], kind: 'dot', color: id === clicked ? 'var(--bad-fill)' : 'var(--good-fill)', label: id === clicked ? `${tr('quiz.youClicked')}: ${name(c)}` : name(c) });
+    }
+  }
   return (
     <div className="space-y-3">
       <div className={`overflow-hidden rounded-2xl border border-line ${MAP_H}`}>
-        <WorldMap ref={mapRef} layer="plain" quiz marks={marks} onCountryClick={click} focusIds={regionFocus} showLabels={false} />
+        <WorldMap ref={mapRef} layer="plain" quiz marks={marks} markers={labels} onCountryClick={click} focusIds={regionFocus} showLabels={false} />
       </div>
       {practice && !answered && <div className="flex justify-center"><HintButton onClick={() => { setHintUsed(true); const t = atlas.byId.get(q.target)!; mapRef.current?.flyTo(atlas.playable.filter((c) => c.continent === t.continent).map((c) => c.id)); }} used={hintUsed} /></div>}
     </div>
