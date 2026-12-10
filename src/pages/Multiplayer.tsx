@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Share2,
   Trophy,
+  X,
 } from 'lucide-react';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useAtlas } from '@/data/atlas';
@@ -663,6 +664,9 @@ export default function Multiplayer() {
                       {revealed && i === current.correct && (
                         <Check className="ml-2 inline h-4 w-4 text-accent" />
                       )}
+                      {revealed && picked && i !== current.correct && (
+                        <X className="ml-2 inline h-4 w-4 text-bad" />
+                      )}
                     </button>
                   );
                 })}
@@ -698,6 +702,15 @@ export default function Multiplayer() {
                     <Flag code={current.options[current.correct].nl} className="inline-block h-6 w-auto rounded align-middle" />
                   ) : (
                     current.options[current.correct][lang]
+                  )}
+                  {data.ownAnswer?.choice !== current.correct && (
+                    <span className="mt-1 block text-sm text-bad" data-testid="multi-own-pick">
+                      {data.ownAnswer?.choice == null || !current.options[data.ownAnswer.choice]
+                        ? t('multi.noAnswerGiven')
+                        : current.kind === 'flag-pick'
+                          ? <>{t('multi.yourPick', { answer: '' })}<Flag code={current.options[data.ownAnswer.choice].nl} className="inline-block h-6 w-auto rounded align-middle" /></>
+                          : t('multi.yourPick', { answer: current.options[data.ownAnswer.choice][lang] })}
+                    </span>
                   )}
                 </p>
               )}
