@@ -694,4 +694,12 @@ export const en: Dict = {
   'levels.bestCount': 'Best: {n}/{total}',
   'levels.time': 'Time: {time}',
   'levels.bestTime': 'fastest: {time}',
+  'levels.introTitle': 'About this level',
+  'levels.questions': '{n} questions',
+  'levels.typeAnswer': 'You type the answer yourself',
+  'levels.noLimit': 'No time limit',
+  'levels.yourBest': 'Your best: {n}/{total}',
+  'levels.notPlayed': 'Not played yet',
+  'levels.start': 'Start level',
+  'levels.back': 'All levels',
 };
