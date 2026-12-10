@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Play, Trophy, Search, Star, Lock } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { fmtDuration } from '@/components/quiz/LevelOutcome';
+import { LevelIntro } from '@/components/quiz/LevelIntro';
 import { useT } from '@/i18n';
 import { useProgress, recordKey } from '@/state/progress';
 import { Icon } from '@/components/Icon';
@@ -15,7 +16,7 @@ import { MODE_META, type GameMode, type InputMode, type QuizConfig, type QuizMod
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
 export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
-import { levelConfig, levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds } from '@/lib/levels';
+import { levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds } from '@/lib/levels';
 
 export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania', 'weak', 'custom'];
 const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adaptive'];
@@ -185,13 +186,16 @@ function Field({ label, help, children }: { label: string; help?: string; childr
 
 const TIER_STYLE: Record<string, string> = { beginner: 'bg-good', medium: 'bg-accent', advanced: 'bg-warn', expert: 'bg-bad' };
 
-/** The ten levels of a quiz type: locked until the previous one is passed, with the stars earned so far. */
+/** The ten levels of a quiz type: locked until the previous one is passed, with the stars earned so far. Picking one first shows its intro. */
 function LevelPicker({ mode, onStart }: { mode: LevelMode; onStart: (c: QuizConfig) => void }) {
   const { t } = useT();
   const levels = useProgress((s) => s.levels) ?? {};
   const defs = levelsFor(mode);
   const st = modeStars(levels, mode);
+  const [picked, setPicked] = useState<string | null>(null);
   const levelPlace = (d: (typeof defs)[number]) => `${t(`region.${d.region}` as never)}${d.pool ? ` · ${t('levels.top', { n: d.pool })}` : ''}`;
+  const chosen = defs.find((d) => d.id === picked);
+  if (chosen) return <LevelIntro def={chosen} onStart={onStart} onBack={() => setPicked(null)} />;
   return (
     <div>
       <div className="mb-3 flex items-start justify-between gap-4 text-sm">
@@ -204,7 +208,7 @@ function LevelPicker({ mode, onStart }: { mode: LevelMode; onStart: (c: QuizConf
           const res = levels[d.id];
           return (
             <li key={d.id}>
-              <button type="button" disabled={!open} onClick={() => onStart(levelConfig(d))}
+              <button type="button" disabled={!open} onClick={() => setPicked(d.id)}
                 className={`relative flex h-full w-full flex-col items-start gap-1 overflow-hidden rounded-2xl border p-3 pt-4 text-left transition ${open ? 'border-line bg-surface hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lift' : 'cursor-not-allowed border-line/60 bg-raised/60 opacity-60'}`}
                 aria-label={`${t('levels.level', { n: d.n })}: ${levelPlace(d)}, ${t(`diff.${d.tier}` as never)}${open ? '' : ` (${t('levels.locked')})`}`}>
                 <span className={`absolute inset-x-0 top-0 h-1 ${TIER_STYLE[d.tier]}`} />

@@ -704,5 +704,13 @@ export const nl = {
   'levels.bestCount': 'Beste: {n}/{total}',
   'levels.time': 'Tijd: {time}',
   'levels.bestTime': 'snelste: {time}',
+  'levels.introTitle': 'Over dit level',
+  'levels.questions': '{n} vragen',
+  'levels.typeAnswer': 'Je typt het antwoord zelf in',
+  'levels.noLimit': 'Geen tijdslimiet',
+  'levels.yourBest': 'Jouw beste: {n}/{total}',
+  'levels.notPlayed': 'Nog niet gespeeld',
+  'levels.start': 'Start level',
+  'levels.back': 'Alle levels',
 };
 export type Dict = Record<keyof typeof nl, string>;
