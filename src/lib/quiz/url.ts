@@ -12,6 +12,7 @@ export function configFromParams(p: URLSearchParams): QuizConfig | null {
     gameMode: (p.get('game') as GameMode) ?? 'normal', count: Number(p.get('count')) || MODE_META[mode].defaultCount || 10,
     timeLimit: Number(p.get('time')) || (mode === 'all-countries' ? 600 : 90), input: (p.get('input') as InputMode) ?? 'auto',
     focusIds: p.get('focus')?.split(',').filter(Boolean), journey: p.get('journey') ?? undefined, level: p.get('level') ?? undefined,
+    seed: p.get('level') ? `level:${p.get('level')}` : undefined,
     poolSize: Number(p.get('pool')) || undefined,
   };
 }

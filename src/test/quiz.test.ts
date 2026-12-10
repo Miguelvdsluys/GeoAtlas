@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { loadTestAtlas, loadPhysGeoms } from './fixtures';
 import { makeT } from '@/i18n';
-import { nextQuestion, quizPool, orderScore, neighborScore, mysteryScore, routeScore, optionCount, regionPool, type GenContext } from '@/lib/quiz/engine';
+import { levelQuestions, nextQuestion, quizPool, orderScore, neighborScore, mysteryScore, routeScore, optionCount, regionPool, type GenContext } from '@/lib/quiz/engine';
 import { dailyConfig, dailyTheme } from '@/lib/quiz/daily';
 import type { QuizConfig, QuizModeId, Question } from '@/lib/quiz/types';
 import { seeded } from '@/lib/random';
@@ -10,6 +10,7 @@ import { useProgress, mergeProgress, emptyProgress, liveStreak, progressSnapshot
 import { newlyUnlocked } from '@/lib/achievements';
 import { addDays, dayKey } from '@/lib/random';
 import { LEVEL_MODES, levelConfig, levelsFor } from '@/lib/levels';
+import { configFromParams, quizUrl } from '@/lib/quiz/url';
 
 const atlas = loadTestAtlas();
 const physGeoms = loadPhysGeoms();
@@ -253,5 +254,27 @@ describe('level difficulty', () => {
         expect(qs.length, d.id).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('level question sets', () => {
+  const key = (q: Question) => JSON.stringify({ ...q, id: undefined });
+  it('gives every attempt of a level the same questions, in a shuffled order', () => {
+    for (const mode of ['flags', 'capitals', 'find-country', 'trivia', 'master'] as const) {
+      const cfg = levelConfig(levelsFor(mode)[2]);
+      expect(cfg.seed).toBe(`level:${mode}:3`);
+      const run = (order: string) => levelQuestions({ ...ctxFor(cfg, cfg.seed), used: new Set() }, cfg.count, seeded(order)).map(key);
+      const a = run('first'), b = run('second');
+      expect(a.length).toBe(cfg.count);
+      expect([...b].sort()).toEqual([...a].sort());
+    }
+    const cfg = levelConfig(levelsFor('flags')[2]);
+    const a = levelQuestions(ctxFor(cfg, cfg.seed), cfg.count, seeded('x')).map(key);
+    const b = levelQuestions(ctxFor(cfg, cfg.seed), cfg.count, seeded('y')).map(key);
+    expect(b).not.toEqual(a);
+  });
+  it('keeps the level seed when a level is started from its URL', () => {
+    const cfg = levelConfig(levelsFor('flags')[0]);
+    expect(configFromParams(new URL(`http://x${quizUrl(cfg)}`).searchParams)?.seed).toBe('level:flags:1');
   });
 });
