@@ -190,7 +190,7 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
 // ------------------------------------------------------------------------------------- find on map
 export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus }: QProps<MapClickQ>) {
   const atlas = useAtlas();
-  const { name } = useT();
+  const { name, t } = useT();
   const mapRef = useRef<MapHandle>(null);
   const [clicked, setClicked] = useState<string | null>(null);
   const [hintUsed, setHintUsed] = useState(false);
@@ -209,7 +209,7 @@ export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus 
     if (!c?.sovereign) return;
     setClicked(id);
     const ok = id === q.target;
-    onAnswer({ score: ok ? 1 : 0, correct: ok, given: name(c), expected: name(atlas.byId.get(q.target)), hints: hintUsed ? 1 : 0 });
+    onAnswer({ score: ok ? 1 : 0, correct: ok, given: name(c), expected: name(atlas.byId.get(q.target)), hints: hintUsed ? 1 : 0, detail: ok ? undefined : t('quiz.youClicked', { name: name(c) }) });
     if (!ok) setTimeout(() => mapRef.current?.flyTo([q.target, id], { maxZoom: 6 }), 200);
   };
   return (
