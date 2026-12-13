@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Play, Trophy, Search, Star, Lock } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { fmtDuration } from '@/components/quiz/LevelOutcome';
+import { LevelIntro } from '@/components/quiz/LevelIntro';
 import { useT } from '@/i18n';
 import { useProgress, recordKey } from '@/state/progress';
 import { Icon } from '@/components/Icon';
@@ -15,7 +16,7 @@ import { MODE_META, type GameMode, type InputMode, type QuizConfig, type QuizMod
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
 export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
-import { levelConfig, levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds } from '@/lib/levels';
+import { levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds } from '@/lib/levels';
 
 export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania', 'weak', 'custom'];
 const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adaptive'];
@@ -36,6 +37,14 @@ export default function Quizzes() {
 
   const start = (cfg: QuizConfig) => { setSetup(null); setRunKey((k) => k + 1); navigate(quizUrl(cfg), { replace: !!running }); };
   const exit = () => setParams({});
+  // leaving a level (its close button or the phone's back button) returns to that quiz type's level overview,
+  // not to the list of all quiz types
+  const lastLevel = useRef<Mode | null>(null);
+  const levelMode = running?.level && running.mode !== 'all-countries' ? (running.mode as Mode) : null;
+  useEffect(() => {
+    if (levelMode) lastLevel.current = levelMode;
+    else if (!running && lastLevel.current) { setSetup(lastLevel.current); lastLevel.current = null; }
+  }, [levelMode, !running]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (running) {
     return running.mode === 'all-countries'
@@ -91,19 +100,21 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
   const set = (p: Partial<QuizConfig>) => setCfg((c) => ({ ...c, ...p }));
   const isAll = mode === 'all-countries';
   const [tab, setTab] = useState<'levels' | 'free'>(isAll || initial ? 'free' : 'levels');
+  // the level whose intro is open; going back (back button, Escape) first returns to the level overview
+  const [picked, setPicked] = useState<string | null>(null);
   const recKey = recordKey(mode, cfg.region, cfg.difficulty, cfg.gameMode);
   const record = isAll ? records[`all:${cfg.region}:${cfg.timeLimit}`]?.value : records[recKey]?.value;
   const customList = useMemo(() => atlas.playable.filter((c) => !search || tx.name(c).toLowerCase().includes(search.toLowerCase())).sort((a, b) => tx.name(a).localeCompare(tx.name(b))), [atlas, search, tx]);
   const canStart = cfg.region !== 'custom' || (cfg.customIds?.length ?? 0) >= 3;
   return (
-    <Modal open onClose={onClose} title={t(`mode.${mode}.name` as never)} wide>
+    <Modal open onClose={() => (picked && tab === 'levels' ? setPicked(null) : onClose())} title={t(`mode.${mode}.name` as never)} wide>
       <p className="-mt-2 mb-5 text-sm text-muted">{t(`mode.${mode}.desc` as never)}</p>
       {!isAll && (
         <div className="mb-5">
           <Seg value={tab} onChange={setTab} options={[{ value: 'levels', label: t('levels.tab') }, { value: 'free', label: t('levels.free') }]} />
         </div>
       )}
-      {tab === 'levels' && !isAll ? <LevelPicker mode={mode as LevelMode} onStart={onStart} /> : (<>
+      {tab === 'levels' && !isAll ? <LevelPicker mode={mode as LevelMode} onStart={onStart} picked={picked} onPick={setPicked} /> : (<>
       <div className="space-y-5">
         {meta.variants.length > 1 && (
           <Field label={t('setup.variant')}>
@@ -185,13 +196,15 @@ function Field({ label, help, children }: { label: string; help?: string; childr
 
 const TIER_STYLE: Record<string, string> = { beginner: 'bg-good', medium: 'bg-accent', advanced: 'bg-warn', expert: 'bg-bad' };
 
-/** The ten levels of a quiz type: locked until the previous one is passed, with the stars earned so far. */
-function LevelPicker({ mode, onStart }: { mode: LevelMode; onStart: (c: QuizConfig) => void }) {
+/** The ten levels of a quiz type: locked until the previous one is passed, with the stars earned so far. Picking one first shows its intro. */
+function LevelPicker({ mode, onStart, picked, onPick: setPicked }: { mode: LevelMode; onStart: (c: QuizConfig) => void; picked: string | null; onPick: (id: string | null) => void }) {
   const { t } = useT();
   const levels = useProgress((s) => s.levels) ?? {};
   const defs = levelsFor(mode);
   const st = modeStars(levels, mode);
   const levelPlace = (d: (typeof defs)[number]) => `${t(`region.${d.region}` as never)}${d.pool ? ` · ${t('levels.top', { n: d.pool })}` : ''}`;
+  const chosen = defs.find((d) => d.id === picked);
+  if (chosen) return <LevelIntro def={chosen} onStart={onStart} onBack={() => setPicked(null)} />;
   return (
     <div>
       <div className="mb-3 flex items-start justify-between gap-4 text-sm">
@@ -204,7 +217,7 @@ function LevelPicker({ mode, onStart }: { mode: LevelMode; onStart: (c: QuizConf
           const res = levels[d.id];
           return (
             <li key={d.id}>
-              <button type="button" disabled={!open} onClick={() => onStart(levelConfig(d))}
+              <button type="button" disabled={!open} onClick={() => setPicked(d.id)}
                 className={`relative flex h-full w-full flex-col items-start gap-1 overflow-hidden rounded-2xl border p-3 pt-4 text-left transition ${open ? 'border-line bg-surface hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lift' : 'cursor-not-allowed border-line/60 bg-raised/60 opacity-60'}`}
                 aria-label={`${t('levels.level', { n: d.n })}: ${levelPlace(d)}, ${t(`diff.${d.tier}` as never)}${open ? '' : ` (${t('levels.locked')})`}`}>
                 <span className={`absolute inset-x-0 top-0 h-1 ${TIER_STYLE[d.tier]}`} />

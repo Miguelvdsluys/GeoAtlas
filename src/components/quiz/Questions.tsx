@@ -190,7 +190,7 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
 // ------------------------------------------------------------------------------------- find on map
 export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus }: QProps<MapClickQ>) {
   const atlas = useAtlas();
-  const { name, t: tr } = useT();
+  const { name, t } = useT();
   const mapRef = useRef<MapHandle>(null);
   const [clicked, setClicked] = useState<string | null>(null);
   const [hintUsed, setHintUsed] = useState(false);
@@ -209,7 +209,7 @@ export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus 
     if (!c?.sovereign) return;
     setClicked(id);
     const ok = id === q.target;
-    onAnswer({ score: ok ? 1 : 0, correct: ok, given: name(c), expected: name(atlas.byId.get(q.target)), hints: hintUsed ? 1 : 0 });
+    onAnswer({ score: ok ? 1 : 0, correct: ok, given: name(c), expected: name(atlas.byId.get(q.target)), hints: hintUsed ? 1 : 0, detail: ok ? undefined : t('quiz.youClicked', { name: name(c) }) });
     if (!ok) setTimeout(() => mapRef.current?.flyTo([q.target, id], { maxZoom: 6 }), 200);
   };
   // After a wrong click, name both countries on the map so the player sees what they clicked
@@ -217,7 +217,7 @@ export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus 
   if (answered && clicked && clicked !== q.target) {
     for (const id of [clicked, q.target]) {
       const c = atlas.byId.get(id);
-      if (c) labels.push({ id: `lbl-${id}`, lng: c.centroid[0], lat: c.centroid[1], kind: 'dot', color: id === clicked ? 'var(--bad-fill)' : 'var(--good-fill)', label: id === clicked ? `${tr('quiz.youClicked')}: ${name(c)}` : name(c) });
+      if (c) labels.push({ id: `lbl-${id}`, lng: c.centroid[0], lat: c.centroid[1], kind: 'dot', color: id === clicked ? 'var(--bad-fill)' : 'var(--good-fill)', label: id === clicked ? t('quiz.youClicked', { name: name(c) }) : name(c) });
     }
   }
   return (

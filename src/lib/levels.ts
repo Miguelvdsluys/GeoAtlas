@@ -83,6 +83,8 @@ export function levelConfig(def: LevelDef): QuizConfig {
     // levels never have a time limit: you pass them with enough correct answers, the time is only a statistic
     gameMode: 'normal', count: def.count, timeLimit: 0,
     input: def.master && meta.input ? 'type' : 'auto', customIds: [], level: def.id, poolSize: def.pool,
+    // the same questions on every attempt (and for every friend), see levelQuestions
+    seed: `level:${def.id}`,
   };
 }
 

@@ -2,7 +2,7 @@ import type { AtlasData, Country, PhysFeature } from '@/data/types';
 import type { T } from '@/i18n';
 import type { Geometry } from 'geojson';
 import { countryMastery, itemKey, priority, type ItemStat } from '@/lib/srs';
-import { pick, sample, shuffle, weightedPick, type RNG } from '@/lib/random';
+import { pick, randomRng, sample, shuffle, weightedPick, type RNG } from '@/lib/random';
 import { shortestBorderPath, mainClimateGroup, distanceKm, distanceToGeometry } from '@/lib/geo';
 import { dailyTheme } from './daily';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
@@ -734,6 +734,21 @@ export function nextQuestion(ctx: GenContext): Question | null {
     if (q) return q;
   }
   return null;
+}
+
+/**
+ * All questions of a level at once: drawn with the level's own seed, so every attempt (and every friend) gets the
+ * same set of questions; only the order is shuffled per attempt.
+ */
+export function levelQuestions(ctx: GenContext, count: number, orderRng: RNG = randomRng()): Question[] {
+  const out: Question[] = [];
+  for (let i = 0; i < count; i++) {
+    const q = nextQuestion(ctx);
+    ctx.index += 1;
+    if (!q) break;
+    out.push(q);
+  }
+  return shuffle(out, orderRng);
 }
 
 /** Score for the drag-and-drop ranking: share of correctly ordered pairs (Kendall). */
