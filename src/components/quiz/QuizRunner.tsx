@@ -7,7 +7,7 @@ import { useAtlas, usePhysical } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { useReducedMotion } from '@/state/settings';
-import { levelQuestions, nextQuestion, quizPool, type GenContext } from '@/lib/quiz/engine';
+import { levelQuestions, nextQuestion, priorLevelSubjects, quizPool, type GenContext } from '@/lib/quiz/engine';
 import { MODE_META, type AnswerResult, type Question, type QuizConfig } from '@/lib/quiz/types';
 import { randomRng, seeded, dayKey } from '@/lib/random';
 import { answerXp, quizBonusXp } from '@/lib/xp';
@@ -15,7 +15,7 @@ import { sfx } from '@/lib/sound';
 import { QuestionView } from './Questions';
 import { checkAchievements } from './rewards';
 import { AnimatedNumber, Confetti, ProgressBar, Ring, Spinner } from '@/components/ui';
-import { levelScore, starsFor } from '@/lib/levels';
+import { levelById, levelConfig, levelScore, levelsFor, starsFor } from '@/lib/levels';
 import { LevelOutcomePanel, type LevelOutcome } from './LevelOutcome';
 import { FriendsDaily } from '@/components/FriendsBoard';
 
@@ -68,7 +68,15 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
     const ctx = ctxRef.current!;
     // a level has a fixed set of questions (seeded by the level), served in a shuffled order
     if (ctx.cfg.level && ctx.cfg.seed) {
-      levelQueue.current ??= levelQuestions(ctx, ctx.cfg.count);
+      if (!levelQueue.current) {
+        // other subjects than the earlier levels of this quiz
+        const def = levelById(ctx.cfg.level);
+        if (def && def.n > 1) {
+          ctx.prior = priorLevelSubjects(ctx, levelsFor(def.mode).slice(0, def.n - 1).map(levelConfig));
+          ctx.prior.forEach((k) => ctx.used.add(k));
+        }
+        levelQueue.current = levelQuestions(ctx, ctx.cfg.count);
+      }
       return levelQueue.current.shift() ?? null;
     }
     const q = nextQuestion(ctx);
@@ -276,6 +284,8 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
   const { t } = tx;
   const n = done.length;
   const correct = done.filter((d) => d.r.correct).length;
+  const levelDef = levelById(cfg.level);
+  const nextLevel = levelDef && summary.level && (summary.level.stars > 0 || summary.level.prevStars > 0) ? levelsFor(levelDef.mode)[levelDef.n] ?? null : null;
   const acc = n ? done.reduce((a, d) => a + d.r.score, 0) / n : 0;
   const avgMs = n ? done.reduce((a, d) => a + d.r.ms, 0) / n : 0;
   const wrong = done.filter((d) => !d.r.correct);
@@ -325,6 +335,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
         <div className="flex flex-wrap gap-2 p-5">
           {!embedded && <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('quiz.backToLibrary')}</button>}
           {embedded && <button className="btn-primary" onClick={onExit}>{t('common.continue')}</button>}
+          {onRestart && nextLevel && <button className="btn-primary" onClick={() => onRestart(levelConfig(nextLevel))} data-testid="next-level">{t('levels.goNext', { n: nextLevel.n })}<ArrowRight className="h-4 w-4" /></button>}
           {onRestart && !cfg.daily && !cfg.level && <button className="btn-primary" onClick={() => onRestart(cfg)}><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}
           {onRestart && wrongCountries.length > 0 && !cfg.daily && (
             <button className="btn-secondary" onClick={() => onRestart({ ...cfg, level: undefined, focusIds: wrongCountries, region: 'world', gameMode: 'practice', count: Math.min(10, Math.max(3, wrongCountries.length * 2)) })}>
