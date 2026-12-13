@@ -2,7 +2,7 @@ import type { AtlasData, Country, PhysFeature } from '@/data/types';
 import type { T } from '@/i18n';
 import type { Geometry } from 'geojson';
 import { countryMastery, itemKey, priority, type ItemStat } from '@/lib/srs';
-import { pick, randomRng, sample, shuffle, weightedPick, type RNG } from '@/lib/random';
+import { pick, randomRng, sample, seeded, shuffle, weightedPick, type RNG } from '@/lib/random';
 import { shortestBorderPath, mainClimateGroup, distanceKm, distanceToGeometry } from '@/lib/geo';
 import { dailyTheme } from './daily';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
@@ -21,6 +21,8 @@ export interface GenContext {
   cfg: QuizConfig;
   used: Set<string>;
   index: number;
+  /** Subjects already asked in earlier levels of the same ladder: avoided while fresh ones remain. */
+  prior?: Set<string>;
 }
 
 // ------------------------------------------------------------------------------------ pools
@@ -91,6 +93,11 @@ export const useTyping = (cfg: QuizConfig) => cfg.input === 'type';
 /** Choose a subject country, avoiding repeats; adaptive mode prefers weak/due items for that skill. */
 function chooseCountry(ctx: GenContext, pool: Country[], skill: string, filter?: (c: Country) => boolean): Country | null {
   let cands = pool.filter((c) => (!filter || filter(c)) && !ctx.used.has(`${skill}:${c.id}`));
+  if (!cands.length && ctx.prior?.size) {
+    // earlier levels used them all: allow those before repeating within this level
+    for (const k of [...ctx.prior]) if (k.startsWith(`${skill}:`)) { ctx.used.delete(k); ctx.prior.delete(k); }
+    cands = pool.filter((c) => (!filter || filter(c)) && !ctx.used.has(`${skill}:${c.id}`));
+  }
   if (!cands.length) {
     // allow repeats once exhausted (marathon / survival)
     for (const k of [...ctx.used]) if (k.startsWith(`${skill}:`)) ctx.used.delete(k);
@@ -743,12 +750,32 @@ export function nextQuestion(ctx: GenContext): Question | null {
 export function levelQuestions(ctx: GenContext, count: number, orderRng: RNG = randomRng()): Question[] {
   const out: Question[] = [];
   for (let i = 0; i < count; i++) {
-    const q = nextQuestion(ctx);
+    let q = nextQuestion(ctx);
+    if (!q && ctx.prior?.size) {
+      // nothing fresh left after the earlier levels: allow their subjects again
+      for (const k of ctx.prior) ctx.used.delete(k);
+      ctx.prior.clear();
+      q = nextQuestion(ctx);
+    }
     ctx.index += 1;
     if (!q) break;
     out.push(q);
   }
   return shuffle(out, orderRng);
+}
+
+/**
+ * Subjects asked in the given earlier levels (in ladder order), so a later level can ask about other things. Each
+ * earlier level is rebuilt exactly as it is played, itself avoiding the levels before it.
+ */
+export function priorLevelSubjects(base: GenContext, earlier: QuizConfig[]): Set<string> {
+  const prior = new Set<string>();
+  for (const cfg of earlier) {
+    const ctx: GenContext = { ...base, cfg, rng: seeded(cfg.seed ?? ''), used: new Set(prior), prior: new Set(prior), index: 0 };
+    levelQuestions(ctx, cfg.count, seeded('order'));
+    ctx.used.forEach((k) => prior.add(k));
+  }
+  return prior;
 }
 
 /** Score for the drag-and-drop ranking: share of correctly ordered pairs (Kendall). */
