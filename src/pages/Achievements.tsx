@@ -1,18 +1,14 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Award, BookMarked, Crown, Check, Lock } from 'lucide-react';
+import { Award, BookMarked, Crown, Check } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { ACHIEVEMENTS } from '@/lib/achievements';
-import { countryMastery } from '@/lib/srs';
 import { levelFromXp, rankOf, RANKS, xpForLevel } from '@/lib/xp';
-import { CONTINENTS } from '@/lib/stats';
 import { Badge } from '@/components/Badge';
+import { PassportBook } from '@/components/passport/PassportBook';
 import { PageHeader, Seg, ProgressBar } from '@/components/ui';
-import { Flag } from '@/components/map/Silhouette';
-import type { Continent } from '@/data/types';
-import { hashString } from '@/lib/random';
 
 type Tab = 'badges' | 'passport' | 'levels';
 
@@ -46,53 +42,12 @@ export default function Achievements() {
           ))}
         </div>
       )}
-      {tab === 'passport' && <Passport />}
+      {tab === 'passport' && <PassportBook />}
       {tab === 'levels' && <Levels />}
     </div>
   );
 }
 const tierClass = (tier: string) => ({ bronze: 'bg-[#c98b5a]/20 text-[#a5683d]', silver: 'bg-[#9aa7b3]/25 text-[#5d6b78]', gold: 'bg-[#e9c46a]/25 text-[#a9792a]', platinum: 'bg-[#9fe3cf]/25 text-[#2b8f72]' } as Record<string, string>)[tier];
-
-function Passport() {
-  const atlas = useAtlas();
-  const tx = useT();
-  const { t, name } = tx;
-  const items = useProgress((s) => s.items);
-  const [cont, setCont] = useState<Continent>('europe');
-  const cs = atlas.playable.filter((c) => c.continent === cont).sort((a, b) => name(a).localeCompare(name(b)));
-  const stamped = atlas.playable.filter((c) => countryMastery(items, c.id).level >= 3).length;
-  return (
-    <div>
-      <div className="card mb-5 flex flex-col gap-4 overflow-hidden bg-navy p-6 text-white sm:flex-row sm:items-center">
-        <div className="grid h-20 w-16 shrink-0 place-items-center rounded-lg border-2 border-sand/60 bg-[#13324a] text-sand"><BookMarked className="h-8 w-8" /></div>
-        <div className="flex-1"><div className="label text-white/50">{t('passport.title')}</div><div className="h-display text-2xl">{t('passport.count', { n: stamped, total: atlas.playable.length })}</div><p className="text-sm text-white/60">{t('passport.text')}</p></div>
-      </div>
-      <div className="mb-4"><Seg<Continent> value={cont} onChange={setCont} options={CONTINENTS.map((c) => ({ value: c, label: tx.continent(c) }))} /></div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-        {cs.map((c) => {
-          const m = countryMastery(items, c.id);
-          const on = m.level >= 3;
-          const rot = (hashString(c.id) % 24) - 12;
-          return (
-            <div key={c.id} className={`relative flex aspect-[4/5] flex-col items-center justify-center rounded-2xl border p-3 text-center ${on ? 'border-line bg-[#fbf6ea] dark:bg-raised' : 'border-dashed border-line bg-raised/40'}`} style={{ backgroundImage: on ? 'repeating-linear-gradient(0deg, transparent, transparent 11px, rgba(22,78,112,.05) 12px)' : undefined }}>
-              {on ? (
-                <motion.div initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 14 }} style={{ rotate: rot }} className={`grid h-24 w-24 place-items-center rounded-full border-[3px] border-double p-2 ${m.level === 4 ? 'border-[#2f8f5b] text-[#2f8f5b]' : 'border-[#2b6f99] text-[#2b6f99]'}`}>
-                  <div className="flex flex-col items-center">
-                    <Flag code={c.cca2} className="mb-1 h-5 w-7 opacity-90" />
-                    <span className="max-w-[80px] truncate text-[10px] font-extrabold uppercase tracking-wider">{name(c)}</span>
-                    <span className="text-[8px] font-bold opacity-70">{c.cca2} · {m.level === 4 ? '★★' : '★'}</span>
-                  </div>
-                </motion.div>
-              ) : (
-                <><Lock className="mb-2 h-5 w-5 text-faint" /><span className="text-xs font-semibold text-muted">{name(c)}</span><span className="mt-1 text-[10px] text-faint">{m.attempts ? `${Math.round(m.value * 100)}%` : t('passport.unvisited')}</span></>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 function Levels() {
   const { t, num } = useT();
