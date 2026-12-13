@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LevelIntro } from '@/components/quiz/LevelIntro';
+import Quizzes from '@/pages/Quizzes';
+import { AtlasContextProvider } from '@/data/atlas';
+import { loadTestAtlas } from './fixtures';
 import { levelById } from '@/lib/levels';
 import { emptyProgress, useProgress } from '@/state/progress';
 
@@ -40,5 +43,19 @@ describe('level intro', () => {
     expect(board.textContent).toMatch(/Kim.*nog niet gespeeld/);
     fireEvent.click(screen.getByText('Start level'));
     expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ mode: 'flags', level: 'flags:3' }));
+  });
+
+  it('steps back from a level menu to the level overview of that quiz type, not to all quiz types', () => {
+    render(<AtlasContextProvider value={loadTestAtlas()}><MemoryRouter initialEntries={['/quizzes']}><Quizzes /></MemoryRouter></AtlasContextProvider>);
+    fireEvent.click(screen.getByText('Vlaggen'));
+    fireEvent.click(screen.getByRole('button', { name: /^Level 1:/ }));
+    expect(screen.getByText(/Vlaggen · Level 1/)).toBeTruthy();
+    // the phone's back button sends Escape to the open dialog
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByText(/Vlaggen · Level 1/)).toBeNull();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Level 2:/ })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
