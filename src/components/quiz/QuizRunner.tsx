@@ -174,7 +174,8 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
   }, [current, answer, streak, cfg, done]);
 
   const next = useCallback(() => {
-    if (!answer) return;
+    // answerLock is cleared by the first call: a double tap must not skip a question
+    if (!answer || !answerLock.current) return;
     const outOfLives = cfg.gameMode === 'survival' && lives <= 0;
     if (done.length >= total || outOfLives) { finish(done); return; }
     const q = generate();
