@@ -9,6 +9,8 @@ import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
 import type {
   BorderQ, ChoiceQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, Option, OrderQ, Question, QuizConfig, QuizModeId, TypeQ,
 } from './types';
+import { CULTURE, type CultureCat } from '@/data/culture';
+import { SKYLINES, type SkylineCity } from '@/data/skylines';
 import { FAMOUS_FEATURES, featureKindLabel, featurePhrase, goodFeatureName } from './features';
 
 export interface GenContext {
@@ -704,13 +706,90 @@ const trivia: Gen = (ctx, pool) => {
   return null;
 };
 
-const MASTER_MIX: QuizModeId[] = ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'higher-lower', 'physical', 'pinpoint', 'landscape', 'ranking', 'mystery', 'neighbors', 'trivia'];
+const MASTER_MIX: QuizModeId[] = ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'higher-lower', 'physical', 'pinpoint', 'landscape', 'ranking', 'mystery', 'neighbors', 'trivia', 'culture'];
 /** Quick questions you answer with one tap: the mix for the "Tegen de klok" quiz. */
 const BLITZ_MIX: QuizModeId[] = ['flags', 'capitals', 'name-country', 'silhouettes', 'higher-lower', 'trivia'];
 
+// ------------------------------------------------------------------------------------- culture & skylines
+interface Entry { id: string; c: string; fame: number }
+/**
+ * A clue about a country in the quiz's pool (or, when that runs dry, in the same continents): easy ones first on
+ * low difficulty, never the same clue twice and preferably a country that was not asked yet.
+ */
+function pickEntry<E extends Entry>(ctx: GenContext, pool: Country[], list: readonly E[], prefix: string): E | null {
+  const { atlas, cfg, rng } = ctx;
+  const maxFame = cfg.difficulty === 'beginner' ? 1 : cfg.difficulty === 'medium' ? 2 : 3;
+  const ids = new Set(pool.map((c) => c.id));
+  const conts = new Set(pool.map((c) => c.continent));
+  const known = list.filter((e) => atlas.byId.has(e.c));
+  const inConts = (e: E) => conts.has(atlas.byId.get(e.c)!.continent);
+  const tiers = [
+    known.filter((e) => ids.has(e.c) && e.fame <= maxFame),
+    known.filter((e) => ids.has(e.c)),
+    known.filter((e) => inConts(e) && e.fame <= maxFame),
+    known.filter(inConts),
+  ];
+  for (const tier of tiers) {
+    const fresh = tier.filter((e) => !ctx.used.has(`${prefix}:${e.id}`));
+    if (!fresh.length) continue;
+    const newCountry = fresh.filter((e) => !ctx.used.has(`${prefix}-c:${e.c}`));
+    const e = pick(newCountry.length ? newCountry : fresh, rng);
+    ctx.used.add(`${prefix}:${e.id}`);
+    ctx.used.add(`${prefix}-c:${e.c}`);
+    return e;
+  }
+  return null;
+}
+
+const culture: Gen = (ctx, pool) => {
+  const { tx, rng, atlas, cfg } = ctx;
+  const cats = CULTURE_VARIANTS[cfg.variant];
+  const e = pickEntry(ctx, pool, cats ? CULTURE.filter((x) => cats.includes(x.cat)) : CULTURE, 'cult');
+  if (!e) return null;
+  const c = atlas.byId.get(e.c)!;
+  const ds = distractors(ctx, c, optionCount(cfg) - 1, (x) => !e.not?.includes(x.id));
+  const name = tx.lang === 'nl' ? e.nl : e.en;
+  const q: ChoiceQ = {
+    id: nid('cult'), kind: 'choice', skill: 'fact', items: [itemKey('fact', c.id)],
+    prompt: e.wiki ? { type: 'photo', wiki: e.wiki } : { type: 'text' },
+    title: tx.t(`q.cult.${e.cat}` as never, { name }), options: shuffle([c, ...ds], rng).map((x) => countryOption(tx, x)), answer: c.id, optionStyle: 'country',
+    explain: tx.lang === 'nl' ? e.factNl : e.factEn, hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }),
+  };
+  return q;
+};
+export const CULTURE_VARIANTS: Record<string, CultureCat[] | undefined> = {
+  food: ['food', 'drink'], festivals: ['festival', 'music', 'sport'], customs: ['custom', 'greeting', 'clothing'],
+};
+
+const skylines: Gen = (ctx, pool) => {
+  const { tx, rng, atlas, cfg } = ctx;
+  const e = pickEntry(ctx, pool, SKYLINES, 'sky');
+  if (!e) return null;
+  const c = atlas.byId.get(e.c)!;
+  const asCity = cfg.variant === 'city' || (cfg.variant !== 'country' && rng() < 0.5);
+  const cityName = (x: SkylineCity) => (tx.lang === 'nl' ? x.nl : x.en);
+  const base = { id: nid('sky'), kind: 'choice' as const, skill: 'fact' as const, items: [itemKey('fact', c.id)], prompt: { type: 'image' as const, wiki: e.wiki },
+    explain: tx.t('q.explain.skyline', { city: cityName(e), country: tx.name(c) }), hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }) };
+  if (asCity) {
+    const n = optionCount(cfg) - 1;
+    const maxFame = cfg.difficulty === 'beginner' ? 2 : 3;
+    const others = SKYLINES.filter((x) => x.id !== e.id && x.c !== e.c && atlas.byId.has(x.c) && x.fame <= maxFame);
+    const same = shuffle(others.filter((x) => atlas.byId.get(x.c)!.continent === c.continent), rng);
+    const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
+    const order = hard ? [...same, ...shuffle(others, rng)] : shuffle([...same.slice(0, n), ...shuffle(others, rng)], rng);
+    const opts: SkylineCity[] = [];
+    for (const x of order) if (opts.length < n && !opts.some((o) => cityName(o) === cityName(x)) && cityName(x) !== cityName(e)) opts.push(x);
+    const q: ChoiceQ = { ...base, title: tx.t('q.sky.city'), options: shuffle([e, ...opts], rng).map((x) => ({ id: x.id, label: cityName(x) })), answer: e.id, optionStyle: 'text' };
+    return q;
+  }
+  const ds = distractors(ctx, c, optionCount(cfg) - 1);
+  const q: ChoiceQ = { ...base, title: tx.t('q.sky.country'), options: shuffle([c, ...ds], rng).map((x) => countryOption(tx, x)), answer: c.id, optionStyle: 'country' };
+  return q;
+};
+
 export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
   'find-country': findCountry, 'name-country': nameCountry, capitals, flags, silhouettes, neighbors, pinpoint, 'higher-lower': higherLower,
-  landscape, physical, border, mystery, ranking, trivia,
+  landscape, physical, border, mystery, ranking, trivia, culture, skylines,
 };
 
 /** Generate the next question for a quiz; returns null when nothing more can be produced. */
