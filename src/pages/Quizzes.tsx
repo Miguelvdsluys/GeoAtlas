@@ -55,26 +55,26 @@ export default function Quizzes() {
   return (
     <div>
       <PageHeader eyebrow={t('nav.quizzes')} title={t('quizzes.title')} subtitle={t('quizzes.subtitle')} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
         {ORDER.map((m, i) => {
           const best = Object.entries(records).filter(([k]) => k.startsWith(`quiz:${m}:`) || (m === 'all-countries' && k.startsWith('all:'))).reduce((a, [, v]) => Math.max(a, v.value), 0);
           const plays = counters[`mode:${m}`] || 0;
+          const st = m !== 'all-countries' ? modeStars(levels, m as LevelMode) : null;
           return (
-            <motion.button key={m} type="button" onClick={() => setSetup(m)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.03, 0.3) }}
-              className="card group flex flex-col gap-3 p-5 text-left transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift">
-              <div className="flex items-start justify-between">
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-navy text-sand transition group-hover:bg-accent group-hover:text-white"><Icon name={MODE_META[m].icon} size={22} /></span>
-                <span className="font-mono text-[11px] font-semibold text-faint">{String(i + 1).padStart(2, '0')}</span>
+            <motion.button key={m} type="button" onClick={() => setSetup(m)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.02, 0.25) }}
+              title={t(`mode.${m}.desc` as never)} data-testid={`mode-${m}`}
+              className="card group flex min-h-[124px] flex-col p-3 text-left transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift sm:p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-sand transition group-hover:bg-accent group-hover:text-white"><Icon name={MODE_META[m].icon} size={18} /></span>
+                {st
+                  ? <span className="flex items-center gap-0.5 text-[11px] font-bold text-warn" title={t('levels.progress', { done: st.done })}><Star className="h-3 w-3 fill-current" />{st.stars}/{st.max}</span>
+                  : best > 0 && <span className="flex items-center gap-0.5 text-[11px] font-bold text-sand"><Trophy className="h-3 w-3" />{best}</span>}
               </div>
-              <div>
-                <div className="font-display text-lg font-semibold">{t(`mode.${m}.name` as never)}</div>
-                <p className="mt-1 text-sm leading-relaxed text-muted">{t(`mode.${m}.desc` as never)}</p>
-              </div>
-              <div className="mt-auto flex items-center gap-3 pt-1 text-xs font-semibold text-faint">
-                <span>{t('quizzes.played', { n: plays })}</span>
-                {best > 0 && <span className="flex items-center gap-1 text-sand"><Trophy className="h-3.5 w-3.5" />{t('quizzes.best', { n: best })}</span>}
-                {m !== 'all-countries' && (() => { const st = modeStars(levels, m as LevelMode); return <span className="flex items-center gap-1 text-warn" title={t('levels.progress', { done: st.done })}><Star className="h-3.5 w-3.5 fill-current" />{st.stars}/{st.max}</span>; })()}
-                <Play className="ml-auto h-4 w-4 text-accent opacity-0 transition group-hover:opacity-100" />
+              <div className="mt-2.5 font-display text-[15px] font-semibold leading-tight">{t(`mode.${m}.name` as never)}</div>
+              <p className="mt-0.5 line-clamp-1 text-xs text-muted">{t(`mode.${m}.short` as never)}</p>
+              <div className="mt-auto pt-2.5">
+                {st ? <div className="h-1 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-warn" style={{ width: `${(st.stars / st.max) * 100}%` }} /></div>
+                  : <div className="text-[11px] font-semibold text-faint">{t('quizzes.played', { n: plays })}</div>}
               </div>
             </motion.button>
           );
