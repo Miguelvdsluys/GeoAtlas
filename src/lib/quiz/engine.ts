@@ -11,6 +11,7 @@ import type {
 } from './types';
 import { CULTURE, type CultureCat } from '@/data/culture';
 import { SKYLINES, type SkylineCity } from '@/data/skylines';
+import { hasPhoto } from '@/lib/photos';
 import { FAMOUS_FEATURES, featureKindLabel, featurePhrase, goodFeatureName } from './features';
 
 export interface GenContext {
@@ -399,7 +400,7 @@ export function fmtMetric(tx: T, metric: string, v: number): string {
 const landscape: Gen = (ctx, pool) => {
   const { tx, rng, atlas } = ctx;
   const ids = new Set(pool.map((c) => c.id));
-  const lms = atlas.playable.flatMap((c) => c.landmarks.map((l) => ({ c, l }))).filter(({ c, l }) => (ctx.cfg.region === 'world' || ids.has(c.id)) && !ctx.used.has(`lm:${l.wiki}`));
+  const lms = atlas.playable.flatMap((c) => c.landmarks.map((l) => ({ c, l }))).filter(({ c, l }) => (ctx.cfg.region === 'world' || ids.has(c.id)) && !ctx.used.has(`lm:${l.wiki}`) && hasPhoto(l.wiki));
   if (!lms.length) return null;
   const { c, l } = pick(lms, rng);
   ctx.used.add(`lm:${l.wiki}`);
@@ -751,7 +752,7 @@ const culture: Gen = (ctx, pool) => {
   const name = tx.lang === 'nl' ? e.nl : e.en;
   const q: ChoiceQ = {
     id: nid('cult'), kind: 'choice', skill: 'fact', items: [itemKey('fact', c.id)],
-    prompt: e.wiki ? { type: 'photo', wiki: e.wiki } : { type: 'text' },
+    prompt: e.wiki && hasPhoto(e.wiki) ? { type: 'photo', wiki: e.wiki } : { type: 'text' },
     title: tx.t(`q.cult.${e.cat}` as never, { name }), options: shuffle([c, ...ds], rng).map((x) => countryOption(tx, x)), answer: c.id, optionStyle: 'country',
     explain: tx.lang === 'nl' ? e.factNl : e.factEn, hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }),
   };
@@ -763,7 +764,7 @@ export const CULTURE_VARIANTS: Record<string, CultureCat[] | undefined> = {
 
 const skylines: Gen = (ctx, pool) => {
   const { tx, rng, atlas, cfg } = ctx;
-  const e = pickEntry(ctx, pool, SKYLINES, 'sky');
+  const e = pickEntry(ctx, pool, SKYLINES.filter((x) => hasPhoto(x.wiki)), 'sky');
   if (!e) return null;
   const c = atlas.byId.get(e.c)!;
   const asCity = cfg.variant === 'city' || (cfg.variant !== 'country' && rng() < 0.5);
