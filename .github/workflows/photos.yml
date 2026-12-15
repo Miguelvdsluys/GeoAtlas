@@ -1,0 +1,42 @@
+# Downloads the quiz photos (landmarks, skylines, culture) from Wikipedia once and commits them to the branch, so
+# the app serves them from its own hosting instead of depending on Wikipedia while playing.
+name: Photos
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Download every photo again'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --experimental-strip-types scripts/fetch-photos.mjs ${{ inputs.force && '--force' || '' }}
+      - name: Report photos that could not be downloaded
+        if: always()
+        run: |
+          if [ -f photos-failed.txt ]; then
+            { echo '### Photos that could not be downloaded'; echo; sed 's/^/- /' photos-failed.txt; } >> "$GITHUB_STEP_SUMMARY"
+            rm photos-failed.txt
+          fi
+          du -sh public/photos | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Commit photos
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898+github-actions[bot]@users.noreply.github.com'
+          git add public/photos src/data/photos.json
+          if git diff --cached --quiet; then echo 'No changes'; exit 0; fi
+          git commit -m 'Quizfoto’s bijgewerkt'
+          git push origin "HEAD:${GITHUB_REF_NAME}"
