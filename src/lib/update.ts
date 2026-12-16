@@ -1,7 +1,7 @@
 /**
  * In-app update check for the sideloaded Android app.
  * Compares the build number baked in at build time with the latest release.
- * The repository is private, so the release files are mirrored to Firebase Hosting (/update/) by the
+ * The repository is private, so the feed and live-update bundle are mirrored to Firebase Hosting (/update/) by the
  * hosting workflow; latest.json there has the same shape as GitHub's "latest release" API answer.
  */
 import { registerPlugin } from '@capacitor/core';
@@ -9,7 +9,8 @@ import { isNative, platform } from './native';
 
 export const REPO = 'Miguelvdsluys/GeoAtlas';
 export const UPDATE_BASE = 'https://geoatlas-game.web.app/update';
-export const APK_URL = `${UPDATE_BASE}/GeoAtlas.apk`;
+/** APK download (GitHub release; only reachable while the repository is public). */
+export const APK_URL = `https://github.com/${REPO}/releases/latest/download/GeoAtlas.apk`;
 export const APP_ID = 'com.geoatlas.game';
 export const PLAY_URL = `https://play.google.com/store/apps/details?id=${APP_ID}`;
 /** Release feed (mirror on Firebase Hosting). Overridable at build time for the automated live-update test. */
