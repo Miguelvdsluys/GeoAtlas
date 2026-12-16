@@ -5,7 +5,7 @@ import type { Geometry } from 'geojson';
 import { useAtlas } from '@/data/atlas';
 import type { Country } from '@/data/types';
 import { useT } from '@/i18n';
-import { WorldMap, type CountryMark, type MapHandle, type MapMarker } from '@/components/map/WorldMap';
+import { WorldMap, type CountryMark, type MapHandle, type MapMarker, type PhysLayers } from '@/components/map/WorldMap';
 import { Silhouette, Flag } from '@/components/map/Silhouette';
 import { CountryInput } from '@/components/ui';
 import { WikiImage } from './WikiImage';
@@ -226,6 +226,16 @@ export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus 
 }
 
 // ------------------------------------------------------------------------------------- pinpoint
+/**
+ * Which physical layers a pinpoint map needs: a quiz map is otherwise bare land and sea, so a lake or river that
+ * is asked would simply not be there. All of that kind are drawn, unlabelled, so the map does not give it away.
+ */
+export function pinLayers(q: MapPointQ): PhysLayers | undefined {
+  const m = /^(?:pin|phys):(\w+):/.exec(q.items[0] ?? '');
+  const kind = m?.[1];
+  if (!kind || kind === 'city') return undefined;
+  return { lakes: true, rivers: kind === 'river', ranges: kind === 'range' || kind === 'peak', deserts: kind === 'desert' };
+}
 export function MapPointQuestion({ q, onAnswer, answered, practice, regionFocus, physGeoms, difficulty }: QProps<MapPointQ>) {
   const tx = useT();
   const [guess, setGuess] = useState<[number, number] | null>(null);
@@ -248,12 +258,13 @@ export function MapPointQuestion({ q, onAnswer, answered, practice, regionFocus,
   if (guess) markers.push({ lng: guess[0], lat: guess[1], kind: answered ? 'guess' : 'pin' });
   if (answered) markers.push({ lng: q.target.lng, lat: q.target.lat, kind: 'target', label: q.target.name });
   const hintIds = q.focus ?? regionFocus;
+  const layers = useMemo(() => pinLayers(q), [q]);
   return (
     <div className="space-y-3">
       <div className={`relative overflow-hidden rounded-2xl border border-line ${MAP_H}`}>
         <WorldMap ref={mapRef} layer="plain" quiz showLabels={false} onMapClick={(ll) => !answered && setGuess(ll)} markers={markers}
           lines={answered && guess ? [{ from: guess, to: [q.target.lng, q.target.lat], dashed: true }] : undefined}
-          highlightFeature={answered ? q.target.featureId ?? null : null} physicalOverlay={false}
+          highlightFeature={answered ? q.target.featureId ?? null : null} physicalOverlay={false} physLayers={layers}
           focusIds={hintUsed ? hintIds : regionFocus} />
         {!answered && (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">

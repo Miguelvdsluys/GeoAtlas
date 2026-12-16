@@ -73,7 +73,10 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
   const total = INFINITE.has(cfg.gameMode) ? Infinity : cfg.count;
   const regionFocus = useMemo(() => {
     if (cfg.region === 'world') return null;
-    return quizPool(atlas, cfg, useProgress.getState().items, useProgress.getState().mistakes).map((c) => c.id);
+    const ids = quizPool(atlas, cfg, useProgress.getState().items, useProgress.getState().mistakes).map((c) => c.id);
+    // Russia runs to the Bering Strait: framing all of it would show the whole world instead of Europe
+    // (European Russia is still in view, west of the Urals)
+    return cfg.region === 'europe' && ids.length > 1 ? ids.filter((id) => id !== 'RUS') : ids;
   }, [atlas, cfg]);
 
   const levelQueue = useRef<Question[] | null>(null);
