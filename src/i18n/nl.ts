@@ -802,5 +802,9 @@ export const nl = {
   "look.banner.festival": "Feest",
   "look.title.party": "Feestganger",
   "look.req.events": "Verdien {n} evenementstempels",
+  "widget.label": "Land van de dag",
+  "widget.open": "Open GeoAtlas",
+  "widget.done": "Uitdaging gedaan ✓",
+  "widget.todo": "Uitdaging wacht",
 };
 export type Dict = Record<keyof typeof nl, string>;

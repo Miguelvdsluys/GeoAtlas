@@ -792,4 +792,8 @@ export const en: Dict = {
   "look.banner.festival": "Festival",
   "look.title.party": "Party-goer",
   "look.req.events": "Earn {n} event stamps",
+  "widget.label": "Country of the day",
+  "widget.open": "Open GeoAtlas",
+  "widget.done": "Challenge done ✓",
+  "widget.todo": "Challenge waiting",
 };

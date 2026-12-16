@@ -4,4 +4,7 @@
     <string name="title_activity_main">GeoAtlas</string>
     <string name="package_name">com.geoatlas.game</string>
     <string name="custom_url_scheme">com.geoatlas.game</string>
+    <string name="widget_name">Land van de dag</string>
+    <string name="widget_description">Het land van de dag, je streak en je dagelijkse uitdaging</string>
+    <string name="widget_open">Open GeoAtlas</string>
 </resources>
