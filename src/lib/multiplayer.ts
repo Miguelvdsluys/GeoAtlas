@@ -1,5 +1,6 @@
 import type { Country, Lang, LocalName } from '@/data/types';
 import { seeded, shuffle } from '@/lib/random';
+import type { Clue } from './hotcold';
 
 export type MatchMode =
   | 'capitals'
@@ -17,13 +18,20 @@ export type MatchMode =
   | 'landlocked'
   | 'highest'
   | 'map'
+  | 'hot-cold'
   | 'mixed';
 /** Every question kind, in the order the mixed mode cycles through them. Keep in sync with firestore.rules. */
 export const MATCH_KINDS = [
   'capitals', 'flags', 'shapes', 'neighbors', 'continents', 'flag-pick', 'population', 'capital-country',
   'odd-one-out', 'area', 'currencies', 'landlocked', 'domains', 'highest', 'map',
 ] as const satisfies readonly Exclude<MatchMode, 'mixed'>[];
-export const MATCH_MODES: MatchMode[] = ['mixed', ...MATCH_KINDS];
+export const MATCH_MODES: MatchMode[] = ['mixed', 'hot-cold', ...MATCH_KINDS];
+// ISO codes fit in the numeric correct field without depending on the local atlas order.
+export const countryKey = (id: string) => parseInt(id, 36);
+export const countryId = (key: number) => key.toString(36).toUpperCase();
+// More than the maximum difference in attempts over 15 rounds.
+export const DUEL_BASE = 100;
+export const solvedAttempts = (s: { correct: number; score: number }) => s.correct * DUEL_BASE - s.score;
 const CONTINENT_NAMES: Record<string, LocalName> = {
   europe: { nl: 'Europa', en: 'Europe' },
   asia: { nl: 'Azië', en: 'Asia' },
@@ -80,6 +88,8 @@ export interface MatchRound extends Omit<MatchQuestion, 'correct' | 'target'> {
   revealedAt: ServerTime | null;
 }
 export interface MatchAnswer {
+  guesses?: number[];
+  clues?: Clue[];
   uid: string;
   /** Choice questions. */
   choice?: number;
@@ -282,6 +292,9 @@ function extraQuestion(kind: Exclude<MatchMode, 'mixed'>, country: Country, coun
     kind, country: answer.id, flag: '', prompt, options: opts.map((c) => c.name), correct: opts.indexOf(answer), ...q,
   });
   switch (kind) {
+    case 'hot-cold':
+      return { kind, country: '', flag: '', options: [], correct: countryKey(country.id),
+        prompt: { nl: 'Wie raadt het land in de minste pogingen?', en: 'Who can find the country in the fewest guesses?' } };
     case 'map': {
       const spot = mapSpot(country, rng);
       if (!spot) return null;
@@ -389,6 +402,13 @@ export function roundPoints(
   answer: MatchAnswer,
   seconds: number,
 ): number {
+  if (round.kind === 'hot-cold') {
+    if (!round.startedAt || !answer.submittedAt || !answer.guesses?.length || round.correct === null) return 0;
+    const elapsed = answer.submittedAt.toMillis() - round.startedAt.toMillis();
+    const guesses = answer.guesses;
+    return elapsed >= 0 && elapsed <= seconds * 1000 && guesses.length <= 6 && guesses[guesses.length - 1] === round.correct
+      ? DUEL_BASE - guesses.length : 0;
+  }
   if (isMapRound(round)) {
     if (round.correct === null || !round.target || answer.lat == null || answer.lng == null || !round.startedAt || !answer.submittedAt) return 0;
     const elapsed = answer.submittedAt.toMillis() - round.startedAt.toMillis();
@@ -495,7 +515,7 @@ export const questionText = (
 /** Co-op: adds the wrong options of every choice question in a shuffled order (one tip per player). */
 export function withCoopTips(questions: MatchQuestion[], seed: string): MatchQuestion[] {
   return questions.map((q, i) =>
-    q.kind === 'map' ? q : { ...q, eliminate: shuffle([0, 1, 2, 3].filter((o) => o !== q.correct), seeded(`coop:${seed}:${i}`)) },
+    q.kind === 'map' || q.kind === 'hot-cold' ? q : { ...q, eliminate: shuffle([0, 1, 2, 3].filter((o) => o !== q.correct), seeded(`coop:${seed}:${i}`)) },
   );
 }
 

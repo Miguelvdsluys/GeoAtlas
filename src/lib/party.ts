@@ -5,7 +5,7 @@
 import type { Country } from '@/data/types';
 import { MATCH_MODES, makeMatchQuestions, type MatchMode, type MatchQuestion, type MatchScore } from '@/lib/multiplayer';
 
-export const PARTY_MODES: MatchMode[] = MATCH_MODES.filter((m) => m !== 'map');
+export const PARTY_MODES: MatchMode[] = MATCH_MODES.filter((m) => m !== 'map' && m !== 'hot-cold');
 export const MIN_PLAYERS = 2;
 export const MAX_PARTY = 6;
 export const PER_TURN = 5;

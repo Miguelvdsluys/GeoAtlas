@@ -15,12 +15,13 @@ import { Avatar, Banner } from '@/components/profile/Look';
 import { useFriendResults } from '@/components/FriendsBoard';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
-import { Check, Send, UserPlus } from 'lucide-react';
+import { Check, Send, UserPlus, Thermometer } from 'lucide-react';
+import { solvedAttempts } from '@/lib/multiplayer';
 
 export const MODE_ICON: Record<MatchMode, LucideIcon> = {
   mixed: Shuffle, capitals: Landmark, flags: FlagIcon, shapes: Shapes, neighbors: Network, continents: Globe2,
   'flag-pick': LayoutGrid, population: Users, 'capital-country': Building2, 'odd-one-out': Search, area: Maximize2,
-  currencies: Coins, landlocked: Anchor, domains: AtSign, highest: Mountain, map: MapPin,
+  currencies: Coins, landlocked: Anchor, domains: AtSign, highest: Mountain, map: MapPin, 'hot-cold': Thermometer,
 };
 
 /** Grid of game-mode cards to pick from when creating a match. */
@@ -164,7 +165,7 @@ export function MatchStats() {
                     <I className="h-4 w-4 shrink-0 text-muted" />
                     <span className="min-w-0 flex-1 truncate">{t(`multi.mode.${m.mode}` as TKey)} <span className="text-xs text-muted">· {date(m.ts, { day: 'numeric', month: 'short' })}</span></span>
                     <span className={`text-xs font-bold ${m.rank === 1 ? 'text-warn' : 'text-muted'}`}>{m.rank === 1 && <Crown className="mr-1 inline h-3.5 w-3.5" />}{t('multi.recentRank', { rank: m.rank, players: m.players })}</span>
-                    <span className="w-14 text-right font-semibold tabular-nums text-accent">{num(m.score)}</span>
+                    <span className="text-right font-semibold tabular-nums text-accent">{m.mode === 'hot-cold' ? t('duel.summary', { n: m.correct, tries: solvedAttempts(m) }) : num(m.score)}</span>
                   </li>
                 );
               })}

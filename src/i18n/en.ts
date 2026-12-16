@@ -1,6 +1,11 @@
 import type { Dict } from './nl';
 
 export const en: Dict = {
+  'multi.mode.hot-cold': 'Warmer or colder', 'multi.modeDesc.hot-cold': 'Find the same country in the fewest guesses.',
+  'duel.rules': 'Everyone looks for the same country. You have 6 guesses and 90 seconds per round. Most countries solved wins. Ties go to the fewest guesses across solved rounds. Equal totals share the same rank.',
+  'duel.attempts': 'Guesses', 'duel.summary': '{n} solved · {tries} guesses', 'duel.tries': 'Guesses: {n}',
+  'duel.hint': 'Follow the arrow and distance. Only guesses count, not speed.',
+  'duel.missed': 'Not solved', 'duel.none': 'Nobody solved a country.', 'duel.found': 'Solved! Waiting for the other players.',
   'mode.hot-cold.name': 'Warmer or colder',
   'mode.hot-cold.short': 'Find the secret country',
   'mode.hot-cold.desc': 'Find the secret country using distance, direction and warmer/colder clues. Eight guesses for beginners, four for experts.',
@@ -438,7 +443,7 @@ export const en: Dict = {
   'multi.mode.population': 'Population battle',
   'multi.mode.area': 'Area race',
   'multi.title': 'Multiplayer',
-  'multi.subtitle': 'Play live against each other. The same questions, 15 game modes and a live leaderboard.',
+  'multi.subtitle': 'Play live against each other. Choose from 16 game modes or play a mix.',
   'multi.login': 'Sign in to play live',
   'multi.loginHint': 'Each player uses their own account. Friends sharing does not have to be enabled.',
   'multi.name': 'Your player name',
@@ -1047,7 +1052,7 @@ export const en: Dict = {
   "coop.versus": "Against each other",
   "coop.together": "Together",
   "coop.explain": "You are one team playing for a team medal. Everyone gets a private tip: one wrong answer they may cross out. Share your tips (on a call or side by side) and find the right answer together.",
-  "coop.versusExplain": "Everyone plays for themselves; the fastest correct answers win.",
+  "coop.versusExplain": "Everyone plays for themselves. How you win depends on the game mode.",
   "coop.team": "Team score",
   "coop.yourTip": "your tip: wrong",
   "coop.tipText": "Your secret tip: it is not {option}. Tell your team!",
