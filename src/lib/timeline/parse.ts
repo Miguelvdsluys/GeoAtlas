@@ -20,19 +20,28 @@ export type TimelineFormat = 'device' | 'device-array' | 'semantic' | 'records' 
 
 const valid = (lat: number, lng: number) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
 
-/** "52.3731°, 4.8922°", "geo:52.3731,4.8922" or "52.3731,4.8922" → [lat, lng]. */
+/**
+ * "52.3731°, 4.8922°", "geo:52.3731,4.8922", "52.3731,4.8922" and, as some phones write it in their own language,
+ * "52,3731°, 4,8922°" → [lat, lng].
+ */
 export function parseLatLng(v: unknown): [number, number] | null {
   if (typeof v !== 'string') return null;
-  const m = /(-?\d+(?:\.\d+)?)\s*°?\s*,\s*(-?\d+(?:\.\d+)?)/.exec(v.replace(/^geo:/, ''));
+  const deg = /(-?\d{1,3}(?:[.,]\d+)?)\s*°\s*[,;]?\s*(-?\d{1,3}(?:[.,]\d+)?)\s*°/.exec(v);
+  const m = deg ?? /(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/.exec(v.replace(/^geo:/, ''));
   if (!m) return null;
-  const lat = Number(m[1]), lng = Number(m[2]);
+  const lat = Number(m[1].replace(',', '.')), lng = Number(m[2].replace(',', '.'));
   return valid(lat, lng) ? [lat, lng] : null;
 }
 
 function fromE7(lat: unknown, lng: unknown): [number, number] | null {
-  if (typeof lat !== 'number' || typeof lng !== 'number') return null;
-  const a = lat / 1e7, b = lng / 1e7;
+  const a = Number(lat) / 1e7, b = Number(lng) / 1e7;
+  if (lat == null || lng == null || lat === '' || lng === '') return null;
   return valid(a, b) ? [a, b] : null;
+}
+
+function fromDeg(lat: unknown, lng: unknown): [number, number] | null {
+  if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+  return valid(lat, lng) ? [lat, lng] : null;
 }
 
 /** ISO string, ms or s as number or string → ms. */
@@ -47,7 +56,6 @@ export function parseTime(v: unknown): number | null {
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : null);
-const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 export function detectFormat(json: unknown): TimelineFormat {
   const o = obj(json);
@@ -61,83 +69,52 @@ export function detectFormat(json: unknown): TimelineFormat {
   return 'unknown';
 }
 
-/** A segment of the on-device formats (both the object and the array variant). */
-function deviceSegment(s: Obj, emit: Emit) {
-  const start = parseTime(s.startTime), end = parseTime(s.endTime);
-  const visit = obj(s.visit);
-  if (visit) {
-    const cand = obj(visit.topCandidate);
-    const loc = cand ? (parseLatLng(obj(cand.placeLocation)?.latLng) ?? parseLatLng(cand.placeLocation)) : null;
-    if (loc) { emit(loc[0], loc[1], start, true); if (end != null) emit(loc[0], loc[1], end, true); }
-  }
-  const act = obj(s.activity);
-  if (act) {
-    const a = parseLatLng(obj(act.start)?.latLng) ?? parseLatLng(act.start);
-    const b = parseLatLng(obj(act.end)?.latLng) ?? parseLatLng(act.end);
-    if (a) emit(a[0], a[1], start, false);
-    if (b) emit(b[0], b[1], end, false);
-  }
-  for (const p of arr(s.timelinePath)) {
-    const po = obj(p);
-    const ll = po && parseLatLng(po.point);
-    if (!po || !ll) continue;
-    let t = parseTime(po.time);
-    if (t == null && start != null && po.durationMinutesOffsetFromStartTime != null) t = start + Number(po.durationMinutesOffsetFromStartTime) * 60000;
-    emit(ll[0], ll[1], t, false);
+/** Left out on purpose: home/work (userLocationProfile), Wi-Fi scans and the alternative guesses of a visit. */
+const SKIP = new Set(['userLocationProfile', 'frequentPlaces', 'wifiScan', 'otherCandidateLocations', 'candidates']);
+const VISIT_KEYS = new Set(['visit', 'placeVisit', 'childVisits']);
+const MOVE_KEYS = new Set(['activity', 'activitySegment', 'timelinePath', 'waypointPath', 'simplifiedRawPath', 'transitPath']);
+const START_KEYS = ['startTime', 'startTimestamp', 'startTimestampMs', 'time', 'timestamp', 'timestampMs'];
+const END_KEYS = ['endTime', 'endTimestamp', 'endTimestampMs'];
+const firstTime = (o: Obj | null, keys: string[]) => { if (o) for (const k of keys) { const t = parseTime(o[k]); if (t != null) return t; } return null; };
+
+interface Ctx { t0: number | null; t1: number | null; visit: boolean }
+
+/**
+ * Walks any Timeline JSON and emits every coordinate in it, with the time of the nearest enclosing segment. This copes
+ * with the formats above and with variants Google introduces later (other nesting, other key names, coordinates as
+ * text in the phone's language), as long as coordinates look like coordinates.
+ */
+function walk(node: unknown, ctx: Ctx, emit: Emit, key: string, depth: number) {
+  if (depth > 40) return;
+  if (Array.isArray(node)) { for (const x of node) walk(x, ctx, emit, key, depth + 1); return; }
+  const o = obj(node);
+  if (!o) return;
+  const dur = obj(o.duration);
+  let t0 = firstTime(o, START_KEYS) ?? firstTime(dur, START_KEYS);
+  const t1 = firstTime(o, END_KEYS) ?? firstTime(dur, END_KEYS);
+  if (t0 == null && ctx.t0 != null && o.durationMinutesOffsetFromStartTime != null) t0 = ctx.t0 + Number(o.durationMinutesOffsetFromStartTime) * 60_000;
+  // a nested point with its own time (a point on a route) is a single moment; a segment keeps its start and end
+  const here: Ctx = { t0: t0 ?? ctx.t0, t1: t0 != null ? t1 : t1 ?? ctx.t1, visit: VISIT_KEYS.has(key) ? true : MOVE_KEYS.has(key) ? false : ctx.visit };
+  const out = (ll: [number, number] | null, end = false) => {
+    if (!ll) return;
+    if (end) { emit(ll[0], ll[1], here.t1 ?? here.t0, here.visit); return; }
+    emit(ll[0], ll[1], here.t0, here.visit);
+    if (here.visit && here.t1 != null && here.t1 !== here.t0) emit(ll[0], ll[1], here.t1, true);
+  };
+  const isEnd = key === 'end' || key === 'endLocation';
+  out(fromE7(o.latitudeE7, o.longitudeE7) ?? fromE7(o.latE7, o.lngE7) ?? fromDeg(o.lat, o.lng) ?? fromDeg(o.latitude, o.longitude), isEnd);
+  for (const [k, v] of Object.entries(o)) {
+    if (SKIP.has(k)) continue;
+    if (typeof v === 'string') {
+      if (/lat.?lng|point|location|position|coordinates/i.test(k)) out(parseLatLng(v), isEnd || k === 'end');
+    } else if (v && typeof v === 'object') walk(v, here, emit, k, depth + 1);
   }
 }
 
-function semanticObject(o: Obj, emit: Emit) {
-  const pv = obj(o.placeVisit);
-  if (pv) {
-    const loc = obj(pv.location);
-    const ll = loc && fromE7(loc.latitudeE7, loc.longitudeE7);
-    const d = obj(pv.duration);
-    if (ll) {
-      emit(ll[0], ll[1], parseTime(d?.startTimestamp ?? d?.startTimestampMs), true);
-      emit(ll[0], ll[1], parseTime(d?.endTimestamp ?? d?.endTimestampMs), true);
-    }
-    for (const c of arr(pv.childVisits)) semanticObject({ placeVisit: c }, emit);
-  }
-  const as = obj(o.activitySegment);
-  if (as) {
-    const d = obj(as.duration);
-    const t0 = parseTime(d?.startTimestamp ?? d?.startTimestampMs), t1 = parseTime(d?.endTimestamp ?? d?.endTimestampMs);
-    const a = obj(as.startLocation), b = obj(as.endLocation);
-    const la = a && fromE7(a.latitudeE7, a.longitudeE7), lb = b && fromE7(b.latitudeE7, b.longitudeE7);
-    if (la) emit(la[0], la[1], t0, false);
-    if (lb) emit(lb[0], lb[1], t1, false);
-    for (const w of arr(obj(as.waypointPath)?.waypoints)) {
-      const wo = obj(w);
-      const ll = wo && fromE7(wo.latE7, wo.lngE7);
-      if (ll) emit(ll[0], ll[1], null, false);
-    }
-  }
-}
-
-/** Walks a parsed export and emits its points. Returns the format, or 'unknown' when nothing was recognised. */
+/** Walks a parsed export and emits its points. Returns the format ('unknown' with points: an unrecognised variant). */
 export function readTimelineJson(json: unknown, emit: Emit): TimelineFormat {
-  const f = detectFormat(json);
-  if (f === 'device') {
-    const o = json as Obj;
-    for (const s of arr(o.semanticSegments)) { const so = obj(s); if (so) deviceSegment(so, emit); }
-    for (const r of arr(o.rawSignals)) {
-      const p = obj(obj(r)?.position);
-      const ll = p && parseLatLng(p.LatLng ?? p.latLng);
-      if (p && ll) emit(ll[0], ll[1], parseTime(p.timestamp), false);
-    }
-  } else if (f === 'device-array') {
-    for (const s of json as unknown[]) { const so = obj(s); if (so) deviceSegment(so, emit); }
-  } else if (f === 'semantic') {
-    for (const o of arr((json as Obj).timelineObjects)) { const oo = obj(o); if (oo) semanticObject(oo, emit); }
-  } else if (f === 'records') {
-    for (const l of arr((json as Obj).locations)) {
-      const lo = obj(l);
-      const ll = lo && fromE7(lo.latitudeE7, lo.longitudeE7);
-      if (lo && ll) emit(ll[0], ll[1], parseTime(lo.timestamp ?? lo.timestampMs), false);
-    }
-  }
-  return f;
+  walk(json, { t0: null, t1: null, visit: false }, emit, '', 0);
+  return detectFormat(json);
 }
 
 /**
