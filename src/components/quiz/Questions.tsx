@@ -64,6 +64,9 @@ export function PromptView({ prompt, onSkip, physMap }: { prompt: Prompt; onSkip
           <WorldMap layer="plain" quiz highlightFeature={prompt.featureId} physicalOverlay={physMap} showLabels={false} markers={[{ lng: prompt.lng, lat: prompt.lat, kind: 'target' }]} />
         </div>
       );
+    case 'photo':
+      // an illustration: without it the question still works, so no skip on failure
+      return <WikiImage title={prompt.wiki} className="quiz-prompt-image mx-auto aspect-[16/9] w-full max-w-xl rounded-2xl" hideCaption={false} alt={t('quiz.cultureAlt')} fallback={<></>} />;
     case 'image':
       return <WikiImage title={prompt.wiki} className="quiz-prompt-image aspect-[16/10] w-full rounded-2xl" onError={onSkip} hideCaption={false} alt={t('quiz.landscapeAlt')} />;
     default:

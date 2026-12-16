@@ -4,7 +4,7 @@ import type { Skill } from '@/lib/srs';
 
 export type QuizModeId =
   | 'find-country' | 'name-country' | 'capitals' | 'flags' | 'silhouettes' | 'neighbors' | 'pinpoint' | 'higher-lower'
-  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn';
+  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines';
 export type GameMode = 'normal' | 'untimed' | 'time-attack' | 'survival' | 'marathon' | 'practice' | 'record' | 'mistakes';
 export type RegionId = 'world' | Exclude<Continent, 'antarctica' | 'other'> | 'weak' | 'custom';
 export type InputMode = 'auto' | 'choice' | 'type';
@@ -23,6 +23,12 @@ export interface QuizConfig {
   daily?: string; // day key when this is a daily challenge
   journey?: string; // learning journey stage id
   level?: string; // level id (`${mode}:${n}`), see lib/levels
+  /** id of the friend challenge this quiz answers (lib/challenge) */
+  challenge?: string;
+  /** theme event this quiz belongs to (`${id}:${year}`, lib/events) */
+  event?: string;
+  /** boss fight (lib/bosses): the boss's id */
+  boss?: string;
   /** Only the N best-known countries of the region (used by levels to grow from easy to hard). */
   poolSize?: number;
   /** preset item ids for "practise these" flows */
@@ -37,7 +43,9 @@ export type Prompt =
   | { type: 'silhouette'; id: string; rotate: number }
   | { type: 'map'; countryId: string }
   | { type: 'feature'; featureId: string; lng: number; lat: number }
-  | { type: 'image'; wiki: string; caption?: string };
+  | { type: 'image'; wiki: string; caption?: string }
+  /** an illustration only: the question also works when the photo cannot be loaded */
+  | { type: 'photo'; wiki: string };
 
 interface Base {
   id: string;
@@ -109,6 +117,8 @@ export const MODE_META: Record<Exclude<QuizModeId, 'learn'>, { icon: string; var
   border: { icon: 'Route', variants: ['default'], regions: true, input: false, defaultCount: 3 },
   mystery: { icon: 'Search', variants: ['default'], regions: true, input: false, defaultCount: 5 },
   ranking: { icon: 'ListOrdered', variants: ['mixed', 'area', 'population', 'density', 'latitude', 'elevation'], regions: true, input: false, defaultCount: 5 },
+  culture: { icon: 'Utensils', variants: ['mixed', 'food', 'festivals', 'customs'], regions: true, input: false, defaultCount: 10 },
+  skylines: { icon: 'Building2', variants: ['mixed', 'city', 'country'], regions: true, input: false, defaultCount: 8 },
   trivia: { icon: 'Lightbulb', variants: ['mixed', 'independence', 'eu', 'euro', 'currency', 'language', 'tld', 'largest-city'], regions: true, input: false, defaultCount: 10 },
   blitz: { icon: 'Timer', variants: ['default'], regions: true, input: false, defaultCount: 0 },
   master: { icon: 'Crown', variants: ['default'], regions: true, input: false, physical: true, defaultCount: 20 },

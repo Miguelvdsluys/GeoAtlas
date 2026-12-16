@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Play, Users, Maximize, Mountain, Clock, Languages, MapPin, Landmark, Sparkles, Compass, Flag as FlagIcon, Info, Thermometer, Navigation } from 'lucide-react';
+import { X, Play, Plane, Heart, Users, Maximize, Mountain, Clock, Languages, MapPin, Landmark, Sparkles, Compass, Flag as FlagIcon, Info, Thermometer, Navigation } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import type { Country, PhysFeature } from '@/data/types';
 import { useT } from '@/i18n';
@@ -14,6 +14,7 @@ import { WikiImage } from './quiz/WikiImage';
 import { Ring } from './ui';
 import { quizUrl } from '@/lib/quiz/url';
 import { MASTERY_COLORS } from '@/lib/mapUtil';
+import { travelState } from '@/lib/travel';
 
 export interface PanelActions {
   onSelectCountry: (id: string) => void;
@@ -105,6 +106,7 @@ export function CountryPanel({ id, actions, onScrollTop, compact = false }: { id
           </div>
           <Link to={quizUrl({ mode: 'master', focusIds: [c.id, ...c.borders], region: 'world', count: 8, difficulty: 'medium' })} className="btn-primary shrink-0 px-3.5"><Play className="h-4 w-4" />{t('panel.quiz')}</Link>
         </div>
+        {atlas.playable.includes(c) && <TravelButtons id={c.id} />}
         {sovereignNote && <div className="mx-5 mb-3 flex gap-2 rounded-xl bg-raised p-3 text-xs text-muted"><Info className="h-4 w-4 shrink-0" />{sovereignNote}</div>}
 
         <div className="grid grid-cols-2 gap-px bg-line">
@@ -203,6 +205,20 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
     <div className="mt-3">
       <div className="mb-1.5 text-xs font-semibold text-muted">{label}</div>
       <div className="flex flex-wrap gap-1.5">{children}</div>
+    </div>
+  );
+}
+
+/** "I've been here" and "wish list" toggles for Mijn reizen. */
+function TravelButtons({ id }: { id: string }) {
+  const { t } = useT();
+  const state = useProgress((s) => travelState(s.travel, id));
+  const set = useProgress((s) => s.setTravel);
+  const btn = (on: boolean) => `flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-semibold transition ${on ? 'border-accent bg-accent/10 text-accent' : 'border-line text-muted hover:border-accent/50'}`;
+  return (
+    <div className="mx-5 mb-3 flex gap-2" data-testid="travel-buttons">
+      <button type="button" className={btn(state === 'been')} aria-pressed={state === 'been'} onClick={() => set(id, state === 'been' ? 'none' : 'been')}><Plane className="h-4 w-4" />{t('travel.been')}</button>
+      <button type="button" className={btn(state === 'wish')} aria-pressed={state === 'wish'} onClick={() => set(id, state === 'wish' ? 'none' : 'wish')}><Heart className="h-4 w-4" />{t('travel.wish')}</button>
     </div>
   );
 }

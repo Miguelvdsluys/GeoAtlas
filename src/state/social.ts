@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
+  addDoc,
+  type DocumentData,
   collection,
   deleteDoc,
   doc,
@@ -33,6 +35,8 @@ import { socialDatabase } from '@/state/socialFirebase';
 import { isNative } from '@/lib/native';
 import { loadAtlas } from '@/data/atlas';
 import { sharedLook, type Look } from '@/lib/cosmetics';
+import { socialTravel, type SocialTravel } from '@/lib/travel';
+import { CHALLENGE_TTL, toStored, type Challenge, type ChallengeScore } from '@/lib/challenge';
 
 async function socialServices() {
   const services = await firebaseServices();
@@ -76,6 +80,13 @@ async function publishDetail() {
     const { db, uid } = await context();
     const atlas = await loadAtlas();
     await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'look'), { ...sharedLook(progressSnapshot(), atlas), updatedAt: serverTimestamp() });
+  } catch {
+    /* rules not published yet, or offline */
+  }
+  try {
+    const { db, uid } = await context();
+    const atlas = await loadAtlas();
+    await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'travel'), { ...socialTravel(atlas, progressSnapshot().travel), updatedAt: serverTimestamp() });
   } catch {
     /* rules not published yet, or offline */
   }
@@ -126,6 +137,7 @@ export async function stopSharing() {
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'levels')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'daily')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'look')).catch(() => undefined);
+  await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'travel')).catch(() => undefined);
 }
 /** Account deletion: removes the friend profile, shared statistics and every friendship of this user. */
 export async function deleteSocialData() {
@@ -137,7 +149,10 @@ export async function deleteSocialData() {
   await Promise.all([...sent.docs, ...received.docs].map((d) => deleteDoc(d.ref)));
   const invites = await Promise.all(['from', 'to'].map((f) => getDocs(query(collection(db, 'invites'), where(f, '==', uid))).catch(() => null)));
   await Promise.all(invites.flatMap((q) => q?.docs ?? []).map((d) => deleteDoc(d.ref).catch(() => undefined)));
+  const challenges = await Promise.all(['from', 'to'].map((f) => getDocs(query(collection(db, 'challenges'), where(f, '==', uid))).catch(() => null)));
+  await Promise.all(challenges.flatMap((q) => q?.docs ?? []).map((d) => deleteDoc(d.ref).catch(() => undefined)));
   await Promise.all(['current', 'detail', 'levels', 'daily', 'look'].map((id) => deleteDoc(doc(db, 'socialProfiles', uid, 'stats', id))));
+  await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'travel')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid));
 }
 export async function sendFriendRequest(code: string) {
@@ -185,6 +200,55 @@ export function watchMatchInvites(uid: string, onChange: (invites: MatchInvite[]
   }).catch(() => onChange([]));
   return () => { alive = false; stop(); };
 }
+/** Sends a challenge: the friend `to` plays the same quiz later and tries to beat `result`. */
+export async function sendChallenge(to: string, names: { from: string; to: string }, quiz: string, result: ChallengeScore) {
+  const { db, uid } = await context();
+  const s = toStored(result);
+  await addDoc(collection(db, 'challenges'), {
+    from: uid, to, fromName: names.from.trim().slice(0, 40), toName: names.to.trim().slice(0, 40), quiz,
+    fromCorrect: s.correct, fromTotal: s.total, fromScore: s.score, fromMs: s.ms, createdAt: serverTimestamp(),
+  });
+}
+/** Stores your score for a challenge you received (once). */
+export async function answerChallenge(id: string, result: ChallengeScore) {
+  const { db } = await context();
+  const ref = doc(db, 'challenges', id);
+  const cur = await getDoc(ref);
+  const v = cur.data();
+  if (!v || v.toScore !== undefined) return;
+  const s = toStored({ ...result, total: v.fromTotal });
+  await updateDoc(ref, { toCorrect: Math.min(s.correct, v.fromTotal), toTotal: v.fromTotal, toScore: s.score, toMs: s.ms, playedAt: serverTimestamp() });
+}
+export async function deleteChallenge(id: string) {
+  const { db } = await context();
+  await deleteDoc(doc(db, 'challenges', id)).catch(() => undefined);
+}
+const toChallenge = (id: string, v: DocumentData): Challenge => ({
+  id, from: v.from, to: v.to, fromName: v.fromName, toName: v.toName ?? '', quiz: v.quiz,
+  fromCorrect: v.fromCorrect, fromTotal: v.fromTotal, fromScore: v.fromScore, fromMs: v.fromMs,
+  ...(v.toScore !== undefined ? { toCorrect: v.toCorrect, toTotal: v.toTotal, toScore: v.toScore, toMs: v.toMs, playedAt: v.playedAt?.toMillis?.() ?? Date.now() } : {}),
+  createdAt: v.createdAt?.toMillis?.() ?? Date.now(),
+});
+/** Live list of challenges you sent or received in the last two weeks (newest first). Returns the unsubscribe function. */
+export function watchChallenges(uid: string, onChange: (list: Challenge[]) => void): () => void {
+  const stops: (() => void)[] = [];
+  let alive = true;
+  const lists: Record<'from' | 'to', Challenge[]> = { from: [], to: [] };
+  const emit = () => {
+    const now = Date.now();
+    onChange([...lists.from, ...lists.to].filter((c) => now - c.createdAt < CHALLENGE_TTL).sort((a, b) => b.createdAt - a.createdAt));
+  };
+  void socialServices().then(({ db }) => {
+    if (!alive) return;
+    for (const field of ['from', 'to'] as const) {
+      stops.push(onSnapshot(query(collection(db, 'challenges'), where(field, '==', uid)), (snap) => {
+        lists[field] = snap.docs.map((d) => toChallenge(d.id, d.data()));
+        emit();
+      }, () => { lists[field] = []; emit(); }));
+    }
+  }).catch(() => onChange([]));
+  return () => { alive = false; stops.forEach((s) => s()); };
+}
 export async function removeFriendship(id: string) {
   const { db } = await context();
   await deleteDoc(doc(db, 'friendships', id));
@@ -196,6 +260,7 @@ export interface SocialPerson {
   levels?: SocialLevels['levels'];
   daily?: SocialDaily['days'];
   look?: Look;
+  travel?: SocialTravel;
 }
 export function useSocialData(uid?: string) {
   const [revision, setRevision] = useState(0);
@@ -287,6 +352,8 @@ export function useSocialData(uid?: string) {
             let stopLevels: (() => void) | null = null;
             let stopDaily: (() => void) | null = null;
             let stopLook: (() => void) | null = null;
+            let stopTravel: (() => void) | null = null;
+            unsubs.push(() => stopTravel?.());
             unsubs.push(() => stopLevels?.());
             unsubs.push(() => stopDaily?.());
             unsubs.push(() => stopLook?.());
@@ -312,8 +379,10 @@ export function useSocialData(uid?: string) {
                     stopDaily = null;
                     stopLook?.();
                     stopLook = null;
+                    stopTravel?.();
+                    stopTravel = null;
                     watchingStats = false;
-                    patch(id, { stats: undefined, detail: undefined, levels: undefined, daily: undefined, look: undefined });
+                    patch(id, { stats: undefined, detail: undefined, levels: undefined, daily: undefined, look: undefined, travel: undefined });
                   } else if (status === 'accepted' && !watchingStats) {
                     watchingStats = true;
                     stopStats = onSnapshot(
@@ -356,6 +425,11 @@ export function useSocialData(uid?: string) {
                       doc(db, 'socialProfiles', id, 'stats', 'look'),
                       (stat) => patch(id, { look: stat.exists() ? (stat.data() as Look) : undefined }),
                       () => patch(id, { look: undefined }),
+                    );
+                    stopTravel = onSnapshot(
+                      doc(db, 'socialProfiles', id, 'stats', 'travel'),
+                      (stat) => patch(id, { travel: stat.exists() ? (stat.data() as SocialTravel) : undefined }),
+                      () => patch(id, { travel: undefined }),
                     );
                   }
                 },

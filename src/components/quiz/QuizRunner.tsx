@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle } from 'lucide-react';
+import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords, Share2 } from 'lucide-react';
+import { resultText, shareText } from '@/lib/share';
+import { challengeable, challengeQuiz, newSeed } from '@/lib/challenge';
+import { EVENT_PASS, eventCounter } from '@/lib/events';
 import type { Geometry } from 'geojson';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useAtlas, usePhysical } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { useReducedMotion } from '@/state/settings';
-import { levelQuestions, nextQuestion, quizPool, type GenContext } from '@/lib/quiz/engine';
+import { levelQuestions, nextQuestion, priorLevelSubjects, quizPool, type GenContext } from '@/lib/quiz/engine';
 import { MODE_META, type AnswerResult, type Question, type QuizConfig } from '@/lib/quiz/types';
 import { randomRng, seeded, dayKey } from '@/lib/random';
 import { answerXp, quizBonusXp } from '@/lib/xp';
@@ -15,18 +18,24 @@ import { sfx } from '@/lib/sound';
 import { QuestionView } from './Questions';
 import { checkAchievements } from './rewards';
 import { AnimatedNumber, Confetti, ProgressBar, Ring, Spinner } from '@/components/ui';
-import { levelScore, starsFor } from '@/lib/levels';
+import { levelById, levelConfig, levelScore, levelsFor, starsFor } from '@/lib/levels';
 import { LevelOutcomePanel, type LevelOutcome } from './LevelOutcome';
 import { FriendsDaily } from '@/components/FriendsBoard';
+import { BOSS_LIVES, PHASE_DIFFICULTY, bossById, bossDamage, bossDefeated, bossHeartsKey, bossPhase, bossWinXp, bossWinsKey } from '@/lib/bosses';
+import { BossHud, BossOutcome, type BossResult } from './Boss';
 
 interface Done { q: Question; r: AnswerResult; xp: number }
+const ChallengePicker = lazy(() => import('@/components/challenge/ChallengePicker'));
+const ChallengeResult = lazy(() => import('@/components/challenge/ChallengeResult'));
 const INFINITE = new Set(['survival', 'marathon', 'time-attack']);
 
 export interface QuizSummary { correct: number; total: number; accuracy: number; xp: number; points: number; newRecord: boolean }
 
-export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = false }: {
+export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded = false }: {
   cfg: QuizConfig; onExit: () => void; onRestart?: (cfg: QuizConfig) => void; onFinished?: (s: QuizSummary) => void; embedded?: boolean;
 }) {
+  // a quiz that a friend could replay gets its own seed, so the same questions can be sent as a challenge
+  const cfg = useMemo(() => (given.seed || !challengeable(given) ? given : { ...given, seed: newSeed() }), [given]);
   const atlas = useAtlas();
   const tx = useT();
   const { t } = tx;
@@ -45,7 +54,11 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
   const [current, setCurrent] = useState<Question | null>(null);
   const [answer, setAnswer] = useState<AnswerResult | null>(null);
   const [done, setDone] = useState<Done[]>([]);
-  const [lives, setLives] = useState(3);
+  const boss = bossById(cfg.boss);
+  const usesLives = cfg.gameMode === 'survival' || !!boss;
+  const [lives, setLives] = useState(boss ? BOSS_LIVES : 3);
+  const [bossHp, setBossHp] = useState(boss?.hp ?? 0);
+  const [hit, setHit] = useState<{ dmg: number; crit: boolean; key: number } | null>(null);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const [finished, setFinished] = useState(false);
@@ -55,7 +68,7 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
   const [offline, setOffline] = useState(false);
   const [startTs] = useState(() => Date.now());
   const qStart = useRef(Date.now());
-  const [summary, setSummary] = useState<{ xp: number; bonus: number; newRecord: boolean; prev: number | null; unlocked: string[]; level?: LevelOutcome } | null>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
   const practice = cfg.gameMode === 'practice';
   const total = INFINITE.has(cfg.gameMode) ? Infinity : cfg.count;
   const regionFocus = useMemo(() => {
@@ -68,7 +81,15 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
     const ctx = ctxRef.current!;
     // a level has a fixed set of questions (seeded by the level), served in a shuffled order
     if (ctx.cfg.level && ctx.cfg.seed) {
-      levelQueue.current ??= levelQuestions(ctx, ctx.cfg.count);
+      if (!levelQueue.current) {
+        // other subjects than the earlier levels of this quiz
+        const def = levelById(ctx.cfg.level);
+        if (def && def.n > 1) {
+          ctx.prior = priorLevelSubjects(ctx, levelsFor(def.mode).slice(0, def.n - 1).map(levelConfig));
+          ctx.prior.forEach((k) => ctx.used.add(k));
+        }
+        levelQueue.current = levelQuestions(ctx, ctx.cfg.count);
+      }
       return levelQueue.current.shift() ?? null;
     }
     const q = nextQuestion(ctx);
@@ -99,13 +120,22 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
     const correct = list.filter((d) => d.r.correct).length;
     const accuracy = n ? list.reduce((a, d) => a + d.r.score, 0) / n : 0;
     const xpAnswers = list.reduce((a, d) => a + d.xp, 0);
-    const bonus = cfg.gameMode === 'practice' ? 0 : quizBonusXp(accuracy, n) + (cfg.daily ? 50 + Math.min(10, st.streak.current) * 5 : 0);
+    let bonus = cfg.gameMode === 'practice' ? 0 : quizBonusXp(accuracy, n) + (cfg.daily ? 50 + Math.min(10, st.streak.current) * 5 : 0);
+    let bossResult: BossResult | undefined;
+    if (boss && n > 0) {
+      const won = bossHp <= 0;
+      const first = won && !bossDefeated(st.counters, boss.id);
+      const xp = won ? bossWinXp(first, lives) : 0;
+      bonus += xp;
+      if (won) { st.bumpCounter(bossWinsKey(boss.id)); st.setRecord(bossHeartsKey(boss.id), lives); }
+      bossResult = { id: boss.id, won, first, hearts: lives, hp: bossHp, xp };
+    }
     const points = cfg.mode === 'pinpoint' ? list.reduce((a, d) => a + (d.r.points ?? 0), 0) : INFINITE.has(cfg.gameMode) ? correct : Math.round(accuracy * 1000);
     let res = { newRecord: false, previous: null as number | null };
     let level: LevelOutcome | undefined;
     if (n > 0) {
       res = st.finishQuiz({
-        id: `${startTs}-${Math.random().toString(36).slice(2, 7)}`, mode: cfg.daily ? 'daily' : cfg.mode, region: cfg.region, difficulty: cfg.difficulty, gameMode: cfg.gameMode,
+        id: `${startTs}-${Math.random().toString(36).slice(2, 7)}`, mode: cfg.daily ? 'daily' : cfg.boss ? 'boss' : cfg.mode, region: cfg.region, difficulty: cfg.difficulty, gameMode: cfg.gameMode,
         ts: Date.now(), day: dayKey(), questions: n, correct, score: accuracy, points, xp: xpAnswers + bonus, durationMs: Date.now() - startTs,
         mistakes: list.filter((d) => !d.r.correct).slice(0, 15).map((d) => ({ key: d.q.items[0], prompt: d.q.title, given: d.r.given, expected: d.r.expected })), daily: !!cfg.daily,
       });
@@ -121,6 +151,11 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
         const stored = st.setLevel(cfg.level, score, ms);
         level = { score, stars: starsFor(score), prevStars, best: stored.best, correct, total, ms, bestMs: stored.ms };
       }
+      if (cfg.event && accuracy >= EVENT_PASS) st.bumpCounter(eventCounter(cfg.event));
+      if (cfg.challenge) {
+        const id = cfg.challenge, result = { correct, total: n, score: accuracy, ms: Date.now() - startTs };
+        void import('@/state/social').then((m) => m.answerChallenge(id, result)).catch(() => undefined);
+      }
       if (cfg.journey) {
         const pass = { lesson: 0, locate: 0.8, capitals: 0.8, flags: 0.8, shapes: 0.7, challenge: 0.75 }[cfg.journey.split(':')[1] as 'lesson'] ?? 0.8;
         st.setJourney(cfg.journey, accuracy, accuracy >= pass);
@@ -134,9 +169,9 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
     }
     const unlocked = checkAchievements(atlas);
     sfx.finish();
-    setSummary({ xp: xpAnswers, bonus, newRecord: res.newRecord, prev: res.previous, unlocked, level });
+    setSummary({ xp: xpAnswers, bonus, newRecord: res.newRecord, prev: res.previous, unlocked, level, boss: bossResult });
     onFinished?.({ correct, total: n, accuracy, xp: xpAnswers + bonus, points, newRecord: res.newRecord });
-  }, [finished, cfg, startTs, bestStreak, atlas, onFinished, t]);
+  }, [finished, cfg, startTs, bestStreak, atlas, onFinished, t, boss, bossHp, lives]);
 
   useEffect(() => { if (offline && done.length && !finished) finish(done); }, [offline, done, finished, finish]);
   // Timers live in their own small components (below) so the question and its map don't re-render every second.
@@ -162,20 +197,33 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
     setAnswer(full);
     const d = [...done, { q: current, r: full, xp }];
     setDone(d);
-    if (cfg.gameMode === 'survival' && !r.correct) setLives((l) => l - 1);
-  }, [current, answer, streak, cfg, done]);
+    if (usesLives && !r.correct) setLives((l) => l - 1);
+    if (boss) {
+      const dmg = bossDamage(r.correct, ms);
+      if (dmg) {
+        const hp = Math.max(0, bossHp - dmg);
+        setBossHp(hp);
+        setHit({ dmg, crit: dmg > 1, key: Date.now() });
+        // the boss gets stronger: harder questions in the next phase
+        const ctx = ctxRef.current;
+        const diff = PHASE_DIFFICULTY[bossPhase(hp, boss.hp)];
+        if (ctx && ctx.cfg.difficulty !== diff) ctx.cfg = { ...ctx.cfg, difficulty: diff };
+      }
+    }
+  }, [current, answer, streak, cfg, done, usesLives, boss, bossHp]);
 
   const next = useCallback(() => {
-    if (!answer) return;
-    const outOfLives = cfg.gameMode === 'survival' && lives <= 0;
-    if (done.length >= total || outOfLives) { finish(done); return; }
+    // answerLock is cleared by the first call: a double tap must not skip a question
+    if (!answer || !answerLock.current) return;
+    const outOfLives = usesLives && lives <= 0;
+    if (done.length >= total || outOfLives || (boss && bossHp <= 0)) { finish(done); return; }
     const q = generate();
     if (!q) { finish(done); return; }
     answerLock.current = false;
     setAnswer(null);
     setCurrent(q);
     qStart.current = Date.now();
-  }, [answer, cfg.gameMode, lives, done, total, finish, generate]);
+  }, [answer, usesLives, lives, done, total, finish, generate, boss, bossHp]);
 
   const skips = useRef(0);
   const skip = useCallback(() => {
@@ -210,7 +258,9 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
       </div>
     );
   }
-  if (finished && summary) return <Results cfg={cfg} done={done} summary={summary} bestStreak={bestStreak} onExit={onExit} onRestart={onRestart} embedded={embedded} />;
+  // playing again gets new questions: drop the seed that was only made for challenges
+  const restart = onRestart && ((c: QuizConfig) => onRestart(c.seed?.startsWith('c:') ? { ...c, seed: undefined, challenge: undefined } : c));
+  if (finished && summary) return <Results cfg={cfg} done={done} summary={summary} bestStreak={bestStreak} onExit={onExit} onRestart={restart} embedded={embedded} />;
   if (!current) return <div className="grid min-h-[50vh] place-items-center"><Spinner /></div>;
 
   const n = done.length + (answer ? 0 : 1);
@@ -222,10 +272,10 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
       {/* top bar */}
       <div className="quiz-toolbar mb-4 flex items-center gap-3">
         <button className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={() => (done.length ? finish(done) : onExit())} aria-label={t('quiz.stop')}><X className="h-5 w-5" /></button>
-        <div className="flex-1">{cfg.gameMode === 'time-attack' ? <Clock startTs={startTs} limit={timeLimit} onExpire={onExpire} variant="bar" label={t('quiz.progress')} /> : <ProgressBar value={total === Infinity ? 1 : progress} label={t('quiz.progress')} />}</div>
+        <div className="flex-1">{boss ? <ProgressBar value={1 - bossHp / boss.hp} color="bg-bad" label={t('boss.health')} /> : cfg.gameMode === 'time-attack' ? <Clock startTs={startTs} limit={timeLimit} onExpire={onExpire} variant="bar" label={t('quiz.progress')} /> : <ProgressBar value={total === Infinity ? 1 : progress} label={t('quiz.progress')} />}</div>
         <div className="flex shrink-0 items-center gap-1.5 text-sm font-bold sm:gap-3">
           {total !== Infinity && <span className="hidden text-muted sm:inline">{Math.min(n, total)}/{total}</span>}
-          {cfg.gameMode === 'survival' && <span className="flex items-center gap-0.5 text-bad" aria-label={t('quiz.lives', { n: lives })}>{[0, 1, 2].map((i) => <Heart key={i} className={`h-4 w-4 ${i < lives ? 'fill-bad' : 'opacity-25'}`} />)}</span>}
+          {usesLives && <span className="flex items-center gap-0.5 text-bad" aria-label={t('quiz.lives', { n: lives })}>{[0, 1, 2].map((i) => <Heart key={i} className={`h-4 w-4 ${i < lives ? 'fill-bad' : 'opacity-25'}`} />)}</span>}
           {cfg.gameMode === 'time-attack' ? <Clock startTs={startTs} limit={timeLimit} variant="text" />
             : cfg.gameMode !== 'untimed' ? <Clock startTs={startTs} variant="text" /> : null}
           <span className={`flex items-center gap-1 ${streak >= 3 ? 'text-warn' : 'text-muted'}`} aria-label={t('quiz.streak')}><Flame className="h-4 w-4" />{streak}</span>
@@ -233,6 +283,7 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
         </div>
       </div>
 
+      {boss && <BossHud boss={boss} hp={bossHp} hit={hit} />}
       <AnimatePresence mode="wait">
         <motion.div className="quiz-question" data-kind={current.kind} key={current.id} initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
           <h2 className="h-display mb-5 text-center text-2xl leading-tight sm:text-3xl">{current.title}</h2>
@@ -262,7 +313,7 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
               {current.explain && <div className="mt-0.5 text-sm text-muted">{current.explain}</div>}
             </div>
             <button className="btn-primary shrink-0" onClick={next} autoFocus data-testid="quiz-next">
-              {done.length >= total || (cfg.gameMode === 'survival' && lives <= 0) ? t('quiz.results') : t('quiz.next')}<ArrowRight className="h-4 w-4" />
+              {done.length >= total || (usesLives && lives <= 0) || (boss && bossHp <= 0) ? t('quiz.results') : t('quiz.next')}<ArrowRight className="h-4 w-4" />
             </button>
           </motion.div>
         )}
@@ -271,14 +322,18 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
   );
 }
 
+interface Summary { xp: number; bonus: number; newRecord: boolean; prev: number | null; unlocked: string[]; level?: LevelOutcome; boss?: BossResult }
+
 function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }: {
-  cfg: QuizConfig; done: Done[]; summary: { xp: number; bonus: number; newRecord: boolean; prev: number | null; unlocked: string[]; level?: LevelOutcome }; bestStreak: number;
+  cfg: QuizConfig; done: Done[]; summary: Summary; bestStreak: number;
   onExit: () => void; onRestart?: (c: QuizConfig) => void; embedded: boolean;
 }) {
   const tx = useT();
   const { t } = tx;
   const n = done.length;
   const correct = done.filter((d) => d.r.correct).length;
+  const levelDef = levelById(cfg.level);
+  const nextLevel = levelDef && summary.level && (summary.level.stars > 0 || summary.level.prevStars > 0) ? levelsFor(levelDef.mode)[levelDef.n] ?? null : null;
   const acc = n ? done.reduce((a, d) => a + d.r.score, 0) / n : 0;
   const avgMs = n ? done.reduce((a, d) => a + d.r.ms, 0) / n : 0;
   const wrong = done.filter((d) => !d.r.correct);
@@ -286,6 +341,13 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
   for (const d of done) { const v = bySkill.get(d.q.skill) ?? { n: 0, s: 0 }; v.n++; v.s += d.r.score; bySkill.set(d.q.skill, v); }
   const weakest = [...bySkill].map(([k, v]) => ({ k, acc: v.s / v.n })).sort((a, b) => a.acc - b.acc).filter((x) => x.acc < 0.8);
   const wrongCountries = [...new Set(wrong.flatMap((d) => d.q.items.map((k) => k.split(':').slice(1).join(':'))).filter((id) => /^[A-Z]{3}$/.test(id)))];
+  const [challenging, setChallenging] = useState(false);
+  const [shared, setShared] = useState<string | null>(null);
+  const share = async () => {
+    const title = `${cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}${cfg.daily ? `${t('nav.daily')} ${cfg.daily}` : t(`mode.${cfg.mode}.name` as never)}${cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}`;
+    const stars = summary.level ? '⭐'.repeat(summary.level.stars) || undefined : undefined;
+    setShared(await shareText(resultText({ title, scores: done.map((d) => d.r.score), correct, total: n, accuracy: acc, extra: stars })));
+  };
   const grade = acc >= 0.95 ? 'excellent' : acc >= 0.75 ? 'good' : acc >= 0.5 ? 'ok' : 'practice';
   return (
     <div className="mx-auto max-w-4xl">
@@ -297,7 +359,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
               <div><div className="font-display text-3xl font-semibold"><AnimatedNumber value={acc * 100} format={(v) => `${Math.round(v)}%`} /></div><div className="text-[10px] font-bold uppercase tracking-widest text-white/60">{t('quiz.accuracy')}</div></div>
             </Ring>
             <div className="flex-1 text-center sm:text-left">
-              <div className="label text-white/60">{cfg.daily ? t('nav.daily') : t(`mode.${cfg.mode}.name` as never)}{cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}</div>
+              <div className="label text-white/60">{cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}{cfg.daily ? t('nav.daily') : cfg.boss ? t(`boss.${cfg.boss}` as never) : t(`mode.${cfg.mode}.name` as never)}{cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}</div>
               <h2 className="h-display mt-1 text-3xl">{t(`result.${grade}` as never)}</h2>
               {summary.newRecord && <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sand/20 px-3 py-1 text-sm font-bold text-sand"><Trophy className="h-4 w-4" />{t('quiz.newRecord')}</div>}
             </div>
@@ -316,7 +378,17 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
           ].map(([k, v]) => <div key={k} className="p-4 text-center"><div className="label">{k}</div><div className="mt-1 font-display text-2xl font-semibold">{v}</div></div>)}
         </div>
         {summary.level && cfg.level && <LevelOutcomePanel id={cfg.level} outcome={summary.level} onPlay={onRestart} />}
+        {summary.boss && <BossOutcome result={summary.boss} onPlay={onRestart} />}
         {cfg.daily && <div className="border-b border-line p-5"><FriendsDaily day={cfg.daily} /></div>}
+        {cfg.challenge && <div className="border-b border-line p-5"><Suspense fallback={null}><ChallengeResult id={cfg.challenge} /></Suspense></div>}
+        {challengeable(cfg) && cfg.seed && n > 0 && (
+          <div className="border-b border-line p-5">
+            {challenging
+              ? <Suspense fallback={<Spinner />}><ChallengePicker quiz={challengeQuiz(cfg, cfg.seed)} result={{ correct, total: n, score: acc, ms: done.reduce((a, d) => a + d.r.ms, 0) }} /></Suspense>
+              : <button className="btn-secondary" onClick={() => setChallenging(true)} data-testid="challenge-friend"><Swords className="h-4 w-4" />{t('challenge.button')}</button>}
+            <p className="mt-2 text-xs text-muted">{t('challenge.hint')}</p>
+          </div>
+        )}
         {weakest.length > 0 && (
           <div className="border-b border-line p-5">
             <div className="label mb-2 flex items-center gap-1.5"><Zap className="h-3.5 w-3.5" />{t('quiz.improve')}</div>
@@ -328,7 +400,9 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
         <div className="flex flex-wrap gap-2 p-5">
           {!embedded && <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('quiz.backToLibrary')}</button>}
           {embedded && <button className="btn-primary" onClick={onExit}>{t('common.continue')}</button>}
+          {onRestart && nextLevel && <button className="btn-primary" onClick={() => onRestart(levelConfig(nextLevel))} data-testid="next-level">{t('levels.goNext', { n: nextLevel.n })}<ArrowRight className="h-4 w-4" /></button>}
           {onRestart && !cfg.daily && !cfg.level && <button className="btn-primary" onClick={() => onRestart(cfg)}><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}
+          <button className="btn-secondary" onClick={share} data-testid="share-result"><Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}</button>
           {onRestart && wrongCountries.length > 0 && !cfg.daily && (
             <button className="btn-secondary" onClick={() => onRestart({ ...cfg, level: undefined, focusIds: wrongCountries, region: 'world', gameMode: 'practice', count: Math.min(10, Math.max(3, wrongCountries.length * 2)) })}>
               <Target className="h-4 w-4" />{t('quiz.practiceMistakes', { n: wrongCountries.length })}

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { loadTestAtlas, loadPhysGeoms } from './fixtures';
 import { makeT } from '@/i18n';
-import { levelQuestions, nextQuestion, quizPool, orderScore, neighborScore, mysteryScore, routeScore, optionCount, regionPool, type GenContext } from '@/lib/quiz/engine';
+import { levelQuestions, nextQuestion, priorLevelSubjects, quizPool, orderScore, neighborScore, mysteryScore, routeScore, optionCount, regionPool, type GenContext } from '@/lib/quiz/engine';
 import { dailyConfig, dailyTheme } from '@/lib/quiz/daily';
 import type { QuizConfig, QuizModeId, Question } from '@/lib/quiz/types';
 import { seeded } from '@/lib/random';
@@ -272,6 +272,24 @@ describe('level question sets', () => {
     const a = levelQuestions(ctxFor(cfg, cfg.seed), cfg.count, seeded('x')).map(key);
     const b = levelQuestions(ctxFor(cfg, cfg.seed), cfg.count, seeded('y')).map(key);
     expect(b).not.toEqual(a);
+  });
+  it('asks about other subjects than the earlier levels of the same quiz', () => {
+    for (const mode of ['flags', 'capitals', 'find-country', 'silhouettes', 'trivia', 'pinpoint'] as const) {
+      const defs = levelsFor(mode);
+      const seen = new Map<string, number>();
+      let repeats = 0;
+      for (const def of defs.slice(0, 4)) {
+        const cfg = levelConfig(def);
+        const ctx = { ...ctxFor(cfg, cfg.seed), used: new Set<string>() };
+        ctx.prior = priorLevelSubjects(ctx, defs.slice(0, def.n - 1).map(levelConfig));
+        ctx.prior.forEach((k) => ctx.used.add(k));
+        const before = new Set(ctx.used);
+        const qs = levelQuestions(ctx, cfg.count, seeded('o'));
+        expect(qs.length).toBe(cfg.count);
+        for (const k of ctx.used) if (!before.has(k)) { if (seen.has(k)) repeats++; seen.set(k, def.n); }
+      }
+      expect(repeats, mode).toBe(0);
+    }
   });
   it('keeps the level seed when a level is started from its URL', () => {
     const cfg = levelConfig(levelsFor('flags')[0]);

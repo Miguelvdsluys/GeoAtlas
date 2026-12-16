@@ -7,6 +7,10 @@ import type { ProgressData } from '@/state/progress';
 import { ACHIEVEMENTS, passportCount } from './achievements';
 import { levelFromXp, RANKS } from './xp';
 import { countryMastery } from './srs';
+import { leagueState } from './league';
+import { eventsDone } from './events';
+import { bossesDefeated } from './bosses';
+import { travelIds } from './travel';
 
 export interface Look { avatar?: string; frame?: string; banner?: string; title?: string; badges?: string[] }
 export type Kind = 'avatar' | 'frame' | 'banner' | 'title';
@@ -14,7 +18,7 @@ export type Kind = 'avatar' | 'frame' | 'banner' | 'title';
 /** What it takes to unlock an item. */
 export type Req =
   | { k: 'free' }
-  | { k: 'level' | 'quizzes' | 'streak' | 'daily' | 'stars' | 'perfect' | 'passport' | 'badges' | 'masters' | 'night' | 'early' | 'mpPlayed' | 'mpWins'; n: number }
+  | { k: 'level' | 'quizzes' | 'streak' | 'daily' | 'stars' | 'perfect' | 'passport' | 'badges' | 'masters' | 'night' | 'early' | 'mpPlayed' | 'mpWins' | 'league' | 'events' | 'bosses' | 'visited' | 'detective' | 'party' | 'puzzles' | 'coop'; n: number }
   | { k: 'ach'; id: string };
 
 export interface Cosmetic { id: string; kind: Kind; req: Req; rarity: Rarity }
@@ -37,6 +41,8 @@ export const AVATAR_STYLE: Record<string, { icon: string; from: string; to: stri
   rocket: { icon: 'Rocket', from: '#ef6f6c', to: '#5b2a86' },
   gamepad: { icon: 'Gamepad2', from: '#ff7a59', to: '#3d348b' },
   crown: { icon: 'Crown', from: '#f4d06f', to: '#b07a1f' },
+  swords: { icon: 'Swords', from: '#ef6f6c', to: '#2a1e57' },
+  puzzle: { icon: 'Puzzle', from: '#7cab5d', to: '#1f5f99' },
 };
 
 const C = (kind: Kind, id: string, rarity: Rarity, req: Req): Cosmetic => ({ id, kind, req, rarity });
@@ -59,6 +65,8 @@ export const COSMETICS: Cosmetic[] = [
   C('avatar', 'rocket', 'epic', { k: 'level', n: 20 }),
   C('avatar', 'gamepad', 'rare', { k: 'mpPlayed', n: 10 }),
   C('avatar', 'crown', 'legendary', { k: 'level', n: 30 }),
+  C('avatar', 'swords', 'epic', { k: 'bosses', n: 4 }),
+  C('avatar', 'puzzle', 'rare', { k: 'puzzles', n: 6 }),
   // frames
   C('frame', 'none', 'common', free),
   C('frame', 'line', 'common', free),
@@ -74,6 +82,8 @@ export const COSMETICS: Cosmetic[] = [
   C('frame', 'trophy', 'epic', { k: 'mpWins', n: 5 }),
   C('frame', 'rainbow', 'legendary', { k: 'badges', n: 15 }),
   C('frame', 'aurora', 'legendary', { k: 'masters', n: 5 }),
+  C('frame', 'league', 'epic', { k: 'league', n: 3 }),
+  C('frame', 'diamond', 'legendary', { k: 'league', n: 5 }),
   // banners
   C('banner', 'ocean', 'common', free),
   C('banner', 'dawn', 'common', { k: 'level', n: 5 }),
@@ -87,6 +97,7 @@ export const COSMETICS: Cosmetic[] = [
   C('banner', 'arena', 'epic', { k: 'mpPlayed', n: 25 }),
   C('banner', 'gold', 'legendary', { k: 'stars', n: 150 }),
   C('banner', 'topo', 'legendary', { k: 'passport', n: 100 }),
+  C('banner', 'festival', 'epic', { k: 'events', n: 3 }),
   // titles: one per rank, then titles from badges and habits
   ...RANKS.map((r, i) => C('title', `rank-${r.id}`, (['common', 'common', 'rare', 'rare', 'epic', 'legendary'] as Rarity[])[i], r.min <= 1 ? free : { k: 'level', n: r.min })),
   C('title', 'newcomer', 'common', free),
@@ -104,9 +115,19 @@ export const COSMETICS: Cosmetic[] = [
   C('title', 'level-climber', 'epic', { k: 'masters', n: 1 }),
   C('title', 'challenger', 'rare', { k: 'mpPlayed', n: 5 }),
   C('title', 'champion', 'epic', { k: 'mpWins', n: 10 }),
+  C('title', 'climber', 'rare', { k: 'league', n: 2 }),
+  C('title', 'party', 'rare', { k: 'events', n: 1 }),
+  C('title', 'diamond', 'legendary', { k: 'league', n: 5 }),
   C('title', 'flag-master', 'legendary', { k: 'ach', id: 'flag-master' }),
   C('title', 'capital-hero', 'legendary', { k: 'ach', id: 'capital-expert' }),
   C('title', 'world-wonder', 'legendary', { k: 'ach', id: 'journey-complete' }),
+  C('title', 'boss-slayer', 'rare', { k: 'bosses', n: 1 }),
+  C('title', 'world-conqueror', 'legendary', { k: 'bosses', n: 7 }),
+  C('title', 'real-traveller', 'rare', { k: 'visited', n: 10 }),
+  C('title', 'sleuth', 'rare', { k: 'detective', n: 10 }),
+  C('title', 'party-host', 'common', { k: 'party', n: 3 }),
+  C('title', 'puzzler', 'rare', { k: 'puzzles', n: 10 }),
+  C('title', 'team-player', 'rare', { k: 'coop', n: 5 }),
 ];
 
 export const DEFAULT_LOOK: Required<Look> = { avatar: 'globe', frame: 'line', banner: 'ocean', title: 'rank-traveller', badges: [] };
@@ -115,7 +136,8 @@ export const MAX_BADGES = 3;
 /** The numbers every requirement is measured against, computed once per render. */
 export interface LookCtx {
   level: number; quizzes: number; streak: number; daily: number; stars: number; perfect: number; passport: number;
-  badges: number; masters: number; night: number; early: number; mpPlayed: number; mpWins: number; achievements: Record<string, number>;
+  badges: number; masters: number; night: number; early: number; mpPlayed: number; mpWins: number; league: number; events: number;
+  bosses: number; visited: number; detective: number; party: number; puzzles: number; coop: number; achievements: Record<string, number>;
 }
 export function lookCtx(p: ProgressData, atlas: AtlasData): LookCtx {
   const hours = p.quizzes.map((q) => new Date(q.ts).getHours());
@@ -134,6 +156,14 @@ export function lookCtx(p: ProgressData, atlas: AtlasData): LookCtx {
     early: Math.max(p.counters['quiz:early'] || 0, hours.filter((h) => h >= 5 && h < 7).length),
     mpPlayed: p.counters['mp:played'] || 0,
     mpWins: p.counters['mp:wins'] || 0,
+    league: leagueState(p.activity).best + 1,
+    events: eventsDone(p.counters),
+    bosses: bossesDefeated(p.counters),
+    visited: travelIds(p.travel, 'been').length,
+    detective: p.counters['detective:stops'] || 0,
+    party: p.counters['party:played'] || 0,
+    puzzles: p.counters['puzzle:done'] || 0,
+    coop: p.counters['mp:coop'] || 0,
     achievements: p.achievements,
   };
 }

@@ -59,3 +59,21 @@ describe('level intro', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('level quiz', () => {
+  it('does not skip a question when Next is tapped twice', async () => {
+    const { QuizRunner } = await import('@/components/quiz/QuizRunner');
+    const { levelConfig } = await import('@/lib/levels');
+    const cfg = levelConfig(levelById('flags:2')!);
+    render(<MemoryRouter><AtlasContextProvider value={loadTestAtlas()}><QuizRunner cfg={cfg} onExit={() => {}} /></AtlasContextProvider></MemoryRouter>);
+    for (let i = 0; i < cfg.count; i++) {
+      const opts = await screen.findAllByRole('button', { name: /.+/ });
+      const choice = opts.find((b) => b.getAttribute('data-option') != null || b.className.includes('quiz-option'));
+      fireEvent.click(choice ?? opts[opts.length - 1]);
+      const nextBtn = await screen.findByTestId('quiz-next');
+      fireEvent.click(nextBtn); fireEvent.click(nextBtn);
+    }
+    // all ten questions were asked and answered: the result shows x/10
+    expect(await screen.findByText(/^\d+\/10$/)).toBeTruthy();
+  });
+});

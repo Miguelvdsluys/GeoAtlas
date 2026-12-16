@@ -40,7 +40,7 @@ service cloud.firestore {
             (accepted(uid, request.auth.uid) || accepted(request.auth.uid, uid))));
         allow create, update: if signedIn() && request.auth.uid == uid
           && getAfter(/databases/$(database)/documents/socialProfiles/$(uid)).data.active == true
-          && ((statId == 'current' && validSummary()) || (statId == 'detail' && validDetail()) || (statId == 'levels' && validLevels()) || (statId == 'daily' && validDaily()) || (statId == 'look' && validLook()));
+          && ((statId == 'current' && validSummary()) || (statId == 'detail' && validDetail()) || (statId == 'levels' && validLevels()) || (statId == 'daily' && validDaily()) || (statId == 'look' && validLook()) || (statId == 'travel' && validTravel()));
         allow delete: if signedIn() && request.auth.uid == uid;
         function validSummary() {
           return request.resource.data.keys().hasOnly(['xp','week','weekXp','day','dailyScore','answers','correct','quizzes','badges','streak','lastDay','updatedAt'])
@@ -73,6 +73,14 @@ service cloud.firestore {
             && d.banner is string && d.banner.size() <= 40
             && d.title is string && d.title.size() <= 40
             && d.badges is list && d.badges.size() <= 3
+            && d.updatedAt == request.time;
+        }
+        // Countries you visited and want to visit (Mijn reizen): two lists of country ids.
+        function validTravel() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['been', 'wish', 'updatedAt']) && d.keys().hasAll(['been', 'wish', 'updatedAt'])
+            && d.been is list && d.been.size() <= 250
+            && d.wish is list && d.wish.size() <= 250
             && d.updatedAt == request.time;
         }
         // Daily-challenge score (0-100) per day, for the last 120 days.
@@ -123,6 +131,36 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/multiplayer/$(request.resource.data.code)/players/$(request.auth.uid))
         && get(/databases/$(database)/documents/multiplayer/$(request.resource.data.code)).data.status == 'lobby';
     }
+    // Friend challenges: the sender stores the quiz (settings + seed) and their score; the receiving friend adds theirs once.
+    match /challenges/{id} {
+      function score(prefix) {
+        let d = request.resource.data;
+        return d[prefix + 'Correct'] is int && d[prefix + 'Correct'] >= 0
+          && d[prefix + 'Total'] is int && d[prefix + 'Total'] >= 1 && d[prefix + 'Total'] <= 100
+          && d[prefix + 'Correct'] <= d[prefix + 'Total']
+          && d[prefix + 'Score'] is int && d[prefix + 'Score'] >= 0 && d[prefix + 'Score'] <= 100
+          && d[prefix + 'Ms'] is int && d[prefix + 'Ms'] >= 0;
+      }
+      allow read: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow delete: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'fromName', 'toName', 'quiz', 'fromCorrect', 'fromTotal', 'fromScore', 'fromMs', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to != request.auth.uid
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() >= 2 && request.resource.data.fromName.size() <= 40
+        && request.resource.data.toName is string && request.resource.data.toName.size() <= 40
+        && request.resource.data.quiz is string && request.resource.data.quiz.size() <= 600
+        && score('from')
+        && request.resource.data.createdAt == request.time
+        && active(request.auth.uid) && active(request.resource.data.to)
+        && (accepted(request.auth.uid, request.resource.data.to) || accepted(request.resource.data.to, request.auth.uid));
+      allow update: if signedIn() && resource.data.to == request.auth.uid
+        && !('toScore' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['toCorrect', 'toTotal', 'toScore', 'toMs', 'playedAt'])
+        && score('to')
+        && request.resource.data.toTotal == resource.data.fromTotal
+        && request.resource.data.playedAt == request.time;
+    }
     match /friendships/{id} {
       allow read: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
       allow create: if signedIn()
@@ -149,7 +187,8 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if false;
       allow create: if signedIn() && code.matches('^[A-HJ-NP-Z2-9]{6}$')
-        && request.resource.data.keys().hasOnly(['host','mode','totalRounds','seconds','playerCount','status','phase','round','createdAt','updatedAt'])
+        && request.resource.data.keys().hasOnly(['host','mode','totalRounds','seconds','playerCount','status','phase','round','coop','createdAt','updatedAt'])
+        && request.resource.data.get('coop', false) is bool
         && request.resource.data.host == request.auth.uid
         && request.resource.data.mode in ['capitals','flags','neighbors','continents','population','area','shapes','flag-pick','capital-country','currencies','domains','odd-one-out','landlocked','highest','map','mixed']
         && request.resource.data.totalRounds in [5,10,15]
@@ -206,7 +245,7 @@ service cloud.firestore {
         allow read: if host();
         allow create: if signedIn() && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.host == request.auth.uid
           && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.status == 'lobby'
-          && request.resource.data.keys().hasOnly(['kind','country','flag','prompt','options','correct','target'])
+          && request.resource.data.keys().hasOnly(['kind','country','flag','prompt','options','correct','target','eliminate'])
           && request.resource.data.kind in ['capitals','flags','neighbors','continents','population','area','shapes','flag-pick','capital-country','currencies','domains','odd-one-out','landlocked','highest','map']
           && request.resource.data.country is string && request.resource.data.flag is string
           && request.resource.data.prompt.keys().hasOnly(['nl','en'])
@@ -216,7 +255,14 @@ service cloud.firestore {
             // map questions are answered with a pin: the secret target replaces the options
             ? request.resource.data.options.size() == 0 && request.resource.data.correct == 0 && validTarget(request.resource.data.target)
             : request.resource.data.options.size() == 4 && request.resource.data.correct >= 0 && request.resource.data.correct < 4
-              && !('target' in request.resource.data));
+              && !('target' in request.resource.data))
+          // co-op tips: exactly the three wrong options, only in a co-op room
+          && (!('eliminate' in request.resource.data) || (
+            getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.get('coop', false) == true
+            && request.resource.data.kind != 'map' && validTips(request.resource.data.eliminate, request.resource.data.correct)));
+        function validTips(e, correct) {
+          return e is list && e.size() == 3 && e.toSet().size() == 3 && e.hasOnly([0, 1, 2, 3]) && !e.hasAny([correct]);
+        }
         function validTarget(t) {
           return t is map && t.keys().hasOnly(['lat','lng','cos','name']) && t.keys().hasAll(['lat','lng','cos','name'])
             && t.lat is number && t.lat >= -90 && t.lat <= 90 && t.lng is number && t.lng >= -180 && t.lng <= 180
@@ -227,7 +273,8 @@ service cloud.firestore {
       match /rounds/{index} {
         function question() { return get(/databases/$(database)/documents/multiplayer/$(code)/questions/$(index)).data; }
         allow read: if member();
-        allow create: if host() && request.resource.data.keys().hasOnly(['kind','country','flag','prompt','options','correct','index','startedAt','revealedAt'])
+        allow create: if host() && request.resource.data.keys().hasOnly(['kind','country','flag','prompt','options','correct','index','startedAt','revealedAt','eliminate'])
+          && request.resource.data.get('eliminate', null) == question().get('eliminate', null)
           && ((room().phase == 'lobby' && request.resource.data.index == 0) || (room().phase == 'review' && request.resource.data.index == room().round + 1))
           && index == string(request.resource.data.index) && request.resource.data.index < room().totalRounds
           && request.resource.data.correct == null && request.resource.data.revealedAt == null

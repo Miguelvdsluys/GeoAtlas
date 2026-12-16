@@ -26,6 +26,10 @@ const Multiplayer = lazy(() => import('@/pages/Multiplayer'));
 const Friends = lazy(() => import('@/pages/Friends'));
 const AccountPage = lazy(() => import('@/pages/Account'));
 const Settings = lazy(() => import('@/pages/Settings'));
+const Puzzle = lazy(() => import('@/pages/Puzzle'));
+const Party = lazy(() => import('@/pages/Party'));
+const Detective = lazy(() => import('@/pages/Detective'));
+const Travels = lazy(() => import('@/pages/Travels'));
 
 function useThemeSync() {
   const theme = useSettings((s) => s.theme);
@@ -147,6 +151,10 @@ export default function App() {
               <Route path="/friends" element={<Friends />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/settings" element={<Settings />} />
+              <Route path="/puzzle" element={<Puzzle />} />
+              <Route path="/party" element={<Party />} />
+              <Route path="/detective" element={<Detective />} />
+              <Route path="/travels" element={<Travels />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

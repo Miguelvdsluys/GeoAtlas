@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { ArrowRight, Lock, RotateCcw, Star } from 'lucide-react';
+import { Lock, RotateCcw, Star } from 'lucide-react';
 import { useT } from '@/i18n';
 import { LEVEL_COUNT, levelById, levelConfig, levelNeeds, levelsFor } from '@/lib/levels';
 import type { QuizConfig } from '@/lib/quiz/types';
@@ -37,9 +37,7 @@ export function LevelOutcomePanel({ id, outcome, onPlay }: { id: string; outcome
         {outcome.stars < 3 && <p className="mt-1 text-xs text-muted">{t('levels.starHint', { two, three, total: def.count })}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
           {onPlay && <button className="btn-secondary" onClick={() => onPlay(levelConfig(def))}><RotateCcw className="h-4 w-4" />{t('levels.retry')}</button>}
-          {onPlay && next && (passed
-            ? <button className="btn-primary" onClick={() => onPlay(levelConfig(next))}>{t('levels.next', { n: next.n })}<ArrowRight className="h-4 w-4" /></button>
-            : <span className="flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t('levels.lockedNext', { n: next.n })}</span>)}
+          {onPlay && next && !passed && outcome.prevStars === 0 && (<span className="flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t('levels.lockedNext', { n: next.n })}</span>)}
         </div>
       </div>
       <FriendsLevel id={id} />

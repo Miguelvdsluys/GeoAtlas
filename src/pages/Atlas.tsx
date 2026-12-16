@@ -8,7 +8,10 @@ import { useAtlas } from '@/data/atlas';
 import type { PhysFeature } from '@/data/types';
 import { useT } from '@/i18n';
 import { useSettings, type ProjectionId } from '@/state/settings';
-import { WorldMap, type MapHandle, type MapLayer, type MapMarker } from '@/components/map/WorldMap';
+import { FOG, WorldMap, type MapHandle, type MapLayer, type MapMarker } from '@/components/map/WorldMap';
+import { useProgress } from '@/state/progress';
+import { discoveryStats } from '@/lib/explore';
+import { ProgressBar } from '@/components/ui';
 import { Globe, type GlobeHandle } from '@/components/map/Globe';
 import { CountryPanel } from '@/components/CountryPanel';
 import { Flag } from '@/components/map/Silhouette';
@@ -17,7 +20,7 @@ import { distanceKm, koppenColor, KOPPEN_GROUP_COLORS, zoneOffsetMinutes, format
 import { PROJECTIONS, ramp, DENSITY_STOPS, ELEV_STOPS, MASTERY_COLORS } from '@/lib/mapUtil';
 import type { Continent } from '@/data/types';
 
-const LAYERS: MapLayer[] = ['political', 'physical', 'density', 'terrain', 'climate', 'timezones', 'water', 'mountains', 'knowledge'];
+const LAYERS: MapLayer[] = ['political', 'physical', 'density', 'terrain', 'climate', 'timezones', 'water', 'mountains', 'knowledge', 'explore'];
 const CONTINENTS: (Continent | 'world')[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania'];
 
 type SearchHit = { type: 'country'; id: string; label: string; sub: string; flag: string } | { type: 'capital'; id: string; label: string; sub: string; lng: number; lat: number } | { type: 'city'; id: string; label: string; sub: string; lng: number; lat: number } | { type: 'feature'; f: PhysFeature; label: string; sub: string };
@@ -137,7 +140,7 @@ export default function Atlas() {
           onMapClick={onMapClick} markers={markers} lines={measure && measure.length === 2 ? [{ from: measure[0], to: measure[1] }] : undefined}
           showLabels={showLabels} showCapitals={showCapitals} highlightFeature={feature} dayNight={dayNight} />
       ) : (
-        <Globe ref={globeRef} layer={layer === 'knowledge' ? 'knowledge' : 'political'} selected={selected} markers={markers} onCountryClick={(id) => { setSelected(id); void globeRef.current?.flyTo(id); }} dayNight={dayNight} />
+        <Globe ref={globeRef} layer={layer === 'knowledge' || layer === 'explore' ? 'knowledge' : 'political'} selected={selected} markers={markers} onCountryClick={(id) => { setSelected(id); void globeRef.current?.flyTo(id); }} dayNight={dayNight} />
       )}
 
       {/* search */}
@@ -191,7 +194,7 @@ export default function Atlas() {
             <div className="mb-2 flex items-center justify-between"><span className="label">{t('atlas.layers')}</span><button onClick={() => setPanel(null)} aria-label={t('common.close')}><X className="h-4 w-4 text-muted" /></button></div>
             <div className="grid gap-1">
               {LAYERS.map((l) => (
-                <button key={l} onClick={() => { setLayer(l); if (view === '3d' && !['political', 'knowledge'].includes(l)) setView('2d'); }} className={`rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${layer === l ? 'bg-accent/10 text-accent' : 'hover:bg-raised'}`}>
+                <button key={l} onClick={() => { setLayer(l); if (view === '3d' && !['political', 'knowledge', 'explore'].includes(l)) setView('2d'); }} className={`rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${layer === l ? 'bg-accent/10 text-accent' : 'hover:bg-raised'}`}>
                   {t(`layer.${l}` as never)}
                   <span className="block text-[11px] font-normal text-muted">{t(`layer.${l}.desc` as never)}</span>
                 </button>
@@ -311,6 +314,7 @@ function ToolBtn({ children, label, active, onClick }: { children: React.ReactNo
 function Legend({ layer }: { layer: MapLayer }) {
   const { t } = useT();
   const box = 'pointer-events-auto rounded-2xl border border-line bg-surface/95 p-3 text-[11px] shadow-card backdrop-blur';
+  if (layer === 'explore') return <ExploreLegend box={box} />;
   if (layer === 'knowledge') return (
     <div className={box}><div className="label mb-1.5">{t('layer.knowledge')}</div>
       <div className="grid grid-cols-1 gap-1">{[0, 1, 2, 3, 4].map((l) => <span key={l} className="flex items-center gap-2"><span className="h-3 w-5 rounded" style={{ background: MASTERY_COLORS[l] }} />{t(`mastery.${l}` as never)}</span>)}</div></div>
@@ -371,5 +375,23 @@ function WorldClock({ onClose, onPick }: { onClose: () => void; onPick: (id: str
       </ul>
       <p className="mt-2 text-[10px] text-faint">{tx.t('atlas.clockNote')}</p>
     </motion.div>
+  );
+}
+
+function ExploreLegend({ box }: { box: string }) {
+  const { t } = useT();
+  const atlas = useAtlas();
+  const items = useProgress((s) => s.items);
+  const st = useMemo(() => discoveryStats(atlas, items), [atlas, items]);
+  return (
+    <div className={box}><div className="label mb-1.5">{t('layer.explore')}</div>
+      <div className="mb-2 font-display text-lg font-semibold">{t('explore.count', { n: st.discovered, total: st.total })}</div>
+      <ProgressBar value={st.discovered / st.total} className="mb-2 w-52" label={t('layer.explore')} />
+      <div className="grid gap-1">
+        <span className="flex items-center gap-2"><span className="h-3 w-5 rounded" style={{ background: 'var(--pol-1)' }} />{t('explore.discovered')}</span>
+        <span className="flex items-center gap-2"><span className="h-3 w-5 rounded" style={{ background: `color-mix(in srgb, var(--pol-1) 40%, ${FOG})` }} />{t('explore.seen')}</span>
+        <span className="flex items-center gap-2"><span className="h-3 w-5 rounded" style={{ background: FOG }} />{t('explore.fog')}</span>
+      </div>
+    </div>
   );
 }

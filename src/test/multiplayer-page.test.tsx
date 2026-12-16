@@ -98,6 +98,7 @@ describe('multiplayer screens', () => {
         atlas.playable,
         undefined,
         20,
+        false,
       ),
     );
     const start = await screen.findByRole('button', {
@@ -197,5 +198,52 @@ describe('multiplayer screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Meedoen' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Nog een potje' }));
     await waitFor(() => expect(mock.startRematch).toHaveBeenCalled());
+  });
+  it('creates a co-op room when "Samen" is chosen', async () => {
+    render(ui());
+    fireEvent.click(screen.getByRole('button', { name: 'Samen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kamer maken' }));
+    await waitFor(() => expect(mock.create).toHaveBeenCalledWith('Speler', 'mixed', 5, atlas.playable, undefined, 20, true));
+  });
+  it('gives every co-op player a private tip and shows the team score', async () => {
+    mock.data = {
+      ...mock.data,
+      room: { ...(mock.data.room as object), coop: true, status: 'playing', phase: 'question', round: 0 },
+      rounds: [{
+        index: 0, kind: 'capitals', country: 'NLD', flag: '',
+        prompt: { nl: 'Hoofdstad van Nederland?', en: 'Capital of the Netherlands?' },
+        options: [{ nl: 'Amsterdam', en: 'Amsterdam' }, { nl: 'Parijs', en: 'Paris' }, { nl: 'Rome', en: 'Rome' }, { nl: 'Berlijn', en: 'Berlin' }],
+        eliminate: [2, 1, 3], correct: null, startedAt: stamp(), revealedAt: null,
+      }],
+      livePoints: { 0: { bob: 1200 } },
+    };
+    render(ui());
+    fireEvent.change(screen.getByLabelText('Kamercode'), { target: { value: 'ABC234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Meedoen' }));
+    // players sorted by uid: bob gets tip 0 (Rome), me gets tip 1 (Parijs)
+    const paris = await screen.findByRole('button', { name: /Parijs/ });
+    expect(paris).toBeDisabled();
+    expect(paris).toHaveAttribute('data-tip', 'true');
+    expect(screen.getByRole('button', { name: /Rome/ })).not.toBeDisabled();
+    expect(screen.getByText(/Jouw geheime tip: Parijs is het niet/)).toBeInTheDocument();
+    expect(screen.getByTestId('coop-strip')).toHaveTextContent('1.200');
+  });
+  it('shows the team medal at the end of a co-op match', async () => {
+    mock.data = {
+      ...mock.data,
+      room: { ...(mock.data.room as object), coop: true, totalRounds: 1, status: 'finished', phase: 'finished', round: 0 },
+      rounds: [{
+        index: 0, kind: 'capitals', country: 'NLD', flag: '', prompt: { nl: 'Hoofdstad?', en: 'Capital?' },
+        options: [{ nl: 'Amsterdam', en: 'Amsterdam' }, { nl: 'Parijs', en: 'Paris' }, { nl: 'Rome', en: 'Rome' }, { nl: 'Berlijn', en: 'Berlin' }],
+        correct: 0, startedAt: stamp(), revealedAt: stamp(),
+      }],
+      livePoints: { 0: { me: 1400, bob: 1300 } },
+    };
+    render(ui());
+    fireEvent.change(screen.getByLabelText('Kamercode'), { target: { value: 'ABC234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Meedoen' }));
+    expect(await screen.findByText('Jullie wonnen Goud!')).toBeInTheDocument();
+    expect(screen.getByText('1× een perfecte teamronde')).toBeInTheDocument();
+    expect(screen.queryByText(/Winnaar/)).not.toBeInTheDocument();
   });
 });
