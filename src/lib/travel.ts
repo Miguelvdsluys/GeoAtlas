@@ -3,6 +3,7 @@
  * the last change, so two devices merge by the most recent choice (also when a country was removed again).
  */
 import type { AtlasData, Continent, Country } from '@/data/types';
+import { countsAs, travelPlaceById } from '@/lib/overseas';
 
 export type TravelState = 'been' | 'wish' | 'none';
 export interface TravelEntry { s: TravelState; ts: number }
@@ -40,10 +41,12 @@ export interface TravelStats {
   continentCount: number;
   /** Total area of the countries you visited (km²). */
   area: number;
+  /** Visited territories and overseas places (Aruba, Bonaire, Réunion, ...), which don't count as countries. */
+  places: number;
 }
 
 export function travelStats(atlas: AtlasData, t: Travel | undefined): TravelStats {
-  const been = new Set(travelIds(t, 'been'));
+  const been = countsAs(travelIds(t, 'been'));
   const countries = atlas.playable;
   const continents = TRAVEL_CONTINENTS.map((id) => {
     const all = countries.filter((c) => c.continent === id);
@@ -52,18 +55,20 @@ export function travelStats(atlas: AtlasData, t: Travel | undefined): TravelStat
   const visited = countries.filter((c) => been.has(c.id));
   return {
     been: visited.length,
-    wish: travelIds(t, 'wish').filter((id) => atlas.byId.has(id)).length,
+    wish: travelIds(t, 'wish').filter((id) => travelPlaceById(atlas).has(id)).length,
     share: countries.length ? visited.length / countries.length : 0,
     continents,
     continentCount: continents.filter((c) => c.been > 0).length,
     area: visited.reduce((a, c) => a + (c.area ?? 0), 0),
+    places: [...been].filter((id) => !atlas.playable.some((c) => c.id === id) && travelPlaceById(atlas).has(id)).length,
   };
 }
 
-/** The travel lists shared with friends (only playable countries, at most 250 each). */
+/** The travel lists shared with friends (known countries and places, at most 250 each). */
 export interface SocialTravel { been: string[]; wish: string[] }
 export function socialTravel(atlas: AtlasData, t: Travel | undefined): SocialTravel {
-  const ok = (id: string) => atlas.playable.some((c) => c.id === id);
+  const places = travelPlaceById(atlas);
+  const ok = (id: string) => places.has(id);
   return { been: travelIds(t, 'been').filter(ok).slice(0, 250), wish: travelIds(t, 'wish').filter(ok).slice(0, 250) };
 }
 
@@ -82,4 +87,4 @@ export function travelShareText(s: TravelStats, names: { title: string; line: st
 
 /** Visited countries that can be used for a quiz (needs at least 3). */
 export const travelQuizIds = (t: Travel | undefined, s: 'been' | 'wish', atlas: AtlasData): string[] =>
-  travelIds(t, s).filter((id) => atlas.playable.some((c: Country) => c.id === id));
+  [...countsAs(travelIds(t, s))].filter((id) => atlas.playable.some((c: Country) => c.id === id));

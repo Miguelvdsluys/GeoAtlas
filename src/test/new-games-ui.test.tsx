@@ -111,6 +111,20 @@ describe('my travels', () => {
     expect(screen.getByText('Verlanglijst (1)')).toBeInTheDocument();
     expect(screen.getByTestId('travel-quiz')).toBeDisabled();
   });
+  it('marks overseas places separately and opens the map full screen', () => {
+    useProgress.setState({ travel: undefined });
+    wrap(<Travels />);
+    fireEvent.click(screen.getByTestId('travel-fullscreen'));
+    const view = screen.getByTestId('travel-fullscreen-view');
+    const input = within(view).getByPlaceholderText('Land toevoegen waar je was…');
+    fireEvent.change(input, { target: { value: 'Bonaire' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(useProgress.getState().travel?.BES.s).toBe('been');
+    expect(useProgress.getState().travel?.NLD).toBeUndefined();
+    fireEvent.click(within(view).getByRole('button', { name: 'Volledig scherm sluiten' }));
+    expect(screen.queryByTestId('travel-fullscreen-view')).toBeNull();
+    expect(screen.getByText('Caribisch Nederland')).toBeInTheDocument();
+  });
 });
 
 describe('world puzzle', () => {
