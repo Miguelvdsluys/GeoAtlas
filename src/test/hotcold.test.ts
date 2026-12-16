@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clueFor, finished, puzzleXp, MAX_GUESSES } from '@/lib/hotcold';
+import { clueFor, finished, puzzleXp, MAX_GUESSES, nextTarget, roundPoints } from '@/lib/hotcold';
 import type { Country } from '@/data/types';
 
 const c = (id: string, centroid: [number, number], borders: string[] = []) => ({ id, centroid, borders }) as unknown as Country;
@@ -25,5 +25,16 @@ describe('hot/cold puzzle', () => {
     expect(finished(['DEU', 'NLD'], NLD)).toBe(true);
     expect(finished(Array(MAX_GUESSES).fill('X'), NLD)).toBe(true);
     expect(puzzleXp(1)).toBeGreaterThan(puzzleXp(6));
+  });
+  it('scores quiz rounds by the number of guesses', () => {
+    expect(roundPoints(1, true)).toBe(MAX_GUESSES);
+    expect(roundPoints(MAX_GUESSES, true)).toBe(1);
+    expect(roundPoints(20, true)).toBe(1);
+    expect(roundPoints(MAX_GUESSES, false)).toBe(0);
+  });
+  it('picks a practice country that was not just played', () => {
+    const pool = [NLD, DEU, BRA];
+    for (let i = 0; i < 20; i++) expect(nextTarget(pool, ['NLD'])).not.toBe(NLD);
+    expect(nextTarget([NLD], ['NLD'])).toBe(NLD);
   });
 });

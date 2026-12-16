@@ -22,7 +22,7 @@ export interface Challenge {
 export type ChallengeOutcome = 'won' | 'lost' | 'draw' | 'waiting';
 
 export const CHALLENGE_TTL = 14 * 86_400_000;
-const NO_CHALLENGE_MODES = new Set(['learn', 'all-countries', 'blitz']);
+const NO_CHALLENGE_MODES = new Set(['learn', 'all-countries', 'hot-cold', 'blitz']);
 
 /** Only quizzes with a fixed set of questions that does not depend on your own progress can be replayed fairly. */
 export function challengeable(cfg: QuizConfig): boolean {

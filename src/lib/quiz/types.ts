@@ -4,7 +4,7 @@ import type { Skill } from '@/lib/srs';
 
 export type QuizModeId =
   | 'find-country' | 'name-country' | 'capitals' | 'flags' | 'silhouettes' | 'neighbors' | 'pinpoint' | 'higher-lower'
-  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines';
+  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'hot-cold' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines';
 export type GameMode = 'normal' | 'untimed' | 'time-attack' | 'survival' | 'marathon' | 'practice' | 'record' | 'mistakes';
 export type RegionId = 'world' | Exclude<Continent, 'antarctica' | 'other'> | 'weak' | 'custom';
 export type InputMode = 'auto' | 'choice' | 'type';
@@ -123,4 +123,7 @@ export const MODE_META: Record<Exclude<QuizModeId, 'learn'>, { icon: string; var
   blitz: { icon: 'Timer', variants: ['default'], regions: true, input: false, defaultCount: 0 },
   master: { icon: 'Crown', variants: ['default'], regions: true, input: false, physical: true, defaultCount: 20 },
   'all-countries': { icon: 'Globe2', variants: ['default'], regions: true, input: false, defaultCount: 0 },
+  'hot-cold': { icon: 'Thermometer', variants: ['default'], regions: true, input: false, defaultCount: 5 },
 };
+/** Quiz types with their own game screen instead of questions: no levels, no generated questions. */
+export const FREE_ONLY_MODES: readonly QuizModeId[] = ['all-countries', 'hot-cold'];

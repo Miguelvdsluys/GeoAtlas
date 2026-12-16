@@ -3,10 +3,10 @@
  * world; beginner up to expert). A level is passed with 60% (one star); 80% and 95% earn the second and third star.
  * Passing a level unlocks the next one.
  */
-import { MODE_META, type QuizConfig, type QuizModeId, type RegionId } from './quiz/types';
+import { FREE_ONLY_MODES, MODE_META, type QuizConfig, type QuizModeId, type RegionId } from './quiz/types';
 import type { Difficulty } from './xp';
 
-export type LevelMode = Exclude<QuizModeId, 'learn' | 'all-countries'>;
+export type LevelMode = Exclude<QuizModeId, 'learn' | 'all-countries' | 'hot-cold'>;
 export type Tier = 'beginner' | 'medium' | 'advanced' | 'expert';
 
 export interface LevelDef {
@@ -46,7 +46,7 @@ const LADDER: { region: RegionId; tier: Tier; pool?: number }[] = [
   { region: 'world', tier: 'expert' },
 ];
 
-export const LEVEL_MODES = (Object.keys(MODE_META) as QuizModeId[]).filter((m): m is LevelMode => m !== 'all-countries' && m !== 'learn');
+export const LEVEL_MODES = (Object.keys(MODE_META) as QuizModeId[]).filter((m): m is LevelMode => !FREE_ONLY_MODES.includes(m) && m !== 'learn');
 
 export function levelsFor(mode: LevelMode): LevelDef[] {
   const base = MODE_META[mode].defaultCount || 10;

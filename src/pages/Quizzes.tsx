@@ -12,7 +12,8 @@ import { Modal, PageHeader, Seg } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { QuizRunner } from '@/components/quiz/QuizRunner';
 import { AllCountries } from '@/components/quiz/AllCountries';
-import { MODE_META, type GameMode, type InputMode, type QuizConfig, type QuizModeId, type RegionId } from '@/lib/quiz/types';
+import { HotColdGame } from '@/components/quiz/HotColdGame';
+import { FREE_ONLY_MODES, MODE_META, type GameMode, type InputMode, type QuizConfig, type QuizModeId, type RegionId } from '@/lib/quiz/types';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
 export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
@@ -24,7 +25,7 @@ export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-
 const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adaptive'];
 const GAMEMODES: GameMode[] = ['normal', 'untimed', 'time-attack', 'survival', 'marathon', 'practice', 'record', 'mistakes'];
 type Mode = Exclude<QuizModeId, 'learn'>;
-const ORDER: Mode[] = ['blitz', 'find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'trivia', 'culture', 'skylines', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master', 'all-countries'];
+const ORDER: Mode[] = ['blitz', 'find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'trivia', 'culture', 'skylines', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master', 'hot-cold', 'all-countries'];
 
 export default function Quizzes() {
   const [params, setParams] = useSearchParams();
@@ -42,13 +43,14 @@ export default function Quizzes() {
   // leaving a level (its close button or the phone's back button) returns to that quiz type's level overview,
   // not to the list of all quiz types
   const lastLevel = useRef<Mode | null>(null);
-  const levelMode = running?.level && running.mode !== 'all-countries' ? (running.mode as Mode) : null;
+  const levelMode = running?.level && !FREE_ONLY_MODES.includes(running.mode) ? (running.mode as Mode) : null;
   useEffect(() => {
     if (levelMode) lastLevel.current = levelMode;
     else if (!running && lastLevel.current) { setSetup(lastLevel.current); lastLevel.current = null; }
   }, [levelMode, !running]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (running) {
+    if (running.mode === 'hot-cold') return <HotColdGame key={runKey + params.toString()} cfg={running} onExit={exit} onRestart={start} />;
     return running.mode === 'all-countries'
       ? <AllCountries key={runKey + params.toString()} cfg={running} onExit={exit} onRestart={start} />
       : <QuizRunner key={runKey + params.toString()} cfg={running} onExit={exit} onRestart={start} />;
@@ -63,7 +65,7 @@ export default function Quizzes() {
         {ORDER.map((m, i) => {
           const best = Object.entries(records).filter(([k]) => k.startsWith(`quiz:${m}:`) || (m === 'all-countries' && k.startsWith('all:'))).reduce((a, [, v]) => Math.max(a, v.value), 0);
           const plays = counters[`mode:${m}`] || 0;
-          const st = m !== 'all-countries' ? modeStars(levels, m as LevelMode) : null;
+          const st = !FREE_ONLY_MODES.includes(m) ? modeStars(levels, m as LevelMode) : null;
           return (
             <motion.button key={m} type="button" onClick={() => setSetup(m)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.02, 0.25) }}
               title={t(`mode.${m}.desc` as never)} data-testid={`mode-${m}`}
@@ -103,7 +105,9 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
   const [search, setSearch] = useState('');
   const set = (p: Partial<QuizConfig>) => setCfg((c) => ({ ...c, ...p }));
   const isAll = mode === 'all-countries';
-  const [tab, setTab] = useState<'levels' | 'free'>(isAll || initial ? 'free' : 'levels');
+  const isHot = mode === 'hot-cold';
+  const freeOnly = isAll || isHot;
+  const [tab, setTab] = useState<'levels' | 'free'>(freeOnly || initial ? 'free' : 'levels');
   // the level whose intro is open; going back (back button, Escape) first returns to the level overview
   const [picked, setPicked] = useState<string | null>(null);
   const recKey = recordKey(mode, cfg.region, cfg.difficulty, cfg.gameMode);
@@ -113,12 +117,12 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
   return (
     <Modal open onClose={() => (picked && tab === 'levels' ? setPicked(null) : onClose())} title={t(`mode.${mode}.name` as never)} wide>
       <p className="-mt-2 mb-5 text-sm text-muted">{t(`mode.${mode}.desc` as never)}</p>
-      {!isAll && (
+      {!freeOnly && (
         <div className="mb-5">
           <Seg value={tab} onChange={setTab} options={[{ value: 'levels', label: t('levels.tab') }, { value: 'free', label: t('levels.free') }]} />
         </div>
       )}
-      {tab === 'levels' && !isAll ? <LevelPicker mode={mode as LevelMode} onStart={onStart} picked={picked} onPick={setPicked} /> : (<>
+      {tab === 'levels' && !freeOnly ? <LevelPicker mode={mode as LevelMode} onStart={onStart} picked={picked} onPick={setPicked} /> : (<>
       <div className="space-y-5">
         {meta.variants.length > 1 && (
           <Field label={t('setup.variant')}>
@@ -126,7 +130,7 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
           </Field>
         )}
         <Field label={t('setup.region')}>
-          <Seg value={cfg.region} onChange={(v) => set({ region: v })} options={REGIONS.filter((r) => !isAll || (r !== 'weak')).map((r) => ({ value: r, label: t(`region.${r}` as never) }))} />
+          <Seg value={cfg.region} onChange={(v) => set({ region: v })} options={REGIONS.filter((r) => !freeOnly || (r !== 'weak')).map((r) => ({ value: r, label: t(`region.${r}` as never) }))} />
           {cfg.region === 'custom' && (
             <div className="mt-3 rounded-xl border border-line p-3">
               <div className="mb-2 flex items-center gap-2">
@@ -149,12 +153,17 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
             </div>
           )}
         </Field>
-        {!isAll && (
-          <Field label={t('setup.difficulty')} help={t(`diff.${cfg.difficulty}.help` as never)}>
-            <Seg value={cfg.difficulty} onChange={(v) => set({ difficulty: v })} options={DIFFS.map((d) => ({ value: d, label: t(`diff.${d}` as never) }))} />
+        {isHot && (
+          <Field label={t('setup.gameMode')} help={t(cfg.gameMode === 'practice' ? 'hotcold.practiceHelp' : 'hotcold.quizHelp', { n: 6 })}>
+            <Seg value={cfg.gameMode === 'practice' ? 'practice' : 'normal'} onChange={(v) => set({ gameMode: v })} options={[{ value: 'normal' as GameMode, label: t('hotcold.quizTab') }, { value: 'practice' as GameMode, label: t('hotcold.practiceTab') }]} />
           </Field>
         )}
-        {!isAll && mode !== 'blitz' && (
+        {!isAll && (
+          <Field label={t('setup.difficulty')} help={isHot ? t(`hotcold.diff.${cfg.difficulty === 'expert' ? 'advanced' : cfg.difficulty === 'adaptive' ? 'medium' : cfg.difficulty}` as never) : t(`diff.${cfg.difficulty}.help` as never)}>
+            <Seg value={cfg.difficulty} onChange={(v) => set({ difficulty: v })} options={(isHot ? (['beginner', 'medium', 'advanced'] as Difficulty[]) : DIFFS).map((d) => ({ value: d, label: t(`diff.${d}` as never) }))} />
+          </Field>
+        )}
+        {!freeOnly && mode !== 'blitz' && (
           <Field label={t('setup.gameMode')} help={t(`game.${cfg.gameMode}.help` as never)}>
             <Seg value={cfg.gameMode} onChange={(v) => set({ gameMode: v })} options={GAMEMODES.map((g) => ({ value: g, label: t(`game.${g}` as never) }))} />
             {cfg.gameMode === 'mistakes' && mistakes.length === 0 && <p className="mt-2 text-xs text-warn">{t('setup.noMistakes')}</p>}
@@ -162,9 +171,9 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
           </Field>
         )}
         <div className="grid gap-5 sm:grid-cols-2">
-          {!isAll && !['time-attack', 'survival', 'marathon'].includes(cfg.gameMode) && (
+          {!isAll && !(isHot && cfg.gameMode === 'practice') && !['time-attack', 'survival', 'marathon'].includes(cfg.gameMode) && (
             <Field label={t('setup.count')}>
-              <Seg value={String(cfg.count)} onChange={(v) => set({ count: Number(v) })} options={(mode === 'border' || mode === 'mystery' || mode === 'neighbors' ? [3, 5, 8] : [5, 10, 15, 20]).map((n) => ({ value: String(n), label: String(n) }))} />
+              <Seg value={String(cfg.count)} onChange={(v) => set({ count: Number(v) })} options={(isHot ? [3, 5, 10] : mode === 'border' || mode === 'mystery' || mode === 'neighbors' ? [3, 5, 8] : [5, 10, 15, 20]).map((n) => ({ value: String(n), label: String(n) }))} />
             </Field>
           )}
           {(isAll || cfg.gameMode === 'time-attack') && (

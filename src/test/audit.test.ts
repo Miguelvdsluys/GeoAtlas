@@ -21,7 +21,7 @@ function run(mode: QuizModeId, variant: string, difficulty: Difficulty, seed: st
 
 describe('quiz audit: no duplicates (many questions per mode, variant and difficulty)', () => {
   const problems: string[] = [];
-  for (const mode of Object.keys(MODE_META).filter((m) => m !== 'all-countries' && m !== 'master') as QuizModeId[]) {
+  for (const mode of Object.keys(MODE_META).filter((m) => m !== 'all-countries' && m !== 'hot-cold' && m !== 'master') as QuizModeId[]) {
     for (const variant of MODE_META[mode as keyof typeof MODE_META].variants) {
       for (const d of DIFFS) {
         it(`${mode}/${variant}/${d}`, () => {

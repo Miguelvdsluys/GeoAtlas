@@ -7,6 +7,7 @@ import { emptyProgress, mergeProgress } from '@/state/progress';
 describe('quiz levels', () => {
   it('gives every quiz type ten levels that get harder', () => {
     expect(LEVEL_MODES).not.toContain('all-countries');
+    expect(LEVEL_MODES).not.toContain('hot-cold');
     for (const m of LEVEL_MODES) {
       const defs = levelsFor(m);
       expect(defs).toHaveLength(LEVEL_COUNT);
