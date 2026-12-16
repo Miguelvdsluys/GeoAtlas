@@ -32,7 +32,7 @@ export function FriendTravel({ name: friend, travel }: { name: string; travel?: 
   return (
     <section className="mt-6 space-y-3 border-t border-line pt-5" data-testid="friend-travel">
       <h3 className="h-display flex items-center gap-2 text-lg"><Plane className="h-5 w-5 text-accent" />{t('travel.friendTitle', { name: friend, n: travel.been.length })}</h3>
-      <div className="h-52 overflow-hidden rounded-xl border border-line"><WorldMap layer="plain" fills={fills} areas={areas} showLabels={false} /></div>
+      <div className="h-52 overflow-hidden rounded-xl border border-line"><WorldMap layer="plain" className="travel-map" fills={fills} areas={areas} showLabels={false} /></div>
       {both.length > 0 && <div className="text-sm"><div className="mb-1 font-semibold">{t('travel.both', { n: both.length })}</div>{flags(both)}</div>}
       {tips.length > 0 && <div className="text-sm"><div className="mb-1 font-semibold">{t('travel.tips', { name: friend })}</div>{flags(tips)}</div>}
     </section>
