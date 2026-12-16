@@ -29,6 +29,8 @@ const mock = vi.hoisted(() => ({
   send: vi.fn().mockResolvedValue(undefined),
   accept: vi.fn().mockResolvedValue(undefined),
   remove: vi.fn().mockResolvedValue(undefined),
+  challenges: [] as unknown[],
+  deleteChallenge: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/state/auth', () => ({
   useAuth: (select: (s: unknown) => unknown) => select({ user: mock.user }),
@@ -47,6 +49,8 @@ vi.mock('@/state/social', () => ({
   removeFriendship: mock.remove,
   publishSocialStats: vi.fn().mockResolvedValue(undefined),
   stopSharing: vi.fn().mockResolvedValue(undefined),
+  watchChallenges: (_uid: string, cb: (l: unknown[]) => void) => { cb(mock.challenges); return () => {}; },
+  deleteChallenge: mock.deleteChallenge,
 }));
 beforeEach(() => {
   cleanup();
@@ -56,6 +60,7 @@ beforeEach(() => {
   mock.profile = { name: 'Atlas', active: true };
   mock.requests = [];
   mock.people = {};
+  mock.challenges = [];
 });
 const mount = () =>
   render(
@@ -66,6 +71,17 @@ const mount = () =>
     </MemoryRouter>,
   );
 describe('friends page', () => {
+  it('lists challenges: play one you received, see who won one you sent', async () => {
+    mock.challenges = [
+      { id: 'c1', from: 'alice', to: 'me', fromName: 'Alice', toName: 'Atlas', quiz: 'mode=flags&count=10&seed=c:x', fromCorrect: 7, fromTotal: 10, fromScore: 70, fromMs: 30000, createdAt: Date.now() },
+      { id: 'c2', from: 'me', to: 'bob', fromName: 'Atlas', toName: 'Bob', quiz: 'mode=capitals&count=10&seed=c:y', fromCorrect: 9, fromTotal: 10, fromScore: 90, fromMs: 30000, toCorrect: 6, toTotal: 10, toScore: 60, toMs: 20000, createdAt: Date.now() - 1000 },
+    ];
+    mount();
+    expect(screen.getByText('Alice daagt je uit')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Spelen' })).toHaveAttribute('href', '/quizzes?mode=flags&count=10&seed=c:x&challenge=c1&start=1');
+    expect(screen.getByText('Jij tegen Bob')).toBeInTheDocument();
+    expect(screen.getByText(/Gewonnen · 9\/10 – 6\/10/)).toBeInTheDocument();
+  });
   it('requires sign-in rather than showing a fake leaderboard', () => {
     mock.user = null;
     mount();

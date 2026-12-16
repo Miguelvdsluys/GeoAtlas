@@ -23,7 +23,7 @@ export function clueFor(guess: Country, target: Country): Clue {
   const neighbour = guess.borders.includes(target.id);
   const km = Math.round(distanceKm(guess.centroid, target.centroid));
   const deg = bearing(guess.centroid, target.centroid);
-  const warmth = neighbour ? Math.max(0.95, 1 - km / HALF_EARTH_KM) : Math.max(0, Math.min(0.94, 1 - km / HALF_EARTH_KM));
+  const warmth = neighbour ? Math.max(0.95, 1 - km / HALF_EARTH_KM) : Math.max(0, Math.min(0.94, 1 - Math.sqrt(km / HALF_EARTH_KM)));
   return { km, dir: compass(deg), deg, warmth, neighbour, hit: false };
 }
 
