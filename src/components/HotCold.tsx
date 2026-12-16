@@ -8,6 +8,7 @@ import { Flag } from '@/components/map/Silhouette';
 import { MAX_GUESSES, clueFor, finished, puzzleTarget, puzzleXp, solved, warmthEmoji } from '@/lib/hotcold';
 import { shareText } from '@/lib/share';
 import { sfx } from '@/lib/sound';
+import { checkAchievements } from '@/components/quiz/rewards';
 
 const warmthColor = (w: number) => (w >= 0.999 ? 'bg-good' : w >= 0.9 ? 'bg-warn' : w >= 0.75 ? 'bg-orange-400' : w >= 0.5 ? 'bg-sky-400' : 'bg-blue-600');
 
@@ -29,6 +30,7 @@ export function HotCold({ day }: { day: string }) {
     if (done || guesses.includes(id)) return;
     const hit = id === target.id;
     add(day, id, hit ? puzzleXp(guesses.length + 1) : 0);
+    if (hit) checkAchievements(atlas);
     if (hit) sfx.correct(); else sfx.wrong();
   };
   const share = async () => {

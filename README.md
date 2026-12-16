@@ -1,6 +1,6 @@
 # GeoAtlas
 
-Een interactieve geografie-app: wereldatlas, vijftien quizvormen en een slimme leermodus met spaced repetition.
+Een interactieve geografie-app: wereldatlas, twintig quizvormen en een slimme leermodus met spaced repetition.
 Standaard in het Nederlands, met een Engelse vertaling. Werkt als installeerbare PWA en offline na de eerste keer laden.
 
 ## Starten
@@ -19,9 +19,15 @@ npm test           # Vitest: quizlogica, scores, SRS, data-integriteit, componen
 | **Dashboard** | Kennisniveau, XP/level, streak, persoonlijke kenniskaart (grijs → donkergroen), dagelijkse uitdaging, aanbevolen quiz, weekgrafiek, voortgang per continent, records, land en weetje van de dag |
 | **Wereldatlas** | Zoom/pan, 2D-kaart en 3D-wereldbol, 7 projecties, 9 kaartlagen (politiek, fysiek, bevolkingsdichtheid, terrein, Köppen-klimaat, tijdzones, water, gebergten, kenniskaart), zoeken (landen, hoofdsteden, steden, rivieren, bergen…), dag/nacht, afstandsmeter, wereldklok, volledig scherm, uitgebreid landenpaneel |
 | **Quizzen** | Vind het land, Raad het land, Hoofdsteden (4 varianten), Vlaggen (2), Silhouetten (gedraaid), Buurlanden, Pinpoint, Groter of kleiner, Raad het landschap, Fysieke geografie, Border Challenge, Mystery Country, Rangschikken (drag-and-drop), Wereldmeester, Alle landen ter wereld — met regio's, 5 moeilijkheden en 8 spelmodi |
-| **Leermodus** | SM-2 spaced repetition, sessies van 5/10/15 min (hervatbaar), flashcards, leerdoelen met deadline, leerreis per continent |
+| **Leermodus** | SM-2 spaced repetition, sessies van 5/10/15 min (hervatbaar), flashcards, leerdoelen met deadline, leerreis per continent; warmer of kouder met onbeperkte pogingen en een optionele hint |
 | **Ontdekken / Vergelijken** | 11 collecties, draaiende wereldbol; tot 4 landen vergelijken met tabel, grafiek, kaart, ware-grootte-overlay en Mercator-effect |
-| **Voortgang / Prestaties** | Heatmap, onderwerpen, activiteit, ontwikkeling, fouten, quizgeschiedenis; 25 badges, wereldpaspoort, levels |
+| **Voortgang / Prestaties** | Heatmap, onderwerpen, activiteit, ontwikkeling, fouten, quizgeschiedenis; 42 badges inclusief mythische prestaties, wereldpaspoort, levels; extra geanimeerde profielranden, avatars, banners en titels |
+
+### Warmer of kouder
+
+Via **Leermodus → Warmer of kouder** oefen je zonder pogingenlimiet. Via **Quizzen → Warmer of kouder** speel je tien oplopende levels of een vrije quiz, met 8/6/5/4 pogingen per land voor beginner/gemiddeld/gevorderd/expert. Afstanden en richting gebruiken de middelpunten van landen. Herhaalde gokken tellen niet mee.
+
+De moeilijkste nieuwe beloningen vragen onder andere 100 opeenvolgende speeldagen, een compleet wereldpaspoort of drie sterren op tien verschillende masterlevels. De ijskristallenrand vereist tien nieuwe wereldquizzen op expert van minstens vijf vragen, met elk land binnen drie pogingen zonder hints. Oefenen, herhaalde seeds, vaste levels en beperkte landenpools tellen niet mee voor deze precisiebeloning.
 
 ## Gegevens
 

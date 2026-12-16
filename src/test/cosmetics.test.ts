@@ -45,7 +45,7 @@ describe('profile cosmetics', () => {
   });
 
   it('falls back to defaults for unknown choices and shares only unlocked items', () => {
-    expect(resolveLook({ avatar: 'dragon', frame: 'gold', badges: ['nope', 'first-quiz'] })).toMatchObject({ avatar: 'globe', frame: 'gold', badges: ['first-quiz'] });
+    expect(resolveLook({ avatar: 'unknown-avatar', frame: 'gold', badges: ['nope', 'first-quiz'] })).toMatchObject({ avatar: 'globe', frame: 'gold', badges: ['first-quiz'] });
     const p = { ...emptyProgress(), look: { avatar: 'crown', frame: 'line', banner: 'night', title: 'newcomer', badges: ['first-quiz', 'streak-3'] }, achievements: { 'first-quiz': 1 } };
     expect(sharedLook(p, atlas)).toEqual({ avatar: 'globe', frame: 'line', banner: 'ocean', title: 'newcomer', badges: ['first-quiz'] });
   });

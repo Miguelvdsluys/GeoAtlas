@@ -26,6 +26,9 @@ export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 /** Avatar icon (lucide name, see components/Icon) and its two background colours. */
 export const AVATAR_STYLE: Record<string, { icon: string; from: string; to: string }> = {
+  phoenix: { icon: 'Flame', from: '#ff9f43', to: '#9b145e' },
+  dragon: { icon: 'Swords', from: '#8dfbe1', to: '#483082' },
+  supernova: { icon: 'Sparkles', from: '#a274ff', to: '#080c32' },
   globe: { icon: 'Globe2', from: '#1f8a70', to: '#14405e' },
   compass: { icon: 'Compass', from: '#3b82a6', to: '#1e3a5f' },
   map: { icon: 'Map', from: '#c2955a', to: '#7a5530' },
@@ -49,6 +52,26 @@ const C = (kind: Kind, id: string, rarity: Rarity, req: Req): Cosmetic => ({ id,
 const free: Req = { k: 'free' };
 
 export const COSMETICS: Cosmetic[] = [
+  C('avatar', 'phoenix', 'legendary', { k: 'ach', id: 'streak-100' }),
+  C('avatar', 'dragon', 'legendary', { k: 'ach', id: 'boss-crown' }),
+  C('avatar', 'supernova', 'legendary', { k: 'ach', id: 'xp-100000' }),
+  C('frame', 'thermal', 'rare', { k: 'ach', id: 'heat-seeker' }),
+  C('frame', 'inferno', 'epic', { k: 'ach', id: 'thermal-tracker' }),
+  C('frame', 'absolute-zero', 'legendary', { k: 'ach', id: 'absolute-zero' }),
+  C('frame', 'phoenix', 'legendary', { k: 'ach', id: 'streak-100' }),
+  C('frame', 'eclipse', 'legendary', { k: 'ach', id: 'quizzes-1000' }),
+  C('frame', 'storm', 'legendary', { k: 'ach', id: 'answer-streak-100' }),
+  C('frame', 'sovereign', 'legendary', { k: 'ach', id: 'passport-complete' }),
+  C('frame', 'celestial', 'legendary', { k: 'ach', id: 'master-of-masters' }),
+  C('banner', 'nebula', 'legendary', { k: 'ach', id: 'xp-100000' }),
+  C('banner', 'frozen-cosmos', 'legendary', { k: 'ach', id: 'absolute-zero' }),
+  C('banner', 'royal-atlas', 'legendary', { k: 'ach', id: 'passport-complete' }),
+  C('title', 'heat-seeker', 'rare', { k: 'ach', id: 'heat-seeker' }),
+  C('title', 'absolute-zero', 'legendary', { k: 'ach', id: 'absolute-zero' }),
+  C('title', 'phoenix', 'legendary', { k: 'ach', id: 'streak-100' }),
+  C('title', 'sovereign', 'legendary', { k: 'ach', id: 'passport-complete' }),
+  C('title', 'celestial', 'legendary', { k: 'ach', id: 'master-of-masters' }),
+  C('title', 'arena-legend', 'legendary', { k: 'ach', id: 'arena-50' }),
   // avatars (flags of countries you mastered are added in avatarsFor)
   C('avatar', 'globe', 'common', free),
   C('avatar', 'compass', 'common', free),

@@ -2,8 +2,9 @@ import type { AtlasData, Continent } from '@/data/types';
 import type { ProgressData } from '@/state/progress';
 import { countryMastery, itemKey, strength } from './srs';
 import { JOURNEY } from './journey';
+import { bossesDefeated } from './bosses';
 
-export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum';
+export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'mythic';
 export interface Achievement {
   id: string;
   icon: string;
@@ -28,6 +29,23 @@ function skillAll(skill: 'flag' | 'cap') {
 export const passportCount = (p: ProgressData, atlas: AtlasData) => atlas.playable.filter((c) => countryMastery(p.items, c.id).level >= 3).length;
 
 export const ACHIEVEMENTS: Achievement[] = [
+  { id: 'heat-seeker', icon: 'Thermometer', tier: 'bronze', check: (p) => ratio(p.counters['hc:solved'] || 0, 10) },
+  { id: 'thermal-tracker', icon: 'Flame', tier: 'gold', check: (p) => ratio(p.counters['hc:sharp'] || 0, 25) },
+  { id: 'absolute-zero', icon: 'Snowflake', tier: 'mythic', check: (p) => ratio(p.counters['hc:expert-round'] || 0, 10) },
+  { id: 'daily-hunter', icon: 'Search', tier: 'gold', check: (p) => ratio(p.counters['hotcold:solved'] || 0, 30) },
+  { id: 'streak-100', icon: 'Flame', tier: 'mythic', check: (p) => ratio(p.streak.best, 100) },
+  { id: 'quizzes-250', icon: 'Trophy', tier: 'gold', check: (p) => ratio(p.counters.quizzes || 0, 250) },
+  { id: 'quizzes-1000', icon: 'Crown', tier: 'mythic', check: (p) => ratio(p.counters.quizzes || 0, 1000) },
+  { id: 'perfect-100', icon: 'Target', tier: 'platinum', check: (p) => ratio(p.counters.perfect || 0, 100) },
+  { id: 'answer-streak-100', icon: 'Zap', tier: 'mythic', check: (p) => ratio(p.records['answers:streak']?.value ?? 0, 100) },
+  { id: 'daily-100', icon: 'CalendarCheck', tier: 'platinum', check: (p) => ratio(Object.keys(p.daily).length, 100) },
+  { id: 'xp-100000', icon: 'Rocket', tier: 'mythic', check: (p) => ratio(p.xp, 100000) },
+  { id: 'passport-complete', icon: 'Globe2', tier: 'mythic', check: (p, a) => ratio(passportCount(p, a), a.playable.length) },
+  { id: 'stars-300', icon: 'Star', tier: 'platinum', check: (p) => ratio(Object.values(p.levels ?? {}).reduce((n, r) => n + r.stars, 0), 300) },
+  { id: 'master-of-masters', icon: 'Crown', tier: 'mythic', check: (p) => ratio(Object.entries(p.levels ?? {}).filter(([id, r]) => id.endsWith(':10') && r.stars >= 3).length, 10) },
+  { id: 'arena-50', icon: 'Swords', tier: 'platinum', check: (p) => ratio(p.counters['mp:wins'] || 0, 50) },
+  { id: 'boss-crown', icon: 'Swords', tier: 'mythic', check: (p) => ratio(bossesDefeated(p.counters), 7) },
+  { id: 'pinpoint-100', icon: 'Crosshair', tier: 'platinum', check: (p) => ratio(p.counters['pin:perfect'] || 0, 100) },
   { id: 'first-quiz', icon: 'Sparkles', tier: 'bronze', check: (p) => ratio(p.counters.quizzes || 0, 1) },
   { id: 'perfect-round', icon: 'Target', tier: 'silver', check: (p) => ratio(p.counters.perfect || 0, 1) },
   { id: 'streak-3', icon: 'Flame', tier: 'bronze', check: (p) => ratio(p.streak.best, 3) },

@@ -3,9 +3,17 @@ import { Star } from 'lucide-react';
 import { Icon } from '@/components/Icon';
 import { AVATAR_STYLE, resolveLook, type Look, type Rarity } from '@/lib/cosmetics';
 
-interface FrameStyle { bg: string; spin?: boolean; stars?: boolean; pad?: number }
+interface FrameStyle { bg: string; spin?: boolean; stars?: boolean; pad?: number; glow?: string; crest?: string }
 const grad = (...c: string[]) => `linear-gradient(135deg, ${c.join(', ')})`;
 export const FRAME_STYLE: Record<string, FrameStyle> = {
+  thermal: { bg: 'conic-gradient(#4fc3ff, #d6f5ff, #ffae42, #ff563f, #4fc3ff)', pad: 0.09 },
+  inferno: { bg: 'repeating-conic-gradient(#ffcf67 0deg 8deg, #f44528 8deg 20deg, #7d133b 20deg 30deg)', spin: true, glow: '#ff643b', crest: 'Flame' },
+  'absolute-zero': { bg: 'repeating-conic-gradient(#efffff 0deg 4deg, #5edbff 4deg 15deg, #6451d8 15deg 30deg)', spin: true, glow: '#65dcff', crest: 'Snowflake', pad: 0.1 },
+  phoenix: { bg: 'conic-gradient(#ffe49b, #ff7b32, #bc145b, #ff7b32, #ffe49b)', spin: true, glow: '#ff7b32', crest: 'Bird', pad: 0.1 },
+  eclipse: { bg: 'conic-gradient(#16152e 10%, #8463eb 35%, #fff1b1 50%, #8463eb 65%, #16152e 90%)', spin: true, glow: '#a27cff', crest: 'Crown', pad: 0.1 },
+  storm: { bg: 'repeating-conic-gradient(#f5fbff 0deg 3deg, #8b70ff 3deg 14deg, #112b62 14deg 45deg)', spin: true, glow: '#a48bff', crest: 'Zap' },
+  sovereign: { bg: 'repeating-conic-gradient(#fff4c4 0deg 4deg, #c99b40 4deg 12deg, #4b361a 12deg 18deg)', stars: true, glow: '#dcb961', crest: 'Crown', pad: 0.11 },
+  celestial: { bg: 'conic-gradient(#d5fffc, #6ccaff, #9d68ff, #ff9ee4, #d5fffc)', spin: true, stars: true, glow: '#c295ff', crest: 'Sparkles', pad: 0.11 },
   none: { bg: 'transparent', pad: 0 },
   line: { bg: 'rgb(var(--line))', pad: 0.045 },
   bronze: { bg: grad('#f3d2b4', '#c98b5a', '#8a5330', '#d9a07a') },
@@ -26,6 +34,9 @@ export const FRAME_STYLE: Record<string, FrameStyle> = {
 
 const stars = 'radial-gradient(1.5px 1.5px at 12% 22%, #fff 60%, transparent), radial-gradient(1px 1px at 32% 70%, #fff 60%, transparent), radial-gradient(1.5px 1.5px at 58% 18%, #fff 60%, transparent), radial-gradient(1px 1px at 76% 58%, #fff 60%, transparent), radial-gradient(1px 1px at 90% 26%, #fff 60%, transparent), radial-gradient(1px 1px at 46% 44%, #fff 60%, transparent)';
 export const BANNER_STYLE: Record<string, { bg: string; topo?: boolean }> = {
+  nebula: { bg: `${stars}, radial-gradient(ellipse at 70% 20%, #ad4ae180, transparent 55%), radial-gradient(ellipse at 25% 80%, #36d4df70, transparent 50%), linear-gradient(130deg, #060d25, #30145b 60%, #090f27)` },
+  'frozen-cosmos': { bg: `${stars}, repeating-conic-gradient(from 25deg at 85% 25%, #80dcff15 0deg 3deg, transparent 3deg 30deg), linear-gradient(140deg, #041425, #164963 60%, #51418a)` },
+  'royal-atlas': { bg: 'radial-gradient(ellipse at 50% 0%, #dfb45890, transparent 65%), linear-gradient(135deg, #151225, #46321a 60%, #0c202a)', topo: true },
   ocean: { bg: 'linear-gradient(135deg, #0b1b2b, #14405e 60%, #1f8a70)' },
   dawn: { bg: 'linear-gradient(135deg, #3a2a5e, #c0587e 60%, #f3a46b)' },
   forest: { bg: 'linear-gradient(135deg, #0f2e22, #1f5c3a 55%, #7cab5d)' },
@@ -69,13 +80,14 @@ export function Avatar({ look, size = 40, avatar, frame, className = '' }: { loo
   const inner = size - pad * 2;
   return (
     <span className={`relative inline-block shrink-0 ${className}`} style={{ width: size, height: size }}>
-      <span className={`absolute inset-0 rounded-full ${f.spin ? 'frame-spin' : ''}`} style={{ background: f.bg }} />
+      <span className={`absolute inset-0 rounded-full ${f.spin ? 'frame-spin' : ''}`} style={{ background: f.bg, boxShadow: f.glow ? `0 0 ${size * 0.14}px ${f.glow}80, 0 0 ${size * 0.3}px ${f.glow}30` : undefined }} />
       <span className="absolute rounded-full bg-surface" style={{ inset: pad, padding: f.pad === 0 ? 0 : Math.max(1, Math.round(size * 0.02)) } as CSSProperties}>
         <AvatarFace avatar={avatar ?? l.avatar} size={inner - (f.pad === 0 ? 0 : Math.max(1, Math.round(size * 0.02)) * 2)} />
       </span>
       {f.stars && size >= 32 && [-38, 0, 38].map((deg) => (
         <Star key={deg} className="absolute fill-[#f4d06f] text-[#a9792a]" style={{ width: size * 0.2, height: size * 0.2, left: '50%', top: '50%', transform: `translate(-50%, -50%) rotate(${deg}deg) translateY(${-size / 2}px) rotate(${-deg}deg)` }} />
       ))}
+      {f.crest && size >= 40 && <span className="absolute -bottom-1 left-1/2 grid -translate-x-1/2 place-items-center rounded-full border bg-[#0b1b2b]" style={{ width: size * 0.27, height: size * 0.27, borderColor: f.glow, color: f.glow }}><Icon name={f.crest} size={Math.max(9, size * 0.16)} /></span>}
     </span>
   );
 }

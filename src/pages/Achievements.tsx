@@ -47,7 +47,7 @@ export default function Achievements() {
     </div>
   );
 }
-const tierClass = (tier: string) => ({ bronze: 'bg-[#c98b5a]/20 text-[#a5683d]', silver: 'bg-[#9aa7b3]/25 text-[#5d6b78]', gold: 'bg-[#e9c46a]/25 text-[#a9792a]', platinum: 'bg-[#9fe3cf]/25 text-[#2b8f72]' } as Record<string, string>)[tier];
+const tierClass = (tier: string) => ({ bronze: 'bg-[#c98b5a]/20 text-[#a5683d]', silver: 'bg-[#9aa7b3]/25 text-[#5d6b78]', gold: 'bg-[#e9c46a]/25 text-[#a9792a]', platinum: 'bg-[#9fe3cf]/25 text-[#2b8f72]', mythic: 'bg-[#b794ff]/20 text-[#9672df]' } as Record<string, string>)[tier];
 
 function Levels() {
   const { t, num } = useT();
