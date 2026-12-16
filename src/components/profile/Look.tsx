@@ -20,6 +20,8 @@ export const FRAME_STYLE: Record<string, FrameStyle> = {
   trophy: { bg: 'repeating-conic-gradient(#f4d06f 0 20deg, #c7d1da 20deg 40deg, #c98b5a 40deg 60deg)' },
   rainbow: { bg: 'conic-gradient(#ff5f6d, #ffc371, #f9f871, #5ee7a0, #4fb3ff, #a77bf3, #ff5f6d)', spin: true },
   aurora: { bg: 'conic-gradient(#7af5c8, #5aa9e6, #a77bf3, #f37bd0, #7af5c8)', spin: true },
+  league: { bg: 'repeating-conic-gradient(#e9c46a 0 30deg, #0b1b2b 30deg 45deg)' },
+  diamond: { bg: 'conic-gradient(#e0f7ff, #7fd3ff, #b48cff, #e0f7ff, #7fd3ff, #e0f7ff)', spin: true },
 };
 
 const stars = 'radial-gradient(1.5px 1.5px at 12% 22%, #fff 60%, transparent), radial-gradient(1px 1px at 32% 70%, #fff 60%, transparent), radial-gradient(1.5px 1.5px at 58% 18%, #fff 60%, transparent), radial-gradient(1px 1px at 76% 58%, #fff 60%, transparent), radial-gradient(1px 1px at 90% 26%, #fff 60%, transparent), radial-gradient(1px 1px at 46% 44%, #fff 60%, transparent)';

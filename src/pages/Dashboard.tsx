@@ -5,6 +5,7 @@ import { Flame, Star, Trophy, Target, Brain, Globe2, Landmark, Flag as FlagIcon,
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress, liveStreak } from '@/state/progress';
+import { LeagueCard } from '@/components/League';
 import { useSettings } from '@/state/settings';
 import { computeStats, lastDays, recommendQuiz, countryOfDay, factOfDay } from '@/lib/stats';
 import { levelFromXp, rankOf } from '@/lib/xp';
@@ -137,6 +138,7 @@ export default function Dashboard() {
               <ArrowRight className="h-5 w-5 text-faint transition group-hover:translate-x-1 group-hover:text-accent" />
             </div>
           </Link>}
+          <LeagueCard />
           {/* recommendation */}
           <div className="card p-5">
             <div className="label mb-1 flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-accent" />{t('dash.recommended')}</div>
