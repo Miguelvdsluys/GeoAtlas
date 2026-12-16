@@ -43,8 +43,9 @@ service cloud.firestore {
           && ((statId == 'current' && validSummary()) || (statId == 'detail' && validDetail()) || (statId == 'levels' && validLevels()) || (statId == 'daily' && validDaily()) || (statId == 'look' && validLook()) || (statId == 'travel' && validTravel()));
         allow delete: if signedIn() && request.auth.uid == uid;
         function validSummary() {
-          return request.resource.data.keys().hasOnly(['xp','week','weekXp','day','dailyScore','answers','correct','quizzes','badges','streak','lastDay','updatedAt'])
+          return request.resource.data.keys().hasOnly(['xp','week','weekXp','division','day','dailyScore','answers','correct','quizzes','badges','streak','lastDay','updatedAt'])
           && request.resource.data.xp is number && request.resource.data.xp >= 0
+          && (!('division' in request.resource.data) || (request.resource.data.division is int && request.resource.data.division >= 0 && request.resource.data.division <= 4))
           && request.resource.data.weekXp is number && request.resource.data.weekXp >= 0
           && request.resource.data.week is string && request.resource.data.week.size() == 10
           && request.resource.data.day is string && request.resource.data.day.size() == 10

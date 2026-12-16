@@ -29,6 +29,7 @@ describe('social statistics and ranks', () => {
     };
     const s = socialStats(p, '2026-12-02');
     expect(s.weekXp).toBe(100);
+    expect(s.division).toBe(1);
     expect(s.xp).toBe(999);
     expect(s.quizzes).toBe(0);
     expect(s).not.toHaveProperty('items');

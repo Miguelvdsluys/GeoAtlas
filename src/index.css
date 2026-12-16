@@ -208,7 +208,8 @@ body {
 }
 
 /* scrollbars */
-.thin-scroll { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+html, body, .thin-scroll { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, .thin-scroll::-webkit-scrollbar { display: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 

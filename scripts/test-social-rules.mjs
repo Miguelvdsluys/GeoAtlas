@@ -84,6 +84,18 @@ beforeEach(async () => {
   await env.clearFirestore();
 });
 
+test('weekly division is optional, bounded and shared only with accepted friends', async () => {
+  await seed('accepted');
+  const current = uid => doc(db(uid), 'socialProfiles', 'alice', 'stats', 'current');
+  await assertSucceeds(setDoc(current('alice'), { ...stats(), division: 4 }));
+  await assertSucceeds(getDoc(current('bob')));
+  await assertFails(getDoc(current('eve')));
+  for (const division of [-1, 5, 1.5]) {
+    await assertFails(setDoc(current('alice'), { ...stats(), division }));
+  }
+  await assertSucceeds(setDoc(current('alice'), stats()));
+});
+
 test('opt-in atomically creates a profile and summary, without exposing extra private fields', async () => {
   const a = db('alice');
   const b = writeBatch(a);

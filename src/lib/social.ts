@@ -1,3 +1,4 @@
+import { leagueState, mondayOf } from './league';
 import { addDays, dayKey } from '@/lib/random';
 import { liveStreak, type ProgressData } from '@/state/progress';
 import type { AtlasData } from '@/data/types';
@@ -11,6 +12,7 @@ export interface SocialStats {
   xp: number;
   week: string;
   weekXp: number;
+  division?: number;
   day: string;
   dailyScore: number;
   answers: number;
@@ -78,18 +80,16 @@ export function parseFriendCode(code: string): string {
   return uid;
 }
 export function weekKey(today = dayKey()): string {
-  const day = new Date(`${today}T12:00:00`).getDay();
-  return addDays(today, -((day + 6) % 7));
+  return mondayOf(today);
 }
 export function socialStats(p: ProgressData, today = dayKey()): SocialStats {
-  const week = weekKey(today);
+  const { week, weekXp, division } = leagueState(p.activity, today);
   const activities = Object.values(p.activity);
   return {
     xp: p.xp,
     week,
-    weekXp: Object.entries(p.activity)
-      .filter(([d]) => d >= week && d <= today)
-      .reduce((sum, [, d]) => sum + d.xp, 0),
+    weekXp,
+    division,
     day: today,
     dailyScore: p.daily[today] ? Math.round(p.daily[today].score * 100) : -1,
     answers: activities.reduce((n, d) => n + d.answers, 0),

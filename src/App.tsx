@@ -21,6 +21,7 @@ const Learn = lazy(() => import('@/pages/Learn'));
 const Compare = lazy(() => import('@/pages/Compare'));
 const Daily = lazy(() => import('@/pages/Daily'));
 const ProgressPage = lazy(() => import('@/pages/Progress'));
+const League = lazy(() => import('@/pages/League'));
 const Achievements = lazy(() => import('@/pages/Achievements'));
 const Multiplayer = lazy(() => import('@/pages/Multiplayer'));
 const Friends = lazy(() => import('@/pages/Friends'));
@@ -146,6 +147,7 @@ export default function App() {
               <Route path="/compare" element={<Compare />} />
               <Route path="/daily" element={<Daily />} />
               <Route path="/progress" element={<ProgressPage />} />
+              <Route path="/league" element={<League />} />
               <Route path="/achievements" element={<Achievements />} />
               <Route path="/multiplayer" element={<Multiplayer />} />
               <Route path="/friends" element={<Friends />} />

@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import League from '@/pages/League';
 import Friends from '@/pages/Friends';
 import { emptyProgress, useProgress } from '@/state/progress';
 import { socialDetail, socialStats } from '@/lib/social';
@@ -71,6 +72,21 @@ const mount = () =>
     </MemoryRouter>,
   );
 describe('friends page', () => {
+  it('shows only accepted friends and avoids stale divisions in the weekly standings', () => {
+    const stats = socialStats(emptyProgress());
+    for (const id of ['Alice', 'Bob', 'Eve']) {
+      mock.requests.push({ id, from: 'me', to: id, status: id === 'Eve' ? 'pending' : 'accepted' });
+      mock.people[id] = { profile: { active: true, name: id }, stats: {
+        ...stats, week: id === 'Bob' ? '2021-01-04' : stats.week, weekXp: 480, division: 1,
+      } };
+    }
+    render(<MemoryRouter><League /></MemoryRouter>);
+    expect(screen.getByText('Alice').closest('li')).toHaveTextContent('Zilveren divisie');
+    expect(screen.getByText('Alice').closest('li')).toHaveTextContent('480 XP');
+    expect(screen.getByText('Bob').closest('li')).toHaveTextContent('Nog geen divisie gedeeld');
+    expect(screen.queryByText('Eve')).toBeNull();
+    expect(screen.getByText('Nog 300 XP voor de volgende divisie.')).toBeInTheDocument();
+  });
   it('lists challenges: play one you received, see who won one you sent', async () => {
     mock.challenges = [
       { id: 'c1', from: 'alice', to: 'me', fromName: 'Alice', toName: 'Atlas', quiz: 'mode=flags&count=10&seed=c:x', fromCorrect: 7, fromTotal: 10, fromScore: 70, fromMs: 30000, createdAt: Date.now() },
