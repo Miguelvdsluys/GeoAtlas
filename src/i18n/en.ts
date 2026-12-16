@@ -732,4 +732,11 @@ export const en: Dict = {
   "challenge.later": "Later",
   "share.button": "Share result",
   "share.copied": "Copied!",
+  "hotcold.title": "Warmer or colder",
+  "hotcold.intro": "Guess today's country in {n} tries. After each guess you see how far away it is, in which direction, and how warm you are.",
+  "hotcold.neighbour": "neighbour!",
+  "hotcold.won": "Solved in {n} guesses!",
+  "hotcold.lost": "Not solved this time.",
+  "hotcold.answer": "The country was {name}.",
+  "hotcold.placeholder": "Guess a country…",
 };

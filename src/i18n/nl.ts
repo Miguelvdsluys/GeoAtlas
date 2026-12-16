@@ -742,5 +742,12 @@ export const nl = {
   "challenge.later": "Later",
   "share.button": "Deel resultaat",
   "share.copied": "Gekopieerd!",
+  "hotcold.title": "Warmer of kouder",
+  "hotcold.intro": "Raad het land van vandaag in {n} pogingen. Na elke gok zie je hoe ver weg het is, in welke richting, en hoe warm je zit.",
+  "hotcold.neighbour": "buurland!",
+  "hotcold.won": "Geraden in {n} pogingen!",
+  "hotcold.lost": "Helaas, niet geraden.",
+  "hotcold.answer": "Het land was {name}.",
+  "hotcold.placeholder": "Gok een land…",
 };
 export type Dict = Record<keyof typeof nl, string>;

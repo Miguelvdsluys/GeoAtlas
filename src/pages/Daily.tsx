@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { MODE_META } from '@/lib/quiz/types';
 import { FriendsDaily } from '@/components/FriendsBoard';
+import { HotCold } from '@/components/HotCold';
 
 export default function Daily() {
   const tx = useT();
@@ -81,6 +82,8 @@ export default function Daily() {
           <div className="card card-pad"><div className="label">{t('freeze.title')}</div><div className="stat-value mt-2 flex items-center gap-2"><Snowflake className="h-7 w-7 text-sky-400" />{streak.freezes ?? 0}/{MAX_FREEZES}</div><p className="mt-1 text-xs text-muted">{toFreeze === null ? t('freeze.full') : t('freeze.next', { n: toFreeze })}</p></div>
         </div>
       </div>
+
+      <div className="mt-6"><HotCold day={today} /></div>
 
       {result && <div className="card mt-6 p-5 sm:p-6"><FriendsDaily day={today} /></div>}
 
