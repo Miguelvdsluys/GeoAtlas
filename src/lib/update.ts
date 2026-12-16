@@ -1,16 +1,19 @@
 /**
  * In-app update check for the sideloaded Android app.
- * Compares the build number baked in at build time with the latest GitHub release.
+ * Compares the build number baked in at build time with the latest release.
+ * The repository is private, so the release files are mirrored to Firebase Hosting (/update/) by the
+ * hosting workflow; latest.json there has the same shape as GitHub's "latest release" API answer.
  */
 import { registerPlugin } from '@capacitor/core';
 import { isNative, platform } from './native';
 
 export const REPO = 'Miguelvdsluys/GeoAtlas';
-export const APK_URL = `https://github.com/${REPO}/releases/latest/download/GeoAtlas.apk`;
+export const UPDATE_BASE = 'https://geoatlas-game.web.app/update';
+export const APK_URL = `${UPDATE_BASE}/GeoAtlas.apk`;
 export const APP_ID = 'com.geoatlas.game';
 export const PLAY_URL = `https://play.google.com/store/apps/details?id=${APP_ID}`;
-/** Release feed (GitHub API). Overridable at build time for the automated live-update test. */
-export const FEED_URL: string = import.meta.env.VITE_UPDATE_FEED || `https://api.github.com/repos/${REPO}/releases/latest`;
+/** Release feed (mirror on Firebase Hosting). Overridable at build time for the automated live-update test. */
+export const FEED_URL: string = import.meta.env.VITE_UPDATE_FEED || `${UPDATE_BASE}/latest.json`;
 export const CURRENT_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE) || 0;
 export const CURRENT_VERSION_NAME: string = import.meta.env.VITE_APP_VERSION_NAME || 'dev';
 
@@ -70,7 +73,7 @@ export async function fetchLatest(force = false): Promise<LatestRelease | null> 
       if (c && Date.now() - c.ts < CACHE_MS) return c.latest;
     } catch { /* ignore */ }
   }
-  const res = await fetch(FEED_URL, { headers: { Accept: 'application/vnd.github+json' } });
+  const res = await fetch(FEED_URL, { cache: 'no-store', headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const latest = parseRelease(await res.json());
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), latest })); } catch { /* ignore */ }
