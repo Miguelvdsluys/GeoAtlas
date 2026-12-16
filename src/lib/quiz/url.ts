@@ -16,7 +16,8 @@ export function configFromParams(p: URLSearchParams): QuizConfig | null {
     gameMode: (p.get('game') as GameMode) ?? 'normal', count: Number(p.get('count')) || meta.defaultCount || 10,
     timeLimit: Number(p.get('time')) || (mode === 'all-countries' ? 600 : 90), input: (p.get('input') as InputMode) ?? 'auto',
     focusIds: p.get('focus')?.split(',').filter(Boolean), journey: p.get('journey') ?? undefined, level: p.get('level') ?? undefined,
-    seed: p.get('level') ? `level:${p.get('level')}` : undefined,
+    seed: p.get('level') ? `level:${p.get('level')}` : p.get('seed') ?? undefined,
+    challenge: p.get('challenge') ?? undefined,
     poolSize: Number(p.get('pool')) || undefined,
   };
 }
@@ -33,6 +34,7 @@ export function quizUrl(cfg: Partial<QuizConfig> & { mode: QuizModeId }, start =
   if (cfg.customIds?.length) p.set('ids', cfg.customIds.join(','));
   if (cfg.journey) p.set('journey', cfg.journey);
   if (cfg.level) p.set('level', cfg.level);
+  else if (cfg.seed && !cfg.daily) p.set('seed', cfg.seed);
   if (cfg.poolSize) p.set('pool', String(cfg.poolSize));
   if (cfg.timeLimit) p.set('time', String(cfg.timeLimit));
   if (start) p.set('start', '1');

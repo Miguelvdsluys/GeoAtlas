@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle } from 'lucide-react';
+import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords } from 'lucide-react';
+import { challengeable, challengeQuiz, newSeed } from '@/lib/challenge';
 import type { Geometry } from 'geojson';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useAtlas, usePhysical } from '@/data/atlas';
@@ -20,13 +21,17 @@ import { LevelOutcomePanel, type LevelOutcome } from './LevelOutcome';
 import { FriendsDaily } from '@/components/FriendsBoard';
 
 interface Done { q: Question; r: AnswerResult; xp: number }
+const ChallengePicker = lazy(() => import('@/components/challenge/ChallengePicker'));
+const ChallengeResult = lazy(() => import('@/components/challenge/ChallengeResult'));
 const INFINITE = new Set(['survival', 'marathon', 'time-attack']);
 
 export interface QuizSummary { correct: number; total: number; accuracy: number; xp: number; points: number; newRecord: boolean }
 
-export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = false }: {
+export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded = false }: {
   cfg: QuizConfig; onExit: () => void; onRestart?: (cfg: QuizConfig) => void; onFinished?: (s: QuizSummary) => void; embedded?: boolean;
 }) {
+  // a quiz that a friend could replay gets its own seed, so the same questions can be sent as a challenge
+  const cfg = useMemo(() => (given.seed || !challengeable(given) ? given : { ...given, seed: newSeed() }), [given]);
   const atlas = useAtlas();
   const tx = useT();
   const { t } = tx;
@@ -129,6 +134,10 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
         const stored = st.setLevel(cfg.level, score, ms);
         level = { score, stars: starsFor(score), prevStars, best: stored.best, correct, total, ms, bestMs: stored.ms };
       }
+      if (cfg.challenge) {
+        const id = cfg.challenge, result = { correct, total: n, score: accuracy, ms: Date.now() - startTs };
+        void import('@/state/social').then((m) => m.answerChallenge(id, result)).catch(() => undefined);
+      }
       if (cfg.journey) {
         const pass = { lesson: 0, locate: 0.8, capitals: 0.8, flags: 0.8, shapes: 0.7, challenge: 0.75 }[cfg.journey.split(':')[1] as 'lesson'] ?? 0.8;
         st.setJourney(cfg.journey, accuracy, accuracy >= pass);
@@ -219,7 +228,9 @@ export function QuizRunner({ cfg, onExit, onRestart, onFinished, embedded = fals
       </div>
     );
   }
-  if (finished && summary) return <Results cfg={cfg} done={done} summary={summary} bestStreak={bestStreak} onExit={onExit} onRestart={onRestart} embedded={embedded} />;
+  // playing again gets new questions: drop the seed that was only made for challenges
+  const restart = onRestart && ((c: QuizConfig) => onRestart(c.seed?.startsWith('c:') ? { ...c, seed: undefined, challenge: undefined } : c));
+  if (finished && summary) return <Results cfg={cfg} done={done} summary={summary} bestStreak={bestStreak} onExit={onExit} onRestart={restart} embedded={embedded} />;
   if (!current) return <div className="grid min-h-[50vh] place-items-center"><Spinner /></div>;
 
   const n = done.length + (answer ? 0 : 1);
@@ -294,6 +305,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
   for (const d of done) { const v = bySkill.get(d.q.skill) ?? { n: 0, s: 0 }; v.n++; v.s += d.r.score; bySkill.set(d.q.skill, v); }
   const weakest = [...bySkill].map(([k, v]) => ({ k, acc: v.s / v.n })).sort((a, b) => a.acc - b.acc).filter((x) => x.acc < 0.8);
   const wrongCountries = [...new Set(wrong.flatMap((d) => d.q.items.map((k) => k.split(':').slice(1).join(':'))).filter((id) => /^[A-Z]{3}$/.test(id)))];
+  const [challenging, setChallenging] = useState(false);
   const grade = acc >= 0.95 ? 'excellent' : acc >= 0.75 ? 'good' : acc >= 0.5 ? 'ok' : 'practice';
   return (
     <div className="mx-auto max-w-4xl">
@@ -325,6 +337,15 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
         </div>
         {summary.level && cfg.level && <LevelOutcomePanel id={cfg.level} outcome={summary.level} onPlay={onRestart} />}
         {cfg.daily && <div className="border-b border-line p-5"><FriendsDaily day={cfg.daily} /></div>}
+        {cfg.challenge && <div className="border-b border-line p-5"><Suspense fallback={null}><ChallengeResult id={cfg.challenge} /></Suspense></div>}
+        {challengeable(cfg) && cfg.seed && n > 0 && (
+          <div className="border-b border-line p-5">
+            {challenging
+              ? <Suspense fallback={<Spinner />}><ChallengePicker quiz={challengeQuiz(cfg, cfg.seed)} result={{ correct, total: n, score: acc, ms: done.reduce((a, d) => a + d.r.ms, 0) }} /></Suspense>
+              : <button className="btn-secondary" onClick={() => setChallenging(true)} data-testid="challenge-friend"><Swords className="h-4 w-4" />{t('challenge.button')}</button>}
+            <p className="mt-2 text-xs text-muted">{t('challenge.hint')}</p>
+          </div>
+        )}
         {weakest.length > 0 && (
           <div className="border-b border-line p-5">
             <div className="label mb-2 flex items-center gap-1.5"><Zap className="h-3.5 w-3.5" />{t('quiz.improve')}</div>

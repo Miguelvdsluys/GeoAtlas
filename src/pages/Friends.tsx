@@ -42,6 +42,7 @@ import { FriendCompare } from '@/components/FriendCompare';
 import { Avatar } from '@/components/profile/Look';
 import { ProfileStrip } from '@/components/profile/Profile';
 import { resolveLook, type Look } from '@/lib/cosmetics';
+import { ChallengeList } from '@/components/challenge/ChallengeList';
 
 export default function Friends() {
   const { t, num } = useT();
@@ -270,6 +271,7 @@ export default function Friends() {
     <div className="space-y-6">
       {header}
       {feedback}
+      <ChallengeList uid={user.uid} />
       <section className="card card-pad space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

@@ -352,3 +352,23 @@ test('match invites: only to accepted friends, from a lobby you are in; readable
   await assertFails(deleteDoc(doc(e, 'invites', 'ABC234~bob')));
   await assertSucceeds(deleteDoc(doc(b, 'invites', 'ABC234~bob')));
 });
+test('friend challenges: only to accepted friends; only the receiver adds a score, once', async () => {
+  await seed('accepted');
+  const a = db('alice'), b = db('bob'), e = db('eve');
+  const challenge = (from, to, extra = {}) => ({ from, to, fromName: 'Alice', toName: 'Bob', quiz: 'mode=flags&count=10&seed=c:abc', fromCorrect: 8, fromTotal: 10, fromScore: 80, fromMs: 42000, createdAt: serverTimestamp(), ...extra });
+  await assertSucceeds(setDoc(doc(a, 'challenges', 'c1'), challenge('alice', 'bob')));
+  await assertFails(setDoc(doc(a, 'challenges', 'c2'), challenge('alice', 'eve'))); // not friends
+  await assertFails(setDoc(doc(e, 'challenges', 'c3'), challenge('eve', 'bob')));
+  await assertFails(setDoc(doc(a, 'challenges', 'c4'), challenge('alice', 'bob', { fromCorrect: 11 })));
+  await assertFails(setDoc(doc(a, 'challenges', 'c5'), challenge('alice', 'bob', { toScore: 10 })));
+  await assertSucceeds(getDocs(query(collection(b, 'challenges'), where('to', '==', 'bob'))));
+  await assertFails(getDocs(query(collection(e, 'challenges'), where('to', '==', 'bob'))));
+  const answer = { toCorrect: 9, toTotal: 10, toScore: 90, toMs: 50000, playedAt: serverTimestamp() };
+  await assertFails(updateDoc(doc(a, 'challenges', 'c1'), answer)); // the sender cannot answer
+  await assertFails(updateDoc(doc(b, 'challenges', 'c1'), { ...answer, toTotal: 5 }));
+  await assertFails(updateDoc(doc(b, 'challenges', 'c1'), { ...answer, fromScore: 0 }));
+  await assertSucceeds(updateDoc(doc(b, 'challenges', 'c1'), answer));
+  await assertFails(updateDoc(doc(b, 'challenges', 'c1'), { ...answer, toScore: 100 })); // only once
+  await assertFails(deleteDoc(doc(e, 'challenges', 'c1')));
+  await assertSucceeds(deleteDoc(doc(a, 'challenges', 'c1')));
+});
