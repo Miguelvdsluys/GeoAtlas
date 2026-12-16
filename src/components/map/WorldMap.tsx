@@ -10,6 +10,7 @@ import type { AtlasData, PhysFeature } from '@/data/types';
 import { useProgress } from '@/state/progress';
 import { useReducedMotion, type ProjectionId } from '@/state/settings';
 import { countryMastery } from '@/lib/srs';
+import { DISCOVERED_LEVEL } from '@/lib/explore';
 import { subsolarPoint, zoneOffsetMinutes, koppenColor } from '@/lib/geo';
 import {
   makeProjection, focusGeometry, politicalColoring, MASTERY_COLORS, ramp, DENSITY_STOPS, ELEV_STOPS, TZ_COLORS,
@@ -17,7 +18,9 @@ import {
 } from '@/lib/mapUtil';
 import { useT } from '@/i18n';
 
-export type MapLayer = 'political' | 'physical' | 'density' | 'terrain' | 'climate' | 'timezones' | 'water' | 'mountains' | 'knowledge' | 'plain';
+/** Colour of countries still under the fog on the discovery map. */
+export const FOG = '#5d6b7a';
+export type MapLayer = 'political' | 'physical' | 'density' | 'terrain' | 'climate' | 'timezones' | 'water' | 'mountains' | 'knowledge' | 'explore' | 'plain';
 export type CountryMark = 'correct' | 'wrong' | 'target' | 'hint' | 'dim' | 'chosen' | 'route' | 'start' | 'end';
 
 export interface MapMarker {
@@ -202,7 +205,7 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
   const [hiTick, setHiTick] = useState(0);
   const transformRef = useRef<ZoomTransform>(zoomIdentity);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
-  const items = useProgress((s) => (layer === 'knowledge' ? s.items : null));
+  const items = useProgress((s) => (layer === 'knowledge' || layer === 'explore' ? s.items : null));
 
   const needsPhys = physicalOverlay || !!highlightFeature || ['physical', 'terrain', 'water', 'mountains'].includes(layer);
   const { phys } = usePhysicalMaybe(needsPhys);
@@ -242,7 +245,12 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
   const coloring = useMemo(() => cachedColoring(atlas), [atlas]);
   const fillFn = useMemo(() => {
     const masteryCache = new Map<string, number>();
-    if (items) for (const c of atlas.playable) masteryCache.set(c.id, countryMastery(items, c.id).level);
+    const exploreSeen = new Set<string>();
+    if (items) for (const c of atlas.playable) {
+      const m = countryMastery(items, c.id);
+      masteryCache.set(c.id, m.level);
+      if (m.attempts > 0) exploreSeen.add(c.id);
+    }
     const now = new Date();
     return (id: string): string => {
       if (fills?.[id]) return fills[id];
@@ -252,6 +260,12 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
         case 'plain': return 'var(--land)';
         case 'political': return c.sovereign ? `var(--pol-${coloring.get(id) ?? 0})` : 'var(--land-territory)';
         case 'knowledge': return c.sovereign ? MASTERY_COLORS[masteryCache.get(id) ?? 0] : 'var(--land-territory)';
+        case 'explore': {
+          if (!c.sovereign) return FOG;
+          const l = masteryCache.get(id) ?? 0;
+          const pol = `var(--pol-${coloring.get(id) ?? 0})`;
+          return l >= DISCOVERED_LEVEL ? pol : exploreSeen.has(id) ? `color-mix(in srgb, ${pol} 40%, ${FOG})` : FOG;
+        }
         case 'density': return c.density != null ? ramp(DENSITY_STOPS, densityT(c.density)) : 'var(--land-territory)';
         case 'terrain': return c.highest ? ramp(ELEV_STOPS, elevT(c.highest.elevation)) : 'var(--land-territory)';
         case 'timezones': {

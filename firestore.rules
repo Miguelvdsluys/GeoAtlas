@@ -123,6 +123,36 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/multiplayer/$(request.resource.data.code)/players/$(request.auth.uid))
         && get(/databases/$(database)/documents/multiplayer/$(request.resource.data.code)).data.status == 'lobby';
     }
+    // Friend challenges: the sender stores the quiz (settings + seed) and their score; the receiving friend adds theirs once.
+    match /challenges/{id} {
+      function score(prefix) {
+        let d = request.resource.data;
+        return d[prefix + 'Correct'] is int && d[prefix + 'Correct'] >= 0
+          && d[prefix + 'Total'] is int && d[prefix + 'Total'] >= 1 && d[prefix + 'Total'] <= 100
+          && d[prefix + 'Correct'] <= d[prefix + 'Total']
+          && d[prefix + 'Score'] is int && d[prefix + 'Score'] >= 0 && d[prefix + 'Score'] <= 100
+          && d[prefix + 'Ms'] is int && d[prefix + 'Ms'] >= 0;
+      }
+      allow read: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow delete: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'fromName', 'toName', 'quiz', 'fromCorrect', 'fromTotal', 'fromScore', 'fromMs', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to != request.auth.uid
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() >= 2 && request.resource.data.fromName.size() <= 40
+        && request.resource.data.toName is string && request.resource.data.toName.size() <= 40
+        && request.resource.data.quiz is string && request.resource.data.quiz.size() <= 600
+        && score('from')
+        && request.resource.data.createdAt == request.time
+        && active(request.auth.uid) && active(request.resource.data.to)
+        && (accepted(request.auth.uid, request.resource.data.to) || accepted(request.resource.data.to, request.auth.uid));
+      allow update: if signedIn() && resource.data.to == request.auth.uid
+        && !('toScore' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['toCorrect', 'toTotal', 'toScore', 'toMs', 'playedAt'])
+        && score('to')
+        && request.resource.data.toTotal == resource.data.fromTotal
+        && request.resource.data.playedAt == request.time;
+    }
     match /friendships/{id} {
       allow read: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
       allow create: if signedIn()

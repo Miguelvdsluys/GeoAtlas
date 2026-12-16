@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { review, type ItemStat, type AnswerInput } from '@/lib/srs';
-import { addDays, dayKey } from '@/lib/random';
+import { dayKey } from '@/lib/random';
+import { touchStreak, liveStreak as streakLive, type Streak } from '@/lib/streak';
 import type { Difficulty } from '@/lib/xp';
 import { mergeLevels, nextLevelResult, type LevelResult } from '@/lib/levels';
 import type { Look } from '@/lib/cosmetics';
@@ -38,7 +39,7 @@ export interface ProgressData {
   items: Record<string, ItemStat>;
   quizzes: QuizRecord[];
   activity: Record<string, DayActivity>;
-  streak: { current: number; best: number; lastDay: string | null };
+  streak: Streak;
   records: Record<string, RecordEntry>;
   daily: Record<string, DailyResult>;
   achievements: Record<string, number>;
@@ -51,6 +52,8 @@ export interface ProgressData {
   look?: Look;
   /** The most recent finished multiplayer matches (newest first). */
   matches?: MatchResult[];
+  /** Guesses (country ids) in the daily hot/cold puzzle, per day (lib/hotcold). */
+  puzzles?: Record<string, string[]>;
   session: LearnSession | null;
   counters: Record<string, number>;
   updatedAt: number;
@@ -74,6 +77,8 @@ export interface ProgressActions {
   /** Stores a finished multiplayer match once (by room code) and updates the multiplayer counters. */
   addMatch: (r: MatchResult) => void;
   setSession: (s: LearnSession | null) => void;
+  /** Adds a guess to the daily hot/cold puzzle; `xp` > 0 when it solved the puzzle. */
+  addPuzzleGuess: (day: string, id: string, xp: number) => void;
   addMinutes: (minutes: number) => void;
   clearMistake: (key: string) => void;
   replace: (data: ProgressData) => void;
@@ -87,11 +92,6 @@ export const emptyProgress = (): ProgressData => ({
 
 const emptyDay = (): DayActivity => ({ xp: 0, answers: 0, correct: 0, ms: 0, quizzes: 0, minutes: 0 });
 
-function touchStreak(st: ProgressData['streak'], today: string): ProgressData['streak'] {
-  if (st.lastDay === today) return st;
-  const current = st.lastDay === addDays(today, -1) ? st.current + 1 : 1;
-  return { current, best: Math.max(st.best, current), lastDay: today };
-}
 
 export const useProgress = create<ProgressData & ProgressActions>()(
   persist(
@@ -170,6 +170,18 @@ export const useProgress = create<ProgressData & ProgressActions>()(
         return { journey: { ...s.journey, [stage]: { best: Math.max(cur?.best ?? 0, score), done: !!cur?.done || passed } }, updatedAt: Date.now() };
       }),
       setSession: (session) => set({ session, updatedAt: Date.now() }),
+      addPuzzleGuess: (day, id, xp) => set((s) => {
+        const cur = s.puzzles?.[day] ?? [];
+        if (cur.includes(id)) return {};
+        const puzzles = Object.fromEntries(Object.entries({ ...(s.puzzles ?? {}), [day]: [...cur, id] }).sort(([a], [b]) => b.localeCompare(a)).slice(0, 60));
+        if (!xp) return { puzzles, updatedAt: Date.now() };
+        const d = { ...(s.activity[day] || emptyDay()) };
+        d.xp += xp;
+        return {
+          puzzles, xp: s.xp + xp, activity: { ...s.activity, [day]: d }, streak: touchStreak(s.streak, day),
+          counters: { ...s.counters, 'hotcold:solved': (s.counters['hotcold:solved'] || 0) + 1 }, updatedAt: Date.now(),
+        };
+      }),
       addMinutes: (minutes) => set((s) => {
         const today = dayKey();
         const d = { ...(s.activity[today] || emptyDay()) };
@@ -186,15 +198,13 @@ export const useProgress = create<ProgressData & ProgressActions>()(
 
 export function progressSnapshot(): ProgressData {
   const s = useProgress.getState();
-  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, matches, session, counters, updatedAt } = s;
-  return { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(look ? { look } : {}), ...(matches?.length ? { matches } : {}), session, counters, updatedAt };
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, matches, puzzles, session, counters, updatedAt } = s;
+  return { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(look ? { look } : {}), ...(matches?.length ? { matches } : {}), ...(puzzles && Object.keys(puzzles).length ? { puzzles } : {}), session, counters, updatedAt };
 }
 
-/** Current streak as displayed: 0 if the last active day is before yesterday. */
+/** Current streak as displayed: 0 once more days were missed than there are streak freezes. */
 export function liveStreak(st: ProgressData['streak'], today = dayKey()): number {
-  if (!st.lastDay) return 0;
-  if (st.lastDay === today || st.lastDay === addDays(today, -1)) return st.current;
-  return 0;
+  return streakLive(st, today);
 }
 
 /** Merge two progress datasets (e.g. local guest progress into an account). Keeps the richest data per item. */
@@ -232,6 +242,7 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     goals: [...goals.values()],
     ...(a.look || b.look ? { look: a.updatedAt >= b.updatedAt ? (a.look ?? b.look) : (b.look ?? a.look) } : {}),
     ...(a.matches?.length || b.matches?.length ? { matches: [...new Map([...(a.matches ?? []), ...(b.matches ?? [])].map((m) => [m.code, m])).values()].sort((x, y) => y.ts - x.ts).slice(0, 30) } : {}),
+    ...(a.puzzles || b.puzzles ? { puzzles: mergePuzzles(a.puzzles ?? {}, b.puzzles ?? {}) } : {}),
     session: a.session ?? b.session,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
@@ -265,4 +276,11 @@ function hourCounter(c: Record<string, number>, ts: number): Record<string, numb
 /** Record bucket for a quiz; "beat your record" competes with normal play. */
 export function recordKey(mode: string, region: string, difficulty: string, gameMode: string): string {
   return `quiz:${mode}:${region}:${difficulty}:${gameMode === 'record' ? 'normal' : gameMode}`;
+}
+
+/** Per day the longer list of guesses (a puzzle is played on one device at a time). */
+function mergePuzzles(a: Record<string, string[]>, b: Record<string, string[]>): Record<string, string[]> {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) if (!out[k] || v.length > out[k].length) out[k] = v;
+  return out;
 }

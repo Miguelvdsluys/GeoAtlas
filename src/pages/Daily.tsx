@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, CalendarDays, Play, Check, Flame, Gift } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, Play, Check, Flame, Gift, Snowflake, Share2 } from 'lucide-react';
+import { resultText, shareText } from '@/lib/share';
+import { MAX_FREEZES, daysToFreeze } from '@/lib/streak';
 import { useT } from '@/i18n';
 import { useProgress, liveStreak } from '@/state/progress';
 import { dayKey, addDays } from '@/lib/random';
@@ -9,6 +11,7 @@ import { PageHeader } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { MODE_META } from '@/lib/quiz/types';
 import { FriendsDaily } from '@/components/FriendsBoard';
+import { HotCold } from '@/components/HotCold';
 
 export default function Daily() {
   const tx = useT();
@@ -19,10 +22,12 @@ export default function Daily() {
   const [playing, setPlaying] = useState(false);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [picked, setPicked] = useState<string | null>(null);
+  const [shared, setShared] = useState<string | null>(null);
   const theme = dailyTheme(today);
   const result = daily[today];
   const cfg = useMemo(() => dailyConfig(today), [today]);
   const cur = liveStreak(streak);
+  const toFreeze = daysToFreeze(streak, today);
 
   // consecutive daily-challenge days ending today/yesterday
   let dailyStreak = 0;
@@ -58,6 +63,11 @@ export default function Daily() {
                   <Check className="h-6 w-6 text-accent" />
                   <div><div className="font-bold">{t('daily.completed')}</div><div className="text-sm text-white/65">{t('daily.score', { correct: result.correct, total: result.total, pct: Math.round(result.score * 100), xp: result.xp })}</div></div>
                 </div>
+              ) : null}
+              {result ? (
+                <button className="btn-secondary border-white/20 bg-white/10 text-white" onClick={async () => setShared(await shareText(resultText({ title: `${t('nav.daily')} ${today}`, scores: [], correct: result.correct, total: result.total, accuracy: result.score, extra: cur > 1 ? `🔥 ${cur}` : undefined })))}>
+                  <Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}
+                </button>
               ) : (
                 <button className="btn-primary px-6 py-3 text-base" onClick={() => setPlaying(true)}><Play className="h-5 w-5" />{t('daily.start')}</button>
               )}
@@ -68,9 +78,12 @@ export default function Daily() {
         <div className="grid grid-cols-2 gap-4">
           <div className="card card-pad"><div className="label">{t('daily.streak')}</div><div className="stat-value mt-2 flex items-center gap-2"><Flame className="h-7 w-7 text-warn" />{dailyStreak}</div><p className="mt-1 text-xs text-muted">{t('daily.streakHelp')}</p></div>
           <div className="card card-pad"><div className="label">{t('daily.total')}</div><div className="stat-value mt-2">{Object.keys(daily).length}</div><p className="mt-1 text-xs text-muted">{t('daily.totalHelp')}</p></div>
-          <div className="card card-pad col-span-2"><div className="label">{t('daily.avg')}</div><div className="stat-value mt-2">{Object.keys(daily).length ? `${Math.round((Object.values(daily).reduce((a, d) => a + d.score, 0) / Object.keys(daily).length) * 100)}%` : '—'}</div></div>
+          <div className="card card-pad"><div className="label">{t('daily.avg')}</div><div className="stat-value mt-2">{Object.keys(daily).length ? `${Math.round((Object.values(daily).reduce((a, d) => a + d.score, 0) / Object.keys(daily).length) * 100)}%` : '—'}</div></div>
+          <div className="card card-pad"><div className="label">{t('freeze.title')}</div><div className="stat-value mt-2 flex items-center gap-2"><Snowflake className="h-7 w-7 text-sky-400" />{streak.freezes ?? 0}/{MAX_FREEZES}</div><p className="mt-1 text-xs text-muted">{toFreeze === null ? t('freeze.full') : t('freeze.next', { n: toFreeze })}</p></div>
         </div>
       </div>
+
+      <div className="mt-6"><HotCold day={today} /></div>
 
       {result && <div className="card mt-6 p-5 sm:p-6"><FriendsDaily day={today} /></div>}
 
@@ -96,6 +109,7 @@ export default function Daily() {
                 className={`flex aspect-square sm:aspect-auto sm:h-16 flex-col items-center justify-center rounded-xl border text-sm transition ${sel ? 'ring-2 ring-accent' : ''} ${isToday ? 'border-accent' : 'border-line'} ${r ? (r.score >= 0.8 ? 'bg-good/15' : r.score >= 0.5 ? 'bg-warn/15' : 'bg-bad/10') : future ? 'opacity-40' : 'bg-raised/50'} ${future ? 'cursor-default' : 'hover:border-accent/60'}`}>
                 <span className={`font-semibold ${isToday ? 'text-accent' : ''}`}>{Number(d.slice(8))}</span>
                 {r && <span className="text-[10px] font-bold text-muted">{Math.round(r.score * 100)}%</span>}
+                {!r && streak.frozen?.includes(d) && <span className="text-[10px]" title={t('freeze.used')}>❄</span>}
               </button>
             );
           })}
