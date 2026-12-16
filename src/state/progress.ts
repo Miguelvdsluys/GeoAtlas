@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { review, type ItemStat, type AnswerInput } from '@/lib/srs';
-import { addDays, dayKey } from '@/lib/random';
+import { dayKey } from '@/lib/random';
+import { touchStreak, liveStreak as streakLive, type Streak } from '@/lib/streak';
 import type { Difficulty } from '@/lib/xp';
 import { mergeLevels, nextLevelResult, type LevelResult } from '@/lib/levels';
 import type { Look } from '@/lib/cosmetics';
@@ -38,7 +39,7 @@ export interface ProgressData {
   items: Record<string, ItemStat>;
   quizzes: QuizRecord[];
   activity: Record<string, DayActivity>;
-  streak: { current: number; best: number; lastDay: string | null };
+  streak: Streak;
   records: Record<string, RecordEntry>;
   daily: Record<string, DailyResult>;
   achievements: Record<string, number>;
@@ -87,11 +88,6 @@ export const emptyProgress = (): ProgressData => ({
 
 const emptyDay = (): DayActivity => ({ xp: 0, answers: 0, correct: 0, ms: 0, quizzes: 0, minutes: 0 });
 
-function touchStreak(st: ProgressData['streak'], today: string): ProgressData['streak'] {
-  if (st.lastDay === today) return st;
-  const current = st.lastDay === addDays(today, -1) ? st.current + 1 : 1;
-  return { current, best: Math.max(st.best, current), lastDay: today };
-}
 
 export const useProgress = create<ProgressData & ProgressActions>()(
   persist(
@@ -190,11 +186,9 @@ export function progressSnapshot(): ProgressData {
   return { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(look ? { look } : {}), ...(matches?.length ? { matches } : {}), session, counters, updatedAt };
 }
 
-/** Current streak as displayed: 0 if the last active day is before yesterday. */
+/** Current streak as displayed: 0 once more days were missed than there are streak freezes. */
 export function liveStreak(st: ProgressData['streak'], today = dayKey()): number {
-  if (!st.lastDay) return 0;
-  if (st.lastDay === today || st.lastDay === addDays(today, -1)) return st.current;
-  return 0;
+  return streakLive(st, today);
 }
 
 /** Merge two progress datasets (e.g. local guest progress into an account). Keeps the richest data per item. */

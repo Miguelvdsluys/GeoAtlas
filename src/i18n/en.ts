@@ -704,4 +704,8 @@ export const en: Dict = {
   'levels.notPlayed': 'Not played yet',
   'levels.start': 'Start level',
   'levels.back': 'All levels',
+  'freeze.title': 'Streak freezes',
+  'freeze.next': '{n} more days until a new one. A freeze saves your streak when you miss a day.',
+  'freeze.full': 'Your stock is full. A freeze saves your streak when you miss a day.',
+  'freeze.used': 'Streak freeze used',
 };

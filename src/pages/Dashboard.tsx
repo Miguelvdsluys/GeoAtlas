@@ -97,7 +97,7 @@ export default function Dashboard() {
         <StatCard icon={<Brain className="h-5 w-5" />} label={t('dash.knowledge')} value={<AnimatedNumber value={stats.knowledge * 100} format={(v) => `${Math.round(v)}%`} />} sub={t('dash.knowledgeSub')} />
         <StatCard icon={<Target className="h-5 w-5" />} label={t('dash.accuracy')} value={stats.answers ? <AnimatedNumber value={stats.accuracy * 100} format={(v) => `${Math.round(v)}%`} /> : '—'} sub={t('dash.answers', { n: tx.num(stats.answers) })} />
         <StatCard icon={<Trophy className="h-5 w-5" />} label={t('dash.quizzes')} value={<AnimatedNumber value={p.counters.quizzes || 0} />} sub={t('dash.perfect', { n: p.counters.perfect || 0 })} accent="text-sand" />
-        <StatCard icon={<Flame className="h-5 w-5" />} label={t('dash.streak')} value={streak} sub={t('dash.bestStreak', { n: p.streak.best })} accent="text-warn" />
+        <StatCard icon={<Flame className="h-5 w-5" />} label={t('dash.streak')} value={streak} sub={<>{t('dash.bestStreak', { n: p.streak.best })}{(p.streak.freezes ?? 0) > 0 && <span className="ml-1 whitespace-nowrap text-sky-400" title={t('freeze.title')}>· ❄ {p.streak.freezes}</span>}</>} accent="text-warn" />
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">

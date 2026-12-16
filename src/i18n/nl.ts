@@ -714,5 +714,9 @@ export const nl = {
   'levels.notPlayed': 'Nog niet gespeeld',
   'levels.start': 'Start level',
   'levels.back': 'Alle levels',
+  'freeze.title': 'Streak-bevriezers',
+  'freeze.next': 'Nog {n} dagen tot een nieuwe. Een bevriezer redt je streak als je een dag mist.',
+  'freeze.full': 'Je voorraad is vol. Een bevriezer redt je streak als je een dag mist.',
+  'freeze.used': 'Streak-bevriezer gebruikt',
 };
 export type Dict = Record<keyof typeof nl, string>;

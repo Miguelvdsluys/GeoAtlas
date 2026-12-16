@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, CalendarDays, Play, Check, Flame, Gift } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, Play, Check, Flame, Gift, Snowflake } from 'lucide-react';
+import { MAX_FREEZES, daysToFreeze } from '@/lib/streak';
 import { useT } from '@/i18n';
 import { useProgress, liveStreak } from '@/state/progress';
 import { dayKey, addDays } from '@/lib/random';
@@ -23,6 +24,7 @@ export default function Daily() {
   const result = daily[today];
   const cfg = useMemo(() => dailyConfig(today), [today]);
   const cur = liveStreak(streak);
+  const toFreeze = daysToFreeze(streak, today);
 
   // consecutive daily-challenge days ending today/yesterday
   let dailyStreak = 0;
@@ -68,7 +70,8 @@ export default function Daily() {
         <div className="grid grid-cols-2 gap-4">
           <div className="card card-pad"><div className="label">{t('daily.streak')}</div><div className="stat-value mt-2 flex items-center gap-2"><Flame className="h-7 w-7 text-warn" />{dailyStreak}</div><p className="mt-1 text-xs text-muted">{t('daily.streakHelp')}</p></div>
           <div className="card card-pad"><div className="label">{t('daily.total')}</div><div className="stat-value mt-2">{Object.keys(daily).length}</div><p className="mt-1 text-xs text-muted">{t('daily.totalHelp')}</p></div>
-          <div className="card card-pad col-span-2"><div className="label">{t('daily.avg')}</div><div className="stat-value mt-2">{Object.keys(daily).length ? `${Math.round((Object.values(daily).reduce((a, d) => a + d.score, 0) / Object.keys(daily).length) * 100)}%` : '—'}</div></div>
+          <div className="card card-pad"><div className="label">{t('daily.avg')}</div><div className="stat-value mt-2">{Object.keys(daily).length ? `${Math.round((Object.values(daily).reduce((a, d) => a + d.score, 0) / Object.keys(daily).length) * 100)}%` : '—'}</div></div>
+          <div className="card card-pad"><div className="label">{t('freeze.title')}</div><div className="stat-value mt-2 flex items-center gap-2"><Snowflake className="h-7 w-7 text-sky-400" />{streak.freezes ?? 0}/{MAX_FREEZES}</div><p className="mt-1 text-xs text-muted">{toFreeze === null ? t('freeze.full') : t('freeze.next', { n: toFreeze })}</p></div>
         </div>
       </div>
 
@@ -96,6 +99,7 @@ export default function Daily() {
                 className={`flex aspect-square sm:aspect-auto sm:h-16 flex-col items-center justify-center rounded-xl border text-sm transition ${sel ? 'ring-2 ring-accent' : ''} ${isToday ? 'border-accent' : 'border-line'} ${r ? (r.score >= 0.8 ? 'bg-good/15' : r.score >= 0.5 ? 'bg-warn/15' : 'bg-bad/10') : future ? 'opacity-40' : 'bg-raised/50'} ${future ? 'cursor-default' : 'hover:border-accent/60'}`}>
                 <span className={`font-semibold ${isToday ? 'text-accent' : ''}`}>{Number(d.slice(8))}</span>
                 {r && <span className="text-[10px] font-bold text-muted">{Math.round(r.score * 100)}%</span>}
+                {!r && streak.frozen?.includes(d) && <span className="text-[10px]" title={t('freeze.used')}>❄</span>}
               </button>
             );
           })}
