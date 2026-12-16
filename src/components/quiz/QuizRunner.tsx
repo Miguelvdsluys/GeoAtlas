@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords } from 'lucide-react';
+import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords, Share2 } from 'lucide-react';
+import { resultText, shareText } from '@/lib/share';
 import { challengeable, challengeQuiz, newSeed } from '@/lib/challenge';
 import type { Geometry } from 'geojson';
 import { useGameScreen } from '@/hooks/useGameScreen';
@@ -306,6 +307,12 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
   const weakest = [...bySkill].map(([k, v]) => ({ k, acc: v.s / v.n })).sort((a, b) => a.acc - b.acc).filter((x) => x.acc < 0.8);
   const wrongCountries = [...new Set(wrong.flatMap((d) => d.q.items.map((k) => k.split(':').slice(1).join(':'))).filter((id) => /^[A-Z]{3}$/.test(id)))];
   const [challenging, setChallenging] = useState(false);
+  const [shared, setShared] = useState<string | null>(null);
+  const share = async () => {
+    const title = `${cfg.daily ? `${t('nav.daily')} ${cfg.daily}` : t(`mode.${cfg.mode}.name` as never)}${cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}`;
+    const stars = summary.level ? '⭐'.repeat(summary.level.stars) || undefined : undefined;
+    setShared(await shareText(resultText({ title, scores: done.map((d) => d.r.score), correct, total: n, accuracy: acc, extra: stars })));
+  };
   const grade = acc >= 0.95 ? 'excellent' : acc >= 0.75 ? 'good' : acc >= 0.5 ? 'ok' : 'practice';
   return (
     <div className="mx-auto max-w-4xl">
@@ -359,6 +366,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
           {embedded && <button className="btn-primary" onClick={onExit}>{t('common.continue')}</button>}
           {onRestart && nextLevel && <button className="btn-primary" onClick={() => onRestart(levelConfig(nextLevel))} data-testid="next-level">{t('levels.goNext', { n: nextLevel.n })}<ArrowRight className="h-4 w-4" /></button>}
           {onRestart && !cfg.daily && !cfg.level && <button className="btn-primary" onClick={() => onRestart(cfg)}><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}
+          <button className="btn-secondary" onClick={share} data-testid="share-result"><Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}</button>
           {onRestart && wrongCountries.length > 0 && !cfg.daily && (
             <button className="btn-secondary" onClick={() => onRestart({ ...cfg, level: undefined, focusIds: wrongCountries, region: 'world', gameMode: 'practice', count: Math.min(10, Math.max(3, wrongCountries.length * 2)) })}>
               <Target className="h-4 w-4" />{t('quiz.practiceMistakes', { n: wrongCountries.length })}

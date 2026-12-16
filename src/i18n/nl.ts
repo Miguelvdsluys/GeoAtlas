@@ -740,5 +740,7 @@ export const nl = {
   "challenge.result.draw": "Gelijkspel tegen {name}!",
   "challenge.scoreLine": "Jij {me} goed, {name} {them} goed.",
   "challenge.later": "Later",
+  "share.button": "Deel resultaat",
+  "share.copied": "Gekopieerd!",
 };
 export type Dict = Record<keyof typeof nl, string>;

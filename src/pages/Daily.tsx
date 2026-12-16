@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, CalendarDays, Play, Check, Flame, Gift, Snowflake } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, Play, Check, Flame, Gift, Snowflake, Share2 } from 'lucide-react';
+import { resultText, shareText } from '@/lib/share';
 import { MAX_FREEZES, daysToFreeze } from '@/lib/streak';
 import { useT } from '@/i18n';
 import { useProgress, liveStreak } from '@/state/progress';
@@ -20,6 +21,7 @@ export default function Daily() {
   const [playing, setPlaying] = useState(false);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [picked, setPicked] = useState<string | null>(null);
+  const [shared, setShared] = useState<string | null>(null);
   const theme = dailyTheme(today);
   const result = daily[today];
   const cfg = useMemo(() => dailyConfig(today), [today]);
@@ -60,6 +62,11 @@ export default function Daily() {
                   <Check className="h-6 w-6 text-accent" />
                   <div><div className="font-bold">{t('daily.completed')}</div><div className="text-sm text-white/65">{t('daily.score', { correct: result.correct, total: result.total, pct: Math.round(result.score * 100), xp: result.xp })}</div></div>
                 </div>
+              ) : null}
+              {result ? (
+                <button className="btn-secondary border-white/20 bg-white/10 text-white" onClick={async () => setShared(await shareText(resultText({ title: `${t('nav.daily')} ${today}`, scores: [], correct: result.correct, total: result.total, accuracy: result.score, extra: cur > 1 ? `🔥 ${cur}` : undefined })))}>
+                  <Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}
+                </button>
               ) : (
                 <button className="btn-primary px-6 py-3 text-base" onClick={() => setPlaying(true)}><Play className="h-5 w-5" />{t('daily.start')}</button>
               )}

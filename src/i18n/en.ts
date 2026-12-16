@@ -730,4 +730,6 @@ export const en: Dict = {
   "challenge.result.draw": "A draw against {name}!",
   "challenge.scoreLine": "You got {me} right, {name} got {them}.",
   "challenge.later": "Later",
+  "share.button": "Share result",
+  "share.copied": "Copied!",
 };
