@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Heart, MapPinned, Maximize2, Minimize2, Plane, Play, Share2, X } from 'lucide-react';
+import { FileUp, Heart, MapPinned, Maximize2, Minimize2, Plane, Play, Share2, X } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { CountryInput, PageHeader, ProgressBar, Seg, StatCard } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
-import { WorldMap, type MapArea } from '@/components/map/WorldMap';
+import { WorldMap, type MapArea, type MapMarker } from '@/components/map/WorldMap';
+import { TimelineImport } from '@/components/travel/TimelineImport';
+import { TravelTimelineStats } from '@/components/travel/TravelTimelineStats';
 import { quizUrl } from '@/lib/quiz/url';
 import { shareText } from '@/lib/share';
 import { travelAreas, travelPlaceById, travelPlaces } from '@/lib/overseas';
-import { travelIds, travelQuizIds, travelShareText, travelState, travelStats, type TravelState } from '@/lib/travel';
+import { travelIds, travelQuizIds, travelShareText, travelState, travelStats, visitedCities, type TravelState } from '@/lib/travel';
+import { BEEN_FILL, CITY_DOT, WISH_FILL } from '@/lib/travelColors';
 
-export const BEEN_FILL = '#34c492';
-export const WISH_FILL = '#f0b84d';
+export { BEEN_FILL, WISH_FILL };
 
 export default function Travels() {
   const atlas = useAtlas();
@@ -31,6 +33,11 @@ export default function Travels() {
   const pickable = useMemo(() => new Set(pool.map((c) => c.id)), [pool]);
   const areas = useMemo<MapArea[]>(() => travelAreas(atlas).map((a) => ({ id: a.id, geometry: a.geometry, label: name(a.country), flag: a.country.cca2, tiny: a.tiny, covers: a.covers })), [atlas, name]);
   const [full, setFull] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const cities = useProgress((s) => s.cities);
+  const [showCities, setShowCities] = useState(true);
+  const cityList = useMemo(() => visitedCities(cities), [cities]);
+  const markers = useMemo<MapMarker[]>(() => (showCities ? cityList.map(([id, c]) => ({ id: `city-${id}`, lng: c.lng, lat: c.lat, kind: 'visit' })) : []), [cityList, showCities]);
   useEffect(() => {
     if (!full) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
@@ -74,18 +81,26 @@ export default function Travels() {
     </ul>
   );
 
-  const map = <WorldMap layer="plain" className="travel-map" fills={fills} areas={areas} onCountryClick={(id) => toggle(id)} showLabels />;
+  const map = <WorldMap layer="plain" className="travel-map" fills={fills} areas={areas} onCountryClick={(id) => toggle(id)} showLabels markers={markers} />;
   const legend = (
     <>
       <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: BEEN_FILL }} />{t('travel.been')}</span>
       <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: WISH_FILL }} />{t('travel.wish')}</span>
+      {cityList.length > 0 && (
+        <label className="flex cursor-pointer items-center gap-1.5">
+          <input type="checkbox" checked={showCities} onChange={(e) => setShowCities(e.target.checked)} />
+          <span className="h-2.5 w-2.5 rounded-full" style={{ background: CITY_DOT }} />{t('tl.showCities')}
+        </label>
+      )}
     </>
   );
   const search = <CountryInput pool={pool} onPick={(c) => add(c.id, mode)} placeholder={t(mode === 'been' ? 'travel.addBeen' : 'travel.addWish')} />;
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={t('nav.progress')} title={t('travel.title')} subtitle={t('travel.subtitle')} icon={<Plane className="h-6 w-6" />} />
+      <PageHeader eyebrow={t('nav.progress')} title={t('travel.title')} subtitle={t('travel.subtitle')} icon={<Plane className="h-6 w-6" />}
+        actions={<button className="btn-secondary" onClick={() => setImporting(true)} data-testid="timeline-import"><FileUp className="h-4 w-4" />{t('tl.button')}</button>} />
+      <TimelineImport open={importing} onClose={() => setImporting(false)} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard icon={<Plane className="h-5 w-5" />} label={t('travel.countries')} value={stats.been} sub={stats.places ? t('travel.ofWorldPlaces', { pct: Math.round(stats.share * 100), n: stats.places }) : t('travel.ofWorld', { pct: Math.round(stats.share * 100) })} />
         <StatCard icon={<MapPinned className="h-5 w-5" />} label={t('travel.continents')} value={`${stats.continentCount}/6`} />
@@ -146,6 +161,8 @@ export default function Travels() {
           <p className="text-xs text-faint">{t('travel.friendsHint')}</p>
         </section>
       </div>
+
+      <TravelTimelineStats />
 
       <section className="card card-pad space-y-3">
         <h2 className="h-display text-xl">{t('travel.beenList', { n: num(been.length) })}</h2>

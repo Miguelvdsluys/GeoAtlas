@@ -25,7 +25,7 @@ export type CountryMark = 'correct' | 'wrong' | 'target' | 'hint' | 'dim' | 'cho
 
 export interface MapMarker {
   id?: string; lng: number; lat: number;
-  kind: 'pin' | 'target' | 'dot' | 'capital' | 'city' | 'peak' | 'guess';
+  kind: 'pin' | 'target' | 'dot' | 'capital' | 'city' | 'peak' | 'guess' | 'visit';
   label?: string; color?: string; onClick?: () => void;
 }
 export interface MapLine { from: [number, number]; to: [number, number]; color?: string; dashed?: boolean }
@@ -708,7 +708,7 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
                 ) : m.kind === 'peak' ? (
                   <path d="M0,-7 L6,4 L-6,4 Z" className="peak" />
                 ) : (
-                  <circle r={m.kind === 'capital' ? 4.5 : m.kind === 'city' ? 3.5 : 4} className={`dot dot-${m.kind}`} fill={m.color} />
+                  <circle r={m.kind === 'capital' ? 4.5 : m.kind === 'city' ? 3.5 : m.kind === 'visit' ? 2.8 : 4} className={`dot dot-${m.kind}`} fill={m.color} pointerEvents={m.kind === 'visit' ? 'none' : undefined} />
                 )}
                 {m.label && <text x={9} y={4} className="marker-label">{m.label}</text>}
               </g>
