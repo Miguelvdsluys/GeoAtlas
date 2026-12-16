@@ -74,7 +74,7 @@ export default function Travels() {
     </ul>
   );
 
-  const map = <WorldMap layer="plain" fills={fills} areas={areas} onCountryClick={(id) => toggle(id)} showLabels />;
+  const map = <WorldMap layer="plain" className="travel-map" fills={fills} areas={areas} onCountryClick={(id) => toggle(id)} showLabels />;
   const legend = (
     <>
       <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: BEEN_FILL }} />{t('travel.been')}</span>
