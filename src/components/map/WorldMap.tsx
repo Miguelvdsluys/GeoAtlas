@@ -4,7 +4,7 @@ import * as d3gp from 'd3-geo-projection';
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import { select } from 'd3-selection';
 import 'd3-transition';
-import type { Feature } from 'geojson';
+import type { Feature, Geometry } from 'geojson';
 import { useAtlas, useClimate, usePhysical } from '@/data/atlas';
 import type { AtlasData, PhysFeature } from '@/data/types';
 import { useProgress } from '@/state/progress';
@@ -37,8 +37,12 @@ export interface MapHandle {
   zoomBy: (f: number) => void;
 }
 
+/** A clickable place drawn on top of the countries (e.g. an overseas part of a country, see lib/overseas). */
+export interface MapArea { id: string; geometry: Geometry; label: string; flag?: string | null; tiny?: boolean; /** Country this area covers completely, whose own label is then hidden. */ covers?: string }
+
 export interface WorldMapProps {
   layer?: MapLayer;
+  areas?: MapArea[];
   projection?: ProjectionId;
   fills?: Record<string, string>;
   marks?: Record<string, CountryMark>;
@@ -190,7 +194,7 @@ const CountryLayer = memo(function CountryLayer({
 export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(props, ref) {
   const {
     layer = 'political', projection: projId = 'naturalEarth', fills, marks, selected, onCountryClick, onMapClick, onHover,
-    markers, lines, showLabels = true, showCapitals = false, interactive = true, focusIds, focusMaxZoom = 8, restrict, quiz = false,
+    areas, markers, lines, showLabels = true, showCapitals = false, interactive = true, focusIds, focusMaxZoom = 8, restrict, quiz = false,
     highlightFeature, physicalOverlay, dayNight = false, graticule = true, tooltip, className = '', ariaLabel, children,
   } = props;
   const atlas = useAtlas();
@@ -535,13 +539,14 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
     return lines;
   }, [path, projection, layer]);
 
+  const covered = useMemo(() => new Set((areas ?? []).map((a) => a.covers).filter(Boolean) as string[]), [areas]);
   const labelNodes = useMemo(() => {
     if (!showLabels || quiz) return [];
     return paths.filter((p) => {
       const c = atlas.byId.get(p.id);
-      return c && c.status !== 'special' && (c.sovereign || k > 3) && p.areaPx * k * k > 1400;
+      return c && c.status !== 'special' && (c.sovereign || k > 3) && p.areaPx * k * k > 1400 && !covered.has(p.id);
     });
-  }, [paths, showLabels, quiz, k, atlas]);
+  }, [paths, showLabels, quiz, k, atlas, covered]);
 
   const capitalNodes = useMemo(() => {
     if (!showCapitals || !projection) return [];
@@ -560,6 +565,13 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
     if (marks) for (const [id, m] of Object.entries(marks)) if (m !== 'dim') ids.add(id);
     return [...ids].map((id) => pathById.get(id)).filter(Boolean) as Projected[];
   }, [selected, marks, pathById]);
+
+  const projAreas = useMemo(() => (path && areas ? areas.map((a) => {
+    const d = path(a.geometry) || '';
+    const [cx, cy] = path.centroid(a.geometry);
+    return { ...a, d, cx, cy, areaPx: path.area(a.geometry) };
+  }).filter((a) => a.d) : []), [path, areas]);
+  const areaById = useMemo(() => new Map((areas ?? []).map((a) => [a.id, a])), [areas]);
 
   const inv = 1 / k;
   const smallNodes = useMemo(() => paths.filter((p) => p.small && p.playable && p.areaPx * k * k < 400 && (!restrict || restrict.has(p.id))), [paths, restrict, k]);
@@ -592,6 +604,14 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
             <g transform={refTransform}>
               <CountryLayer paths={shown} fill={fillFn} marks={marks} restrict={restrict} onEnter={onEnter} onLeave={onLeave} onClick={onClick} />
             </g>
+            {projAreas.length > 0 && (
+              <g className="countries map-areas">
+                {projAreas.map((a) => (
+                  <path key={a.id} d={a.d} className="country" fill={fills?.[a.id] ?? 'var(--land)'} data-id={a.id}
+                    onPointerEnter={(e) => onEnter(a.id, e)} onPointerLeave={onLeave} onClick={(e) => onClick(a.id, e)} />
+                ))}
+              </g>
+            )}
             {physFeatures && (
               <g className="phys" pointerEvents="none">
                 {physFeatures.deserts.map((f) => <path key={f.id} d={f.d} fill="url(#desert-pattern)" />)}
@@ -632,6 +652,18 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
                 onClick={(e) => onClick(p.id, e)}
               />
             ))}
+            {projAreas.filter((a) => (a.tiny || a.areaPx < 2) && a.areaPx * k * k < 400).map((a) => (
+              <circle
+                key={`sa-${a.id}`}
+                cx={a.cx} cy={a.cy} r={(w < 600 ? 3 : 4.5) * inv}
+                className="small-country"
+                fill={fills?.[a.id] ?? 'var(--land)'}
+                data-id={a.id}
+                onPointerEnter={(e) => onEnter(a.id, e)}
+                onPointerLeave={onLeave}
+                onClick={(e) => onClick(a.id, e)}
+              />
+            ))}
             {marineLabels.map((l) => (
               <text key={l.id} transform={`translate(${l.x},${l.y}) scale(${inv})`} className={l.ocean ? 'marine-label ocean-label' : 'marine-label'} fontSize={l.ocean ? 13 : 9.5}>{l.text}</text>
             ))}
@@ -649,6 +681,11 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
                 </text>
               );
             })}
+            {showLabels && !quiz && projAreas.filter((a) => a.areaPx * k * k > 1400).map((a) => (
+              <text key={`la-${a.id}`} transform={`translate(${a.cx},${a.cy}) scale(${inv})`} className="country-label minor" fontSize={Math.min(13, 9 + Math.sqrt(a.areaPx) / 40)} pointerEvents="none">
+                {a.label}
+              </text>
+            ))}
             {capitalNodes.map((c) => (
               <g key={`c-${c.id}`} transform={`translate(${c.x},${c.y}) scale(${inv})`} pointerEvents="none">
                 <rect x={-2.6} y={-2.6} width={5.2} height={5.2} className="capital-dot" transform="rotate(45)" />
@@ -681,7 +718,13 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
       )}
       {hover && !quiz && (
         <div className="pointer-events-none absolute z-10 max-w-[240px] -translate-x-1/2 rounded-lg bg-navy/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lift" style={{ left: hover.x, top: hover.y - 44 }}>
-          {tooltip ? tooltip(hover.id) : (() => { const c = atlas.byId.get(hover.id); return c ? <span className="flex items-center gap-1.5">{c.cca2 && <img src={`/flags/${c.cca2.toLowerCase()}.svg`} alt="" className="h-3 w-4 rounded-[2px] object-cover" />}{name(c)}</span> : null; })()}
+          {tooltip ? tooltip(hover.id) : (() => {
+            const c = atlas.byId.get(hover.id);
+            const a = c ? null : areaById.get(hover.id);
+            const flag = c ? c.cca2 : a?.flag;
+            const label = c ? name(c) : a?.label;
+            return label ? <span className="flex items-center gap-1.5">{flag && <img src={`/flags/${flag.toLowerCase()}.svg`} alt="" className="h-3 w-4 rounded-[2px] object-cover" />}{label}</span> : null;
+          })()}
         </div>
       )}
       {children}

@@ -5,7 +5,9 @@ import { addDays, seeded } from '@/lib/random';
 import { PUZZLE_REGIONS, isSnap, pieceAnchor, pieceOrder, puzzlePieces, puzzleProjection, puzzleStars, puzzleXp, snapTolerance } from '@/lib/puzzle';
 import { BOSSES, bossConfig, bossDamage, bossPhase, bossUnlocked, bossesDefeated, bossWinXp } from '@/lib/bosses';
 import { MAX_WRONG, START_CLUES, STOPS, caseFor, genericCurrency, caseNumber, caseRank, caseScore, caseWeek, clueText, currentStop, mergeCases, stopPoints, stopStatus } from '@/lib/detective';
-import { mergeTravel, setTravel, socialTravel, travelIds, travelOverlap, travelState, travelStats } from '@/lib/travel';
+import { geoArea } from 'd3-geo';
+import { OVERSEAS, travelAreas, travelPlaceById, travelPlaces } from '@/lib/overseas';
+import { mergeTravel, setTravel, socialTravel, travelQuizIds, travelIds, travelOverlap, travelState, travelStats } from '@/lib/travel';
 import { PARTY_MODES, PER_TURN, addAnswer, partyNames, partyPoints, partyQuestions, partyScores } from '@/lib/party';
 import { coopResult, coopTip, makeMatchQuestions, withCoopTips, type MatchScore } from '@/lib/multiplayer';
 import { distanceKm } from '@/lib/geo';
@@ -153,6 +155,37 @@ describe('my travels', () => {
     expect(s.continentCount).toBe(1);
     expect(s.continents.find((c) => c.id === 'europe')!.been).toBe(1);
     expect(socialTravel(atlas, t)).toEqual({ been: ['NLD'], wish: ['JPN'] });
+  });
+  it('treats overseas parts and territories as separate places', () => {
+    const areas = travelAreas(atlas);
+    expect(areas.map((a) => a.id).sort()).toEqual(OVERSEAS.map((o) => o.id).sort());
+    const guf = areas.find((a) => a.id === 'GUF')!;
+    expect(guf.country.name.nl).toBe('Frans-Guyana');
+    expect(guf.country.continent).toBe('south-america');
+    // every polygon of French Guiana lies in South America, none in Europe
+    for (const poly of guf.geometry.coordinates) for (const [lng] of poly[0]) expect(lng).toBeLessThan(-50);
+    expect(areas.find((a) => a.id === 'BES')!.tiny).toBe(true);
+    let t = setTravel(undefined, 'NLD', 'been', 1);
+    t = setTravel(t, 'BES', 'been', 2);
+    t = setTravel(t, 'ABW', 'wish', 3);
+    const s = travelStats(atlas, t);
+    expect(s.been).toBe(1);
+    expect(s.places).toBe(1);
+    expect(s.wish).toBe(1);
+    expect(travelPlaceById(atlas).get('ABW')?.name.nl).toBe('Aruba');
+    expect(socialTravel(atlas, t)).toEqual({ been: ['BES', 'NLD'], wish: ['ABW'] });
+  });
+  it('splits the United Kingdom into its four countries', () => {
+    const areas = travelAreas(atlas).filter((a) => a.country.cca2 === 'GB');
+    expect(areas.map((a) => a.id).sort()).toEqual(['ENG', 'NIR', 'SCT', 'WLS']);
+    // shapes are wound for d3 (a small area, not the whole globe minus Scotland)
+    for (const a of areas) expect(geoArea(a.geometry)).toBeLessThan(0.01);
+    expect(travelPlaces(atlas).some((c) => c.id === 'GBR')).toBe(false);
+    const t = setTravel(undefined, 'SCT', 'been', 1);
+    const s = travelStats(atlas, t);
+    expect(s.been).toBe(1);
+    expect(s.continents.find((c) => c.id === 'europe')!.been).toBe(1);
+    expect(travelQuizIds(t, 'been', atlas)).toEqual(['GBR']);
   });
   it('merges by the most recent choice, also a removal', () => {
     const a = { NLD: { s: 'been' as const, ts: 5 }, FRA: { s: 'wish' as const, ts: 1 } };

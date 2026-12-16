@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Heart, MapPinned, Plane, Play, Share2, X } from 'lucide-react';
+import { Heart, MapPinned, Maximize2, Minimize2, Plane, Play, Share2, X } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { CountryInput, PageHeader, ProgressBar, Seg, StatCard } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
-import { WorldMap } from '@/components/map/WorldMap';
+import { WorldMap, type MapArea } from '@/components/map/WorldMap';
 import { quizUrl } from '@/lib/quiz/url';
 import { shareText } from '@/lib/share';
+import { travelAreas, travelPlaceById, travelPlaces } from '@/lib/overseas';
 import { travelIds, travelQuizIds, travelShareText, travelState, travelStats, type TravelState } from '@/lib/travel';
 
 export const BEEN_FILL = '#34c492';
@@ -24,8 +26,21 @@ export default function Travels() {
   const [mode, setMode] = useState<'been' | 'wish'>('been');
   const [shared, setShared] = useState<string | null>(null);
   const stats = useMemo(() => travelStats(atlas, travel), [atlas, travel]);
-  const been = travelIds(travel, 'been').filter((id) => atlas.byId.has(id));
-  const wish = travelIds(travel, 'wish').filter((id) => atlas.byId.has(id));
+  const places = travelPlaceById(atlas);
+  const pool = useMemo(() => travelPlaces(atlas), [atlas]);
+  const pickable = useMemo(() => new Set(pool.map((c) => c.id)), [pool]);
+  const areas = useMemo<MapArea[]>(() => travelAreas(atlas).map((a) => ({ id: a.id, geometry: a.geometry, label: name(a.country), flag: a.country.cca2, tiny: a.tiny, covers: a.covers })), [atlas, name]);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
+    window.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; };
+  }, [full]);
+  const been = travelIds(travel, 'been').filter((id) => places.has(id));
+  const wish = travelIds(travel, 'wish').filter((id) => places.has(id));
   const fills = useMemo(() => {
     const f: Record<string, string> = {};
     for (const id of travelIds(travel, 'wish')) f[id] = WISH_FILL;
@@ -34,7 +49,7 @@ export default function Travels() {
   }, [travel]);
 
   const toggle = (id: string) => {
-    if (!atlas.playable.some((c) => c.id === id)) return;
+    if (!pickable.has(id)) return;
     const cur = travelState(travel, id);
     setTravel(id, cur === mode ? 'none' : mode);
   };
@@ -45,7 +60,7 @@ export default function Travels() {
   const list = (ids: string[], s: 'been' | 'wish') => (
     <ul className="flex flex-wrap gap-2">
       {ids.map((id) => {
-        const c = atlas.byId.get(id);
+        const c = places.get(id);
         if (!c) return null;
         return (
           <li key={id} className="flex items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-1.5 pr-1 text-sm">
@@ -59,11 +74,20 @@ export default function Travels() {
     </ul>
   );
 
+  const map = <WorldMap layer="plain" fills={fills} areas={areas} onCountryClick={(id) => toggle(id)} showLabels />;
+  const legend = (
+    <>
+      <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: BEEN_FILL }} />{t('travel.been')}</span>
+      <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: WISH_FILL }} />{t('travel.wish')}</span>
+    </>
+  );
+  const search = <CountryInput pool={pool} onPick={(c) => add(c.id, mode)} placeholder={t(mode === 'been' ? 'travel.addBeen' : 'travel.addWish')} />;
+
   return (
     <div className="space-y-6">
       <PageHeader eyebrow={t('nav.progress')} title={t('travel.title')} subtitle={t('travel.subtitle')} icon={<Plane className="h-6 w-6" />} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard icon={<Plane className="h-5 w-5" />} label={t('travel.countries')} value={stats.been} sub={t('travel.ofWorld', { pct: Math.round(stats.share * 100) })} />
+        <StatCard icon={<Plane className="h-5 w-5" />} label={t('travel.countries')} value={stats.been} sub={stats.places ? t('travel.ofWorldPlaces', { pct: Math.round(stats.share * 100), n: stats.places }) : t('travel.ofWorld', { pct: Math.round(stats.share * 100) })} />
         <StatCard icon={<MapPinned className="h-5 w-5" />} label={t('travel.continents')} value={`${stats.continentCount}/6`} />
         <StatCard icon={<Heart className="h-5 w-5" />} label={t('travel.wishlist')} value={stats.wish} accent="text-warn" />
         <StatCard icon={<MapPinned className="h-5 w-5" />} label={t('travel.area')} value={tx.compact(stats.area)} sub="km²" />
@@ -72,15 +96,33 @@ export default function Travels() {
       <section className="card overflow-hidden" data-testid="travel-map">
         <div className="card-pad flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-muted">{t('travel.tapHint')}</div>
-          <Seg value={mode} onChange={setMode} options={[{ value: 'been', label: t('travel.been') }, { value: 'wish', label: t('travel.wish') }]} />
+          <div className="flex items-center gap-2">
+            <Seg value={mode} onChange={setMode} options={[{ value: 'been', label: t('travel.been') }, { value: 'wish', label: t('travel.wish') }]} />
+            <button className="btn-secondary h-9 w-9 p-0" onClick={() => setFull(true)} aria-label={t('travel.fullscreen')} title={t('travel.fullscreen')} data-testid="travel-fullscreen"><Maximize2 className="h-4 w-4" /></button>
+          </div>
         </div>
-        <div className="h-72 sm:h-[26rem]"><WorldMap layer="plain" fills={fills} onCountryClick={(id) => toggle(id)} showLabels={false} /></div>
+        <div className="h-72 sm:h-[26rem]">{!full && map}</div>
         <div className="flex flex-wrap items-center gap-4 border-t border-line px-5 py-3 text-xs text-muted">
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: BEEN_FILL }} />{t('travel.been')}</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: WISH_FILL }} />{t('travel.wish')}</span>
-          <div className="ml-auto w-full max-w-xs sm:w-72"><CountryInput onPick={(c) => add(c.id, mode)} placeholder={t(mode === 'been' ? 'travel.addBeen' : 'travel.addWish')} /></div>
+          {legend}
+          <div className="ml-auto w-full max-w-xs sm:w-72">{search}</div>
         </div>
       </section>
+      {full && createPortal(
+        <div className="fixed inset-0 z-[1000] flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label={t('travel.title')} data-testid="travel-fullscreen-view"
+          style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+          <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+            <Seg value={mode} onChange={setMode} options={[{ value: 'been', label: t('travel.been') }, { value: 'wish', label: t('travel.wish') }]} />
+            <span className="min-w-0 truncate text-xs font-semibold tabular-nums sm:text-sm">{t('travel.countShort', { n: stats.been, w: stats.wish })}</span>
+            <button className="btn-secondary ml-auto h-9 w-9 shrink-0 p-0" onClick={() => setFull(false)} aria-label={t('travel.exitFullscreen')} title={t('travel.exitFullscreen')}><Minimize2 className="h-4 w-4" /></button>
+          </div>
+          <div className="relative min-h-0 flex-1">{map}</div>
+          <div className="flex flex-wrap items-center gap-3 border-t border-line px-3 py-2 text-xs text-muted">
+            {legend}
+            <div className="w-full sm:ml-auto sm:w-72">{search}</div>
+          </div>
+        </div>,
+        document.body,
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card card-pad space-y-3">
