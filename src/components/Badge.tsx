@@ -8,26 +8,37 @@ const TIER: Record<Tier, [string, string, string]> = {
   silver: ['#c7d1da', '#7d8a96', '#f4f7fa'],
   gold: ['#e9c46a', '#a9792a', '#fff1c7'],
   platinum: ['#9fe3cf', '#2b8f72', '#e8fff7'],
+  diamond: ['#c9f3ff', '#7b5cff', '#ffffff'],
 };
+/** Diamond badges get a prismatic bezel. */
+const PRISM = ['#ffb3d9', '#b9f2ff', '#c4b5ff', '#a8ffd8', '#fff3b0', '#ffb3d9'];
 
 /** Hexagonal cartographic badge with tier-coloured bezel and compass ticks. */
 export function Badge({ achievement, unlocked, size = 72, progress = 0, animateIn = false }: { achievement: Achievement; unlocked: boolean; size?: number; progress?: number; animateIn?: boolean }) {
   const reduced = useReducedMotion();
   const [a, b, c] = TIER[achievement.tier];
   const gid = `g-${achievement.id}-${size}`;
+  const prism = unlocked && achievement.tier === 'diamond';
   const hex = 'M50 4 L90 27 L90 73 L50 96 L10 73 L10 27 Z';
   return (
     <motion.div className="relative" style={{ width: size, height: size }}
       initial={animateIn && !reduced ? { scale: 0.4, rotate: -20, opacity: 0 } : false} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}>
       <svg viewBox="0 0 100 100" width={size} height={size} className={unlocked ? 'drop-shadow-md' : ''} aria-hidden>
         <defs>
-          <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={unlocked ? a : '#cfcac0'} /><stop offset="1" stopColor={unlocked ? b : '#9c978d'} /></linearGradient>
+          <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
+            {prism ? PRISM.map((c2, i) => <stop key={i} offset={i / (PRISM.length - 1)} stopColor={c2} />)
+              : <><stop offset="0" stopColor={unlocked ? a : '#cfcac0'} /><stop offset="1" stopColor={unlocked ? b : '#9c978d'} /></>}
+          </linearGradient>
+          {prism && <clipPath id={`${gid}-c`}><path d={hex} /></clipPath>}
         </defs>
-        <path d={hex} fill={`url(#${gid})`} />
+        <path d={hex} fill={`url(#${gid})`} className={prism ? 'badge-prism' : undefined} />
         <path d="M50 12 L83 31 L83 69 L50 88 L17 69 L17 31 Z" fill={unlocked ? '#0b1b2b' : 'rgb(var(--raised))'} />
         <g stroke={unlocked ? c : '#b5b0a6'} strokeOpacity="0.5" strokeWidth="1">
           {Array.from({ length: 24 }, (_, i) => { const ang = (i * Math.PI) / 12; const r1 = i % 6 === 0 ? 27 : 30; return <line key={i} x1={50 + Math.cos(ang) * r1} y1={50 + Math.sin(ang) * r1} x2={50 + Math.cos(ang) * 32} y2={50 + Math.sin(ang) * 32} />; })}
         </g>
+        {prism && (
+          <g clipPath={`url(#${gid}-c)`}><rect className="badge-shine" x="-60" y="-20" width="26" height="140" fill="#fff" opacity="0.55" transform="rotate(20)" /></g>
+        )}
         {!unlocked && progress > 0 && (
           <circle cx="50" cy="50" r="34" fill="none" stroke={a} strokeWidth="3" strokeDasharray={`${progress * 213.6} 213.6`} transform="rotate(-90 50 50)" strokeLinecap="round" />
         )}

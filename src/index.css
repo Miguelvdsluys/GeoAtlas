@@ -105,6 +105,27 @@ body {
 /* rotating profile frames (stopped by prefers-reduced-motion below) */
 .frame-spin { animation: frame-spin 6s linear infinite; }
 @keyframes frame-spin { to { transform: rotate(360deg); } }
+.frame-spin-fast { animation: frame-spin 2.6s linear infinite; }
+.frame-spin-rev { animation: frame-spin 9s linear infinite reverse; }
+/* glowing frames pulse their own colour (--glow) */
+.frame-pulse { animation: frame-pulse 2.4s ease-in-out infinite; }
+@keyframes frame-pulse { 0%, 100% { box-shadow: 0 0 4px 0 var(--glow); } 50% { box-shadow: 0 0 16px 4px var(--glow); } }
+/* shimmering frames and banners: a wide gradient that slides */
+.frame-shimmer { background-size: 300% 300% !important; animation: shimmer 4s ease-in-out infinite; }
+.banner-drift { background-size: 250% 250% !important; animation: shimmer 14s ease-in-out infinite; }
+@keyframes shimmer { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+/* a small satellite that circles the avatar */
+.frame-orbit { animation: frame-spin 3.2s linear infinite; }
+/* twinkling stars around frames and in banners */
+.twinkle { animation: twinkle 2.2s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.1); } }
+/* diamond badges: a light sweep and a slowly turning prism */
+.badge-shine { animation: badge-shine 3.4s ease-in-out infinite; }
+@keyframes badge-shine { 0%, 55% { transform: rotate(20deg) translateX(0); } 100% { transform: rotate(20deg) translateX(190px); } }
+.badge-prism { animation: badge-prism 6s linear infinite; }
+@keyframes badge-prism { to { filter: hue-rotate(360deg); } }
+/* mythic rarity label */
+.rarity-mythic { background: linear-gradient(90deg, #ff5f9e, #ffb347, #5ee7a0, #4fb3ff, #a77bf3, #ff5f9e); background-size: 300% 100%; color: #fff; animation: shimmer 5s linear infinite; text-shadow: 0 1px 1px rgb(0 0 0 / 0.35); }
 
 @layer components {
   .card { @apply rounded-2xl border border-line/80 bg-surface shadow-card; }

@@ -36,7 +36,7 @@ import { isNative } from '@/lib/native';
 import { loadAtlas } from '@/data/atlas';
 import { sharedLook, type Look } from '@/lib/cosmetics';
 import { socialTravel, type SocialTravel } from '@/lib/travel';
-import { CHALLENGE_TTL, toStored, type Challenge, type ChallengeScore } from '@/lib/challenge';
+import { CHALLENGE_TTL, compareScores, toStored, type Challenge, type ChallengeScore } from '@/lib/challenge';
 
 async function socialServices() {
   const services = await firebaseServices();
@@ -209,15 +209,17 @@ export async function sendChallenge(to: string, names: { from: string; to: strin
     fromCorrect: s.correct, fromTotal: s.total, fromScore: s.score, fromMs: s.ms, createdAt: serverTimestamp(),
   });
 }
-/** Stores your score for a challenge you received (once). */
-export async function answerChallenge(id: string, result: ChallengeScore) {
+/** Stores your score for a challenge you received (once). Returns true when you beat the sender. */
+export async function answerChallenge(id: string, result: ChallengeScore): Promise<boolean> {
   const { db } = await context();
   const ref = doc(db, 'challenges', id);
   const cur = await getDoc(ref);
   const v = cur.data();
-  if (!v || v.toScore !== undefined) return;
+  if (!v || v.toScore !== undefined) return false;
   const s = toStored({ ...result, total: v.fromTotal });
-  await updateDoc(ref, { toCorrect: Math.min(s.correct, v.fromTotal), toTotal: v.fromTotal, toScore: s.score, toMs: s.ms, playedAt: serverTimestamp() });
+  const mine = { correct: Math.min(s.correct, v.fromTotal), total: v.fromTotal, score: s.score, ms: s.ms };
+  await updateDoc(ref, { toCorrect: mine.correct, toTotal: v.fromTotal, toScore: mine.score, toMs: mine.ms, playedAt: serverTimestamp() });
+  return compareScores(mine, { correct: v.fromCorrect, total: v.fromTotal, score: v.fromScore, ms: v.fromMs }) > 0;
 }
 export async function deleteChallenge(id: string) {
   const { db } = await context();

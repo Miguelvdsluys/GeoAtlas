@@ -207,7 +207,13 @@ export const useProgress = create<ProgressData & ProgressActions>()(
         d.xp += xp;
         return {
           puzzles, xp: s.xp + xp, activity: { ...s.activity, [day]: d }, streak: touchStreak(s.streak, day),
-          counters: { ...s.counters, 'hotcold:solved': (s.counters['hotcold:solved'] || 0) + 1 }, updatedAt: Date.now(),
+          counters: {
+            ...s.counters, 'hotcold:solved': (s.counters['hotcold:solved'] || 0) + 1,
+            // solved in at most three guesses, or with the very first guess
+            ...(cur.length < 3 ? { 'hotcold:quick': (s.counters['hotcold:quick'] || 0) + 1 } : {}),
+            ...(cur.length === 0 ? { 'hotcold:ace': (s.counters['hotcold:ace'] || 0) + 1 } : {}),
+          },
+          updatedAt: Date.now(),
         };
       }),
       addGameResult: (xp, counters = {}) => set((s) => {

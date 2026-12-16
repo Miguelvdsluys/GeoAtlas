@@ -13,12 +13,18 @@ export function checkAchievements(atlas: AtlasData): string[] {
   if (!ids.length) return [];
   useProgress.getState().unlock(ids);
   const lang = useSettings.getState().lang;
-  ids.forEach((id, i) => {
-    const a = ACHIEVEMENTS.find((x) => x.id === id)!;
+  // the rarest badges first; after three toasts one more toast tells how many others there are
+  const tiers = ['diamond', 'platinum', 'gold', 'silver', 'bronze'];
+  const list = ids.map((id) => ACHIEVEMENTS.find((x) => x.id === id)!).filter(Boolean).sort((a, b) => tiers.indexOf(a.tier) - tiers.indexOf(b.tier));
+  const shown = list.length > 4 ? list.slice(0, 3) : list;
+  shown.forEach((a, i) => {
     setTimeout(() => {
       sfx.unlock();
-      toast({ tone: 'achievement', title: translate(lang, 'ach.unlocked'), text: translate(lang, `ach.${id}.name` as never), icon: <Badge achievement={a} unlocked size={44} /> });
+      toast({ tone: 'achievement', title: translate(lang, a.tier === 'diamond' ? 'ach.unlockedDiamond' : 'ach.unlocked'), text: translate(lang, `ach.${a.id}.name` as never), icon: <Badge achievement={a} unlocked size={44} /> });
     }, 400 + i * 900);
   });
+  if (list.length > shown.length) {
+    setTimeout(() => toast({ tone: 'achievement', title: translate(lang, 'ach.unlocked'), text: translate(lang, 'ach.unlockedMore', { n: list.length - shown.length }) }), 400 + shown.length * 900);
+  }
   return ids;
 }

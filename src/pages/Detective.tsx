@@ -45,7 +45,12 @@ export default function Detective() {
     const hit = id === stop.country;
     const pts = hit ? stopPoints(stop, { clues: Math.max(START_CLUES, sp?.clues ?? START_CLUES), guesses: [...guesses, id] }) : 0;
     caseGuess(week, cur, id, hit ? stopXp(pts) : 0);
-    if (hit) { sfx.correct(); setJustSolved(cur); } else sfx.wrong();
+    if (hit) {
+      // best case score ever, for the detective badges
+      const st = useProgress.getState();
+      st.setRecord('detective:best', caseScore(dc, st.cases?.[week]));
+      sfx.correct(); setJustSolved(cur);
+    } else sfx.wrong();
   };
 
   // the trail so far on the map: solved and failed stops, joined by lines

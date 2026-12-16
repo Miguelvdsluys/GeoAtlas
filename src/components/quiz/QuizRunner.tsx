@@ -157,7 +157,8 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
       if (cfg.event && accuracy >= EVENT_PASS) st.bumpCounter(eventCounter(cfg.event));
       if (cfg.challenge) {
         const id = cfg.challenge, result = { correct, total: n, score: accuracy, ms: Date.now() - startTs };
-        void import('@/state/social').then((m) => m.answerChallenge(id, result)).catch(() => undefined);
+        void import('@/state/social').then((m) => m.answerChallenge(id, result))
+          .then((won) => { if (won) { useProgress.getState().bumpCounter('challenge:won'); checkAchievements(atlas); } }).catch(() => undefined);
       }
       if (cfg.journey) {
         const pass = { lesson: 0, locate: 0.8, capitals: 0.8, flags: 0.8, shapes: 0.7, challenge: 0.75 }[cfg.journey.split(':')[1] as 'lesson'] ?? 0.8;

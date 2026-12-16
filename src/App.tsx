@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, Link, useLocation, useNavigate } from 're
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { AtlasProvider } from '@/data/atlas';
 import { Shell } from '@/components/layout/Shell';
+import { AchievementWatcher } from '@/components/AchievementWatcher';
 import { Spinner, Toaster } from '@/components/ui';
 import { useSettings, prefersReducedMotion } from '@/state/settings';
 import { useAuth } from '@/state/auth';
@@ -135,6 +136,7 @@ export default function App() {
     <BrowserRouter>
       <NativeBridge />
       <AtlasProvider fallback={<Splash />} error={(e, retry) => <LoadError error={e} retry={retry} />}>
+        <AchievementWatcher />
         <Shell>
           <Suspense fallback={<div className="grid min-h-[50vh] place-items-center"><Spinner /></div>}>
             <Routes>
