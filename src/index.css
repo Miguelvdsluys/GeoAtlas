@@ -326,3 +326,13 @@ html.native input, html.native textarea { -webkit-user-select: text; user-select
   @apply shrink-0 whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted transition hover:border-accent/50;
 }
 .passport-tab-on { @apply border-accent bg-accent text-white; }
+
+/* World puzzle: a piece that snaps flashes green, the hint pulses, a miss shows a short label. */
+@keyframes puzzle-snap { from { opacity: 1; } to { opacity: 0; } }
+@keyframes puzzle-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+@keyframes puzzle-miss { 0% { opacity: 0; transform: translateY(6px); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.puzzle-snap { animation: puzzle-snap 0.7s ease-out forwards; pointer-events: none; }
+.puzzle-hint { animation: puzzle-pulse 0.8s ease-in-out infinite; pointer-events: none; }
+.puzzle-miss { animation: puzzle-miss 1.2s ease-out forwards; }
+[data-motion='reduce'] .puzzle-snap { animation-duration: 0.01s; }
+[data-motion='reduce'] .puzzle-hint { animation: none; opacity: 0.7; }

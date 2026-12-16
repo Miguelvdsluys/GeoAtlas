@@ -24,11 +24,11 @@ export const MODE_ICON: Record<MatchMode, LucideIcon> = {
 };
 
 /** Grid of game-mode cards to pick from when creating a match. */
-export function ModePicker({ value, onChange }: { value: MatchMode; onChange: (m: MatchMode) => void }) {
+export function ModePicker({ value, onChange, modes = MATCH_MODES }: { value: MatchMode; onChange: (m: MatchMode) => void; modes?: MatchMode[] }) {
   const { t } = useT();
   return (
     <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('multi.game')}>
-      {MATCH_MODES.map((m) => {
+      {modes.map((m) => {
         const I = MODE_ICON[m];
         const on = m === value;
         return (

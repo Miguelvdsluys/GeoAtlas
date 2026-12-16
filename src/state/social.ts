@@ -35,6 +35,7 @@ import { socialDatabase } from '@/state/socialFirebase';
 import { isNative } from '@/lib/native';
 import { loadAtlas } from '@/data/atlas';
 import { sharedLook, type Look } from '@/lib/cosmetics';
+import { socialTravel, type SocialTravel } from '@/lib/travel';
 import { CHALLENGE_TTL, toStored, type Challenge, type ChallengeScore } from '@/lib/challenge';
 
 async function socialServices() {
@@ -79,6 +80,13 @@ async function publishDetail() {
     const { db, uid } = await context();
     const atlas = await loadAtlas();
     await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'look'), { ...sharedLook(progressSnapshot(), atlas), updatedAt: serverTimestamp() });
+  } catch {
+    /* rules not published yet, or offline */
+  }
+  try {
+    const { db, uid } = await context();
+    const atlas = await loadAtlas();
+    await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'travel'), { ...socialTravel(atlas, progressSnapshot().travel), updatedAt: serverTimestamp() });
   } catch {
     /* rules not published yet, or offline */
   }
@@ -129,6 +137,7 @@ export async function stopSharing() {
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'levels')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'daily')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'look')).catch(() => undefined);
+  await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'travel')).catch(() => undefined);
 }
 /** Account deletion: removes the friend profile, shared statistics and every friendship of this user. */
 export async function deleteSocialData() {
@@ -143,6 +152,7 @@ export async function deleteSocialData() {
   const challenges = await Promise.all(['from', 'to'].map((f) => getDocs(query(collection(db, 'challenges'), where(f, '==', uid))).catch(() => null)));
   await Promise.all(challenges.flatMap((q) => q?.docs ?? []).map((d) => deleteDoc(d.ref).catch(() => undefined)));
   await Promise.all(['current', 'detail', 'levels', 'daily', 'look'].map((id) => deleteDoc(doc(db, 'socialProfiles', uid, 'stats', id))));
+  await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'travel')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid));
 }
 export async function sendFriendRequest(code: string) {
@@ -250,6 +260,7 @@ export interface SocialPerson {
   levels?: SocialLevels['levels'];
   daily?: SocialDaily['days'];
   look?: Look;
+  travel?: SocialTravel;
 }
 export function useSocialData(uid?: string) {
   const [revision, setRevision] = useState(0);
@@ -341,6 +352,8 @@ export function useSocialData(uid?: string) {
             let stopLevels: (() => void) | null = null;
             let stopDaily: (() => void) | null = null;
             let stopLook: (() => void) | null = null;
+            let stopTravel: (() => void) | null = null;
+            unsubs.push(() => stopTravel?.());
             unsubs.push(() => stopLevels?.());
             unsubs.push(() => stopDaily?.());
             unsubs.push(() => stopLook?.());
@@ -366,8 +379,10 @@ export function useSocialData(uid?: string) {
                     stopDaily = null;
                     stopLook?.();
                     stopLook = null;
+                    stopTravel?.();
+                    stopTravel = null;
                     watchingStats = false;
-                    patch(id, { stats: undefined, detail: undefined, levels: undefined, daily: undefined, look: undefined });
+                    patch(id, { stats: undefined, detail: undefined, levels: undefined, daily: undefined, look: undefined, travel: undefined });
                   } else if (status === 'accepted' && !watchingStats) {
                     watchingStats = true;
                     stopStats = onSnapshot(
@@ -410,6 +425,11 @@ export function useSocialData(uid?: string) {
                       doc(db, 'socialProfiles', id, 'stats', 'look'),
                       (stat) => patch(id, { look: stat.exists() ? (stat.data() as Look) : undefined }),
                       () => patch(id, { look: undefined }),
+                    );
+                    stopTravel = onSnapshot(
+                      doc(db, 'socialProfiles', id, 'stats', 'travel'),
+                      (stat) => patch(id, { travel: stat.exists() ? (stat.data() as SocialTravel) : undefined }),
+                      () => patch(id, { travel: undefined }),
                     );
                   }
                 },
