@@ -40,6 +40,18 @@ const player = (uid: string): MatchPlayer => ({
   joinedAt: stamp(1),
 });
 describe('live geography matches', () => {
+  it('shares tied ranks regardless of speed and prioritizes solved countries over guesses', () => {
+    const qs = makeMatchQuestions(atlas.playable, 'hot-cold', 2, 'duel');
+    const rounds = qs.map((q, index) => ({ ...round, ...q, index }));
+    const attempt = (uid: string, guesses: number[], time: number) => ({ uid, guesses, submittedAt: stamp(time) });
+    const rows = matchScoreboard(['a','b','c','d'].map(player), rounds, {
+      0: [attempt('a', [qs[0].correct], 2000), attempt('b', [42, qs[0].correct], 80000),
+        attempt('c', [42, qs[0].correct], 3000), attempt('d', [42, 43, qs[0].correct], 2500)],
+      1: ['b','c','d'].map(uid => attempt(uid, [qs[1].correct], 90000)),
+    }, 90);
+    expect(rows.map(s => [s.uid, s.rank])).toEqual([['b', 1], ['c', 1], ['d', 3], ['a', 4]]);
+    expect(roundPoints(rounds[0], attempt('a', [qs[0].correct], 91001), 90)).toBe(0);
+  });
   it.each<MatchMode>([
     'capitals',
     'flags',

@@ -23,7 +23,7 @@ describe('achievements', () => {
 
   it('spreads badges from easy to very hard', () => {
     const per = (t: string) => ACHIEVEMENTS.filter((a) => a.tier === t).length;
-    for (const t of ['bronze', 'silver', 'gold', 'platinum', 'diamond']) expect(per(t)).toBeGreaterThan(5);
+    for (const t of ['bronze', 'silver', 'gold', 'platinum', 'mythic']) expect(per(t)).toBeGreaterThan(5);
   });
 
   it('starts with nothing unlocked', () => {
@@ -41,7 +41,7 @@ describe('achievements', () => {
   });
 
   it('counts collector badges together with the badges unlocked in the same go', () => {
-    const have = Object.fromEntries(ACHIEVEMENTS.filter((a) => a.cat !== 'collector').slice(0, 24).map((a) => [a.id, 1]));
+    const have = Object.fromEntries(ACHIEVEMENTS.filter((a) => a.cat !== 'collector' && a.id !== 'party-1').slice(0, 24).map((a) => [a.id, 1]));
     const p = { ...emptyProgress(), achievements: have, counters: { 'party:played': 1 } };
     expect(newlyUnlocked(p, atlas)).toEqual(expect.arrayContaining(['party-1', 'badges-25']));
   });

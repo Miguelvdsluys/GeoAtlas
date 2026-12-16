@@ -19,7 +19,7 @@ import type { QuizConfig, RegionId } from '@/lib/quiz/types';
 import type { Country } from '@/data/types';
 import { quizUrl } from '@/lib/quiz/url';
 
-type Tab = 'session' | 'cards' | 'goals' | 'journey';
+type Tab = 'session' | 'cards' | 'goals' | 'journey' | 'hot-cold';
 const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania'];
 
 export default function Learn() {
@@ -32,11 +32,13 @@ export default function Learn() {
       <PageHeader eyebrow={t('nav.learn')} title={t('learn.title')} subtitle={t('learn.subtitle')} />
       <div className="mb-6"><Seg<Tab> value={tab} onChange={setTab} options={[
         { value: 'session', label: <span className="flex items-center gap-1.5"><Timer className="h-3.5 w-3.5" />{t('learn.tab.session')}</span> },
+        { value: 'hot-cold', label: t('hotcold.title') },
         { value: 'cards', label: <span className="flex items-center gap-1.5"><Layers className="h-3.5 w-3.5" />{t('learn.tab.cards')}</span> },
         { value: 'goals', label: <span className="flex items-center gap-1.5"><Target className="h-3.5 w-3.5" />{t('learn.tab.goals')}</span> },
         { value: 'journey', label: <span className="flex items-center gap-1.5"><MapIcon className="h-3.5 w-3.5" />{t('learn.tab.journey')}</span> },
       ]} /></div>
       {tab === 'session' && <SessionTab />}
+      {tab === 'hot-cold' && <HotColdPractice />}
       {tab === 'cards' && <FlashcardsTab initialRegion={(params.get('region') as RegionId) || 'world'} journeyStage={params.get('journey')} />}
       {tab === 'goals' && <GoalsTab />}
       {tab === 'journey' && <JourneyTab />}
@@ -45,6 +47,21 @@ export default function Learn() {
 }
 
 // ----------------------------------------------------------------------------- smart session
+function HotColdPractice() {
+  const { t } = useT();
+  const [region, setRegion] = useState<RegionId>('world');
+  const [run, setRun] = useState(false);
+  const [round, setRound] = useState(0);
+  const cfg: QuizConfig = { mode: 'hot-cold', variant: 'default', region, difficulty: 'adaptive', gameMode: 'practice', count: 5, timeLimit: 0, input: 'auto' };
+  if (run) return <QuizRunner key={round} cfg={cfg} embedded onExit={() => setRun(false)} onRestart={() => setRound((n) => n + 1)} />;
+  return <div className="card card-pad space-y-4">
+    <h2 className="h-display text-2xl">{t('hotcold.title')}</h2>
+    <p className="text-sm text-muted">{t('hc.practiceIntro')}</p>
+    <Seg value={region} onChange={setRegion} options={REGIONS.map((r) => ({ value: r, label: t(`region.${r}` as never) }))} />
+    <button className="btn-primary" onClick={() => { setRound((n) => n + 1); setRun(true); }}><Play className="h-4 w-4" />{t('setup.start')}</button>
+  </div>;
+}
+
 function SessionTab() {
   const atlas = useAtlas();
   const { t, num } = useT();

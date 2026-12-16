@@ -32,6 +32,7 @@ import {
   advanceMatch,
   submitMatchAnswer,
   publishMatchPoints,
+  submitDuelGuess, publishDuelClues,
 } from '@/state/multiplayer';
 import { loadTestAtlas } from './fixtures';
 import {
@@ -41,6 +42,7 @@ import {
   type MatchRound,
   type MatchAnswer,
   MATCH_MODES,
+  countryId, solvedAttempts,
   mapDistance,
   mapPoints,
 } from '@/lib/multiplayer';
@@ -90,6 +92,43 @@ async function lobby() {
   return code;
 }
 describe('live multiplayer API and server rules', () => {
+  it('keeps guesses private, preserves attempts and ranks a slower one-guess solve first', async () => {
+    const a = as('alice');
+    const code = await createMatch('Alice', 'hot-cold', 1, atlas.playable);
+    const b = as('bob');
+    await joinMatch(code, 'Bob');
+    await setMatchReady(code, true);
+    as('alice');
+    await advanceMatch(code, -1, 'lobby');
+    const path = `multiplayer/${code}/rounds/0`;
+    const secret = (await getDoc(doc(a, 'multiplayer', code, 'questions', '0'))).data()!;
+    const id = countryId(secret.correct);
+    const miss = id === 'NLD' ? 'BEL' : 'NLD';
+    const bob = doc(b, path, 'answers', 'bob');
+    expect((await getDoc(doc(b, path))).data()).toMatchObject({ correct: null, country: '', options: [] });
+    as('bob');
+    await submitDuelGuess(code, 0, miss);
+    await assertFails(updateDoc(bob, { clues: [{ hit: true }] }));
+    await assertFails(submitDuelGuess(code, 0, id));
+    as('alice');
+    await publishDuelClues(code, 0, [{ uid: 'bob', submittedAt: null }], atlas.byId);
+    expect((await getDoc(bob)).data()!.clues[0].hit).toBe(false);
+    as('bob');
+    await submitDuelGuess(code, 0, id);
+    await assertFails(updateDoc(bob, { guesses: [secret.correct] }));
+    as('alice');
+    await submitDuelGuess(code, 0, id);
+    await assertFails(getDoc(doc(b, path, 'answers', 'alice')));
+    await publishDuelClues(code, 0, [{ uid: 'bob', submittedAt: null }], atlas.byId);
+    as('bob');
+    await assertFails(submitDuelGuess(code, 0, 'BRA' === id ? 'DEU' : 'BRA'));
+    as('alice');
+    await advanceMatch(code, 0, 'question');
+    const answers = (await getDocs(collection(b, path, 'answers'))).docs.map(d => ({ ...d.data(), uid: d.id }) as MatchAnswer);
+    const players = (await getDocs(collection(b, 'multiplayer', code, 'players'))).docs.map(d => ({ ...d.data(), uid: d.id }) as MatchPlayer);
+    const rows = matchScoreboard(players, [(await getDoc(doc(b, path))).data() as MatchRound], { 0: answers }, 90);
+    expect(rows.map(s => [s.uid, s.rank, solvedAttempts(s)])).toEqual([['alice', 1, 1], ['bob', 2, 2]]);
+  });
   it('plays a full five-round match with two real clients, live points and a final scoreboard', async () => {
     const code = await lobby();
     let a = as('alice');

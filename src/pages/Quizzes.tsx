@@ -24,7 +24,7 @@ export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-
 const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adaptive'];
 const GAMEMODES: GameMode[] = ['normal', 'untimed', 'time-attack', 'survival', 'marathon', 'practice', 'record', 'mistakes'];
 type Mode = Exclude<QuizModeId, 'learn'>;
-const ORDER: Mode[] = ['blitz', 'find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'trivia', 'culture', 'skylines', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master', 'all-countries'];
+const ORDER: Mode[] = ['blitz', 'hot-cold', 'find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'trivia', 'culture', 'skylines', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master', 'all-countries'];
 
 export default function Quizzes() {
   const [params, setParams] = useSearchParams();

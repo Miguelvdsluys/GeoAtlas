@@ -9,8 +9,8 @@ import { eventsDone } from './events';
 import { travelStats } from './travel';
 import { LEVEL_MODES, LEVEL_COUNT } from './levels';
 
-/** Badge tiers from easy to nearly impossible; 'diamond' badges are the rarest and shine. */
-export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond';
+/** Badge tiers from easy to nearly impossible; 'mythic' badges are the rarest and shine. */
+export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'mythic';
 /** Which part of the app a badge belongs to (filter on the achievements page). */
 export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'collector';
 export interface Achievement {
@@ -62,12 +62,48 @@ const diamondWeek = (p: ProgressData) => {
 export const TOTAL_LEVEL_STARS = LEVEL_MODES.length * LEVEL_COUNT * 3;
 
 const BASE_CAT: Record<string, AchCategory> = {
+  'arena-debut': 'social', 'duel-first': 'social', 'coop-10': 'social', 'duel-10': 'social', 'arena-250': 'social', 'duel-100': 'social', 'arena-50': 'social',
+  'heat-50': 'hotcold', 'heat-250': 'hotcold', 'heat-seeker': 'hotcold', 'thermal-tracker': 'hotcold', 'absolute-zero': 'hotcold', 'daily-hunter': 'hotcold',
+  'first-stamps': 'knowledge', 'passport-complete': 'knowledge', 'streak-365': 'streak', 'streak-100': 'streak', 'daily-100': 'streak',
+  'stars-300': 'levels', 'master-of-masters': 'levels', 'boss-crown': 'bosses',
   'streak-3': 'streak', 'streak-7': 'streak', 'streak-30': 'streak', 'daily-7': 'streak',
   'european-explorer': 'knowledge', 'asian-explorer': 'knowledge', 'african-explorer': 'knowledge', 'americas-explorer': 'knowledge', 'oceania-explorer': 'knowledge',
   'flag-master': 'knowledge', 'capital-expert': 'knowledge', 'around-the-world': 'knowledge', 'passport-50': 'knowledge', 'journey-complete': 'knowledge',
 };
 
 const BASE: Achievement[] = ([
+  { id: 'arena-debut', icon: 'Swords', tier: 'bronze', check: (p) => ratio(p.counters['mp:played'] || 0, 1) },
+  { id: 'first-stamps', icon: 'Stamp', tier: 'bronze', check: (p, a) => ratio(passportCount(p, a) || 0, 5) },
+  { id: 'spark', icon: 'Zap', tier: 'bronze', check: (p) => ratio(p.records['answers:streak']?.value || 0, 10) },
+  { id: 'duel-first', icon: 'Thermometer', tier: 'silver', check: (p) => ratio(p.counters['mp:duelWins'] || 0, 1) },
+  { id: 'coop-10', icon: 'Globe2', tier: 'silver', check: (p) => ratio(p.counters['mp:coop'] || 0, 10) },
+  { id: 'heat-50', icon: 'Flame', tier: 'silver', check: (p) => ratio(p.counters['hc:solved'] || 0, 50) },
+  { id: 'perfect-10', icon: 'Target', tier: 'gold', check: (p) => ratio(p.counters['perfect'] || 0, 10) },
+  { id: 'duel-10', icon: 'Swords', tier: 'gold', check: (p) => ratio(p.counters['mp:duelWins'] || 0, 10) },
+  { id: 'pin-25', icon: 'Crosshair', tier: 'gold', check: (p) => ratio(p.counters['pin:perfect'] || 0, 25) },
+  { id: 'heat-250', icon: 'Thermometer', tier: 'platinum', check: (p) => ratio(p.counters['hc:solved'] || 0, 250) },
+  { id: 'arena-250', icon: 'Trophy', tier: 'platinum', check: (p) => ratio(p.counters['mp:played'] || 0, 250) },
+  { id: 'xp-50000', icon: 'Rocket', tier: 'platinum', check: (p) => ratio(p.xp || 0, 50000) },
+  { id: 'duel-100', icon: 'Snowflake', tier: 'mythic', check: (p) => ratio(p.counters['mp:duelWins'] || 0, 100) },
+  { id: 'perfect-500', icon: 'Crown', tier: 'mythic', check: (p) => ratio(p.counters['perfect'] || 0, 500) },
+  { id: 'streak-365', icon: 'Flame', tier: 'mythic', check: (p) => ratio(p.streak.best || 0, 365) },
+  { id: 'heat-seeker', icon: 'Thermometer', tier: 'bronze', check: (p) => ratio(p.counters['hc:solved'] || 0, 10) },
+  { id: 'thermal-tracker', icon: 'Flame', tier: 'gold', check: (p) => ratio(p.counters['hc:sharp'] || 0, 25) },
+  { id: 'absolute-zero', icon: 'Snowflake', tier: 'mythic', check: (p) => ratio(p.counters['hc:expert-round'] || 0, 10) },
+  { id: 'daily-hunter', icon: 'Search', tier: 'gold', check: (p) => ratio(p.counters['hotcold:solved'] || 0, 30) },
+  { id: 'streak-100', icon: 'Flame', tier: 'mythic', check: (p) => ratio(p.streak.best, 100) },
+  { id: 'quizzes-250', icon: 'Trophy', tier: 'gold', check: (p) => ratio(p.counters.quizzes || 0, 250) },
+  { id: 'quizzes-1000', icon: 'Crown', tier: 'mythic', check: (p) => ratio(p.counters.quizzes || 0, 1000) },
+  { id: 'perfect-100', icon: 'Target', tier: 'platinum', check: (p) => ratio(p.counters.perfect || 0, 100) },
+  { id: 'answer-streak-100', icon: 'Zap', tier: 'mythic', check: (p) => ratio(p.records['answers:streak']?.value ?? 0, 100) },
+  { id: 'daily-100', icon: 'CalendarCheck', tier: 'platinum', check: (p) => ratio(Object.keys(p.daily).length, 100) },
+  { id: 'xp-100000', icon: 'Rocket', tier: 'mythic', check: (p) => ratio(p.xp, 100000) },
+  { id: 'passport-complete', icon: 'Globe2', tier: 'mythic', check: (p, a) => ratio(passportCount(p, a), a.playable.length) },
+  { id: 'stars-300', icon: 'Star', tier: 'platinum', check: (p) => ratio(Object.values(p.levels ?? {}).reduce((n, r) => n + r.stars, 0), 300) },
+  { id: 'master-of-masters', icon: 'Crown', tier: 'mythic', check: (p) => ratio(Object.entries(p.levels ?? {}).filter(([id, r]) => id.endsWith(':10') && r.stars >= 3).length, 10) },
+  { id: 'arena-50', icon: 'Swords', tier: 'platinum', check: (p) => ratio(p.counters['mp:wins'] || 0, 50) },
+  { id: 'boss-crown', icon: 'Swords', tier: 'mythic', check: (p) => ratio(bossesDefeated(p.counters), 7) },
+  { id: 'pinpoint-100', icon: 'Crosshair', tier: 'platinum', check: (p) => ratio(p.counters['pin:perfect'] || 0, 100) },
   { id: 'first-quiz', icon: 'Sparkles', tier: 'bronze', check: (p) => ratio(p.counters.quizzes || 0, 1) },
   { id: 'perfect-round', icon: 'Target', tier: 'silver', check: (p) => ratio(p.counters.perfect || 0, 1) },
   { id: 'streak-3', icon: 'Flame', tier: 'bronze', check: (p) => ratio(p.streak.best, 3) },
@@ -98,72 +134,59 @@ const BASE: Achievement[] = ([
 /** New badges for every mode, from a first try to (nearly) impossible. */
 const MORE: Achievement[] = [
   ...group('quiz', [
-    { id: 'quizzes-250', icon: 'Trophy', tier: 'gold', check: counter('quizzes', 250) },
-    { id: 'quizzes-1000', icon: 'Trophy', tier: 'diamond', check: counter('quizzes', 1000) },
     { id: 'perfect-25', icon: 'Target', tier: 'gold', check: counter('perfect', 25) },
-    { id: 'perfect-100', icon: 'Target', tier: 'platinum', check: counter('perfect', 100) },
     { id: 'answer-streak-50', icon: 'Zap', tier: 'gold', check: record('answers:streak', 50) },
-    { id: 'answer-streak-100', icon: 'Zap', tier: 'diamond', check: record('answers:streak', 100) },
     { id: 'all-modes', icon: 'Brain', tier: 'gold', check: (p) => ratio(LEVEL_MODES.filter((m) => (p.counters[`mode:${m}`] || 0) > 0).length, LEVEL_MODES.length) },
-    { id: 'name-197', icon: 'Keyboard', tier: 'diamond', check: (p, a) => ratio(nameAllBest(p), a.playable.length) },
+    { id: 'name-197', icon: 'Keyboard', tier: 'mythic', check: (p, a) => ratio(nameAllBest(p), a.playable.length) },
     { id: 'night-owl', icon: 'Moon', tier: 'silver', check: (p) => ratio(nightQuizzes(p), 10) },
     { id: 'early-bird', icon: 'Sunrise', tier: 'silver', check: (p) => ratio(earlyQuizzes(p), 10) },
-    { id: 'xp-50000', icon: 'Star', tier: 'platinum', check: (p) => ratio(p.xp, 50000) },
-    { id: 'xp-250000', icon: 'Atom', tier: 'diamond', check: (p) => ratio(p.xp, 250000) },
+    { id: 'xp-250000', icon: 'Atom', tier: 'mythic', check: (p) => ratio(p.xp, 250000) },
   ]),
   ...group('streak', [
     { id: 'freezer', icon: 'Snowflake', tier: 'bronze', check: (p) => ratio(p.streak.frozen?.length ?? 0, 1) },
-    { id: 'streak-100', icon: 'Flame', tier: 'platinum', check: (p) => ratio(p.streak.best, 100) },
-    { id: 'streak-365', icon: 'Infinity', tier: 'diamond', check: (p) => ratio(p.streak.best, 365) },
     { id: 'daily-30', icon: 'CalendarCheck', tier: 'gold', check: (p) => ratio(Object.keys(p.daily).length, 30) },
-    { id: 'daily-100', icon: 'CalendarRange', tier: 'platinum', check: (p) => ratio(Object.keys(p.daily).length, 100) },
-    { id: 'daily-365', icon: 'CalendarRange', tier: 'diamond', check: (p) => ratio(Object.keys(p.daily).length, 365) },
+    { id: 'daily-365', icon: 'CalendarRange', tier: 'mythic', check: (p) => ratio(Object.keys(p.daily).length, 365) },
   ]),
   ...group('knowledge', [
     { id: 'shape-master', icon: 'Shapes', tier: 'platinum', check: skillAll('shape') },
     { id: 'passport-100', icon: 'Stamp', tier: 'platinum', check: (p, a) => ratio(passportCount(p, a), 100) },
-    { id: 'passport-all', icon: 'Gem', tier: 'diamond', check: (p, a) => ratio(passportCount(p, a), a.playable.length) },
   ]),
   ...group('levels', [
     { id: 'stars-100', icon: 'Star', tier: 'gold', check: (p) => ratio(levelStars(p), 100) },
     { id: 'masters-5', icon: 'Crown', tier: 'platinum', check: (p) => ratio(masters(p), 5) },
-    { id: 'stars-all', icon: 'Crown', tier: 'diamond', check: (p) => ratio(levelStars(p), TOTAL_LEVEL_STARS) },
+    { id: 'stars-all', icon: 'Crown', tier: 'mythic', check: (p) => ratio(levelStars(p), TOTAL_LEVEL_STARS) },
   ]),
   ...group('bosses', [
     { id: 'boss-first', icon: 'Swords', tier: 'bronze', check: (p) => ratio(bossesDefeated(p.counters), 1) },
     { id: 'boss-flawless', icon: 'Shield', tier: 'gold', check: (p) => (BOSSES.some((b) => (p.records[bossHeartsKey(b.id)]?.value ?? 0) >= 3) ? 1 : 0) },
-    { id: 'boss-all', icon: 'Skull', tier: 'platinum', check: (p) => ratio(bossesDefeated(p.counters), BOSSES.length) },
-    { id: 'boss-untouchable', icon: 'ShieldCheck', tier: 'diamond', secret: true, check: (p) => ratio(BOSSES.filter((b) => (p.records[bossHeartsKey(b.id)]?.value ?? 0) >= 3).length, BOSSES.length) },
+    { id: 'boss-untouchable', icon: 'ShieldCheck', tier: 'mythic', secret: true, check: (p) => ratio(BOSSES.filter((b) => (p.records[bossHeartsKey(b.id)]?.value ?? 0) >= 3).length, BOSSES.length) },
   ]),
   ...group('puzzle', [
     { id: 'puzzle-first', icon: 'Puzzle', tier: 'bronze', check: counter('puzzle:done', 1) },
     { id: 'puzzle-regions', icon: 'Puzzle', tier: 'silver', check: (p) => ratio(PUZZLE_REGIONS.filter((r) => (p.counters[`puzzle:${r}`] || 0) > 0).length, PUZZLE_REGIONS.length) },
     { id: 'puzzle-speed', icon: 'Timer', tier: 'gold', check: puzzleTime(puzzleRecordKey('europe', false), 180_000) },
     { id: 'puzzle-master', icon: 'Gem', tier: 'platinum', check: (p) => ratio(puzzleShapeStars(p), PUZZLE_REGIONS.length) },
-    { id: 'puzzle-lightning', icon: 'Zap', tier: 'diamond', secret: true, check: puzzleTime(puzzleRecordKey('africa', false), 240_000) },
+    { id: 'puzzle-lightning', icon: 'Zap', tier: 'mythic', secret: true, check: puzzleTime(puzzleRecordKey('africa', false), 240_000) },
   ]),
   ...group('detective', [
     { id: 'detective-10', icon: 'Fingerprint', tier: 'bronze', check: counter('detective:stops', 10) },
     { id: 'detective-50', icon: 'Search', tier: 'gold', check: counter('detective:stops', 50) },
     { id: 'detective-master', icon: 'Glasses', tier: 'gold', check: record('detective:best', 400) },
-    { id: 'detective-perfect', icon: 'Eye', tier: 'diamond', check: record('detective:best', 500) },
+    { id: 'detective-perfect', icon: 'Eye', tier: 'mythic', check: record('detective:best', 500) },
   ]),
   ...group('hotcold', [
     { id: 'hotcold-1', icon: 'Thermometer', tier: 'bronze', check: counter('hotcold:solved', 1) },
     { id: 'hotcold-25', icon: 'Thermometer', tier: 'silver', check: counter('hotcold:solved', 25) },
     { id: 'hotcold-quick', icon: 'Flame', tier: 'gold', check: counter('hotcold:quick', 10) },
-    { id: 'hotcold-ace', icon: 'Sparkle', tier: 'diamond', secret: true, check: counter('hotcold:ace', 1) },
+    { id: 'hotcold-ace', icon: 'Sparkle', tier: 'mythic', secret: true, check: counter('hotcold:ace', 1) },
   ]),
   ...group('party', [
     { id: 'party-1', icon: 'PartyPopper', tier: 'bronze', check: counter('party:played', 1) },
     { id: 'party-25', icon: 'Dices', tier: 'gold', check: counter('party:played', 25) },
   ]),
   ...group('social', [
-    { id: 'mp-first', icon: 'Gamepad2', tier: 'bronze', check: counter('mp:played', 1) },
     { id: 'mp-wins-10', icon: 'Medal', tier: 'gold', check: counter('mp:wins', 10) },
     { id: 'mp-podium-50', icon: 'Award', tier: 'platinum', check: counter('mp:podium', 50) },
-    { id: 'mp-wins-50', icon: 'Crown', tier: 'diamond', check: counter('mp:wins', 50) },
-    { id: 'coop-10', icon: 'Handshake', tier: 'silver', check: counter('mp:coop', 10) },
     { id: 'challenge-sent', icon: 'Swords', tier: 'bronze', check: counter('challenge:sent', 1) },
     { id: 'challenge-won-10', icon: 'Swords', tier: 'gold', check: counter('challenge:won', 10) },
   ]),
@@ -172,13 +195,13 @@ const MORE: Achievement[] = [
     { id: 'travel-25', icon: 'Luggage', tier: 'silver', check: (p, a) => ratio(travelStats(a, p.travel).been, 25) },
     { id: 'travel-50', icon: 'Ship', tier: 'gold', check: (p, a) => ratio(travelStats(a, p.travel).been, 50) },
     { id: 'travel-continents', icon: 'Earth', tier: 'platinum', check: (p, a) => ratio(travelStats(a, p.travel).continentCount, 6) },
-    { id: 'travel-100', icon: 'Satellite', tier: 'diamond', check: (p, a) => ratio(travelStats(a, p.travel).been, 100) },
+    { id: 'travel-100', icon: 'Satellite', tier: 'mythic', check: (p, a) => ratio(travelStats(a, p.travel).been, 100) },
   ]),
   ...group('league', [
     { id: 'league-silver', icon: 'Medal', tier: 'bronze', check: (p) => ratio(leagueState(p.activity).best, 1) },
     { id: 'league-gold', icon: 'Medal', tier: 'silver', check: (p) => ratio(leagueState(p.activity).best, 2) },
     { id: 'league-diamond', icon: 'Gem', tier: 'platinum', check: (p) => ratio(leagueState(p.activity).best, DIVISIONS.length - 1) },
-    { id: 'league-legend', icon: 'Gem', tier: 'diamond', check: diamondWeek },
+    { id: 'league-legend', icon: 'Gem', tier: 'mythic', check: diamondWeek },
   ]),
   ...group('events', [
     { id: 'events-1', icon: 'PartyPopper', tier: 'bronze', check: (p) => ratio(eventsDone(p.counters), 1) },
@@ -190,17 +213,19 @@ const MORE: Achievement[] = [
 /** Badges you earned, not counting the collector badges themselves. */
 const collector = (n: number) => (p: ProgressData) => ratio(ACHIEVEMENTS.filter((a) => a.cat !== 'collector' && p.achievements[a.id]).length, n);
 
-export const ACHIEVEMENTS: Achievement[] = [
+/** All badges, from the most common tier to the rarest. */
+const RARITY: Tier[] = ['bronze', 'silver', 'gold', 'platinum', 'mythic'];
+export const ACHIEVEMENTS: Achievement[] = RARITY.flatMap((tier) => [
   ...BASE,
   ...MORE,
   ...group('collector', [
     { id: 'badges-25', icon: 'BadgeCheck', tier: 'silver', check: collector(25) },
     { id: 'badges-50', icon: 'BadgeCheck', tier: 'gold', check: collector(50) },
   ]),
-];
+].filter((a) => a.tier === tier));
 // The last badge needs every other one; it is added here so it can count the full list.
 const OTHERS = ACHIEVEMENTS.length;
-ACHIEVEMENTS.push({ id: 'completionist', icon: 'Crown', tier: 'diamond', cat: 'collector', secret: true, check: (p) => ratio(ACHIEVEMENTS.filter((a) => a.id !== 'completionist' && p.achievements[a.id]).length, OTHERS) });
+ACHIEVEMENTS.push({ id: 'completionist', icon: 'Crown', tier: 'mythic', cat: 'collector', secret: true, check: (p) => ratio(ACHIEVEMENTS.filter((a) => a.id !== 'completionist' && p.achievements[a.id]).length, OTHERS) });
 
 /** Badges that are earned now but not yet unlocked (collector badges count the ones unlocked in the same go). */
 export function newlyUnlocked(p: ProgressData, atlas: AtlasData): string[] {

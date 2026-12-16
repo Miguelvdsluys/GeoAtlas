@@ -789,6 +789,13 @@ const skylines: Gen = (ctx, pool) => {
 };
 
 export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
+  'hot-cold': (ctx, pool) => {
+    const c = chooseCountry(ctx, pool, 'loc');
+    if (!c) return null;
+    return { id: nid('hotcold'), kind: 'hot-cold', skill: 'loc', items: [itemKey('loc', c.id)], target: c.id,
+      title: ctx.tx.t('hc.question'), maxGuesses: ({ beginner: 8, medium: 6, advanced: 5, expert: 4, adaptive: 6 })[ctx.cfg.difficulty],
+      explain: ctx.tx.t('hotcold.answer', { name: ctx.tx.name(c) }) };
+  },
   'find-country': findCountry, 'name-country': nameCountry, capitals, flags, silhouettes, neighbors, pinpoint, 'higher-lower': higherLower,
   landscape, physical, border, mystery, ranking, trivia, culture, skylines,
 };

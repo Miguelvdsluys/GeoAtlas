@@ -37,24 +37,29 @@ function positions(g: Geometry): Position[] {
 
 /** Distance in km from a point to a geometry (0 when inside a polygon). Uses vertices + segment sampling. */
 export function distanceToGeometry(p: [number, number], g: Geometry): number {
-  if ((g.type === 'Polygon' || g.type === 'MultiPolygon') && geoContains({ type: 'Feature', geometry: g, properties: {} }, p)) return 0;
-  if (g.type === 'Point') return distanceKm(p, g.coordinates as [number, number]);
+  return nearestPointToGeometry(p, g).km;
+}
+
+export function nearestPointToGeometry(p: [number, number], g: Geometry) {
+  if ((g.type === 'Polygon' || g.type === 'MultiPolygon') && geoContains({ type: 'Feature', geometry: g, properties: {} }, p)) return { km: 0, point: p };
+  if (g.type === 'Point') return { km: distanceKm(p, g.coordinates as [number, number]), point: g.coordinates as [number, number] };
+  let point = p;
   let best = Infinity;
   const pts = positions(g);
   for (let i = 0; i < pts.length; i++) {
     const d = distanceKm(p, pts[i] as [number, number]);
-    if (d < best) best = d;
+    if (d < best) { best = d; point = pts[i] as [number, number]; }
     // sample midpoint of segments for long edges
     if (i > 0) {
       const a = pts[i - 1], b = pts[i];
       if (Math.abs(a[0] - b[0]) < 30) {
         const m: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         const dm = distanceKm(p, m);
-        if (dm < best) best = dm;
+        if (dm < best) { best = dm; point = m; }
       }
     }
   }
-  return best;
+  return { km: best, point };
 }
 
 /** Breadth-first shortest path over land borders. Returns list of ids incl. start & end, or null. */

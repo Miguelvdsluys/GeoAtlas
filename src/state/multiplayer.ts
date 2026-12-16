@@ -15,6 +15,8 @@ import { socialDatabase } from '@/state/socialFirebase';
 import { isNative } from '@/lib/native';
 import {
   MAX_PLAYERS,
+  countryId,
+  countryKey,
   makeMatchQuestions,
   withCoopTips,
   roundPoints,
@@ -30,6 +32,7 @@ import {
   type MatchQuestion,
 } from '@/lib/multiplayer';
 import type { Country } from '@/data/types';
+import { clueFor } from '@/lib/hotcold';
 
 async function context() {
   const { app, auth } = await firebaseServices();
@@ -69,7 +72,7 @@ export async function createMatch(
   for (let attempt = 0; attempt < (codes?.length ?? 4); attempt++) {
     const code = codes?.[attempt] ?? roomCode();
     const ref = roomRef(db, code);
-    const plain = makeMatchQuestions(countries, mode, totalRounds, code);
+    const plain = makeMatchQuestions(countries, mode, totalRounds, mode === 'hot-cold' ? crypto.randomUUID() : code);
     const questions = coop ? withCoopTips(plain, code) : plain;
     try {
       await runTransaction(db, async (tx) => {
@@ -78,7 +81,7 @@ export async function createMatch(
           host: uid,
           mode,
           totalRounds,
-          seconds,
+          seconds: mode === 'hot-cold' ? 90 : seconds,
           playerCount: 1,
           status: 'lobby',
           phase: 'lobby',
@@ -320,6 +323,35 @@ export async function submitMatchAnswer(
   });
   await batch.commit();
 }
+export async function submitDuelGuess(code: string, index: number, id: string) {
+  const { db, uid } = await context();
+  const ref = doc(roomRef(db, code), 'rounds', String(index), 'answers', uid);
+  await runTransaction(db, async tx => {
+    const previous = (await tx.get(ref)).data() as MatchAnswer | undefined;
+    const guesses = previous?.guesses ?? [];
+    const key = countryKey(id);
+    if (guesses.includes(key)) return;
+    tx.set(ref, { guesses: [...guesses, key], clues: previous?.clues ?? [], submittedAt: serverTimestamp() });
+  });
+}
+
+// Only the host can read the solution. Return clues to each player on their private answer.
+export async function publishDuelClues(code: string, index: number, pending: MatchAnswer[], countries: Map<string, Country>) {
+  const { db } = await context();
+  const ref = roomRef(db, code);
+  const secret = await getDoc(doc(ref, 'questions', String(index)));
+  const target = countries.get(countryId(secret.data()!.correct))!;
+  await Promise.all(pending.map(async ({ uid }) => {
+    const answer = doc(ref, 'rounds', String(index), 'answers', uid);
+    await runTransaction(db, async tx => {
+      const { guesses, clues } = (await tx.get(answer)).data() as MatchAnswer;
+      if (!guesses || !clues || guesses.length === clues.length) return;
+      const guess = countries.get(countryId(guesses[clues.length]));
+      if (guess?.sovereign) tx.update(answer, { clues: [...clues, clueFor(guess, target)] });
+    });
+  }));
+}
+
 export async function publishMatchPoints(code: string, index: number) {
   const { db, uid } = await context();
   const ref = roomRef(db, code);

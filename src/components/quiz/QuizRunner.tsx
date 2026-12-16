@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords, Share2 } from 'lucide-react';
 import { resultText, shareText } from '@/lib/share';
+import { hotColdCounters } from '@/lib/quiz/hotcold';
 import { challengeable, challengeQuiz, newSeed } from '@/lib/challenge';
 import { EVENT_PASS, eventCounter } from '@/lib/events';
 import type { Geometry } from 'geojson';
@@ -19,6 +20,7 @@ import { QuestionView } from './Questions';
 import { checkAchievements } from './rewards';
 import { AnimatedNumber, Confetti, ProgressBar, Ring, Spinner } from '@/components/ui';
 import { levelById, levelConfig, levelScore, levelsFor, starsFor } from '@/lib/levels';
+import { GuessMap } from './GuessMap';
 import { LevelOutcomePanel, type LevelOutcome } from './LevelOutcome';
 import { FriendsDaily } from '@/components/FriendsBoard';
 import { BOSS_LIVES, PHASE_DIFFICULTY, bossById, bossDamage, bossDefeated, bossHeartsKey, bossPhase, bossWinXp, bossWinsKey } from '@/lib/bosses';
@@ -170,12 +172,14 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         if (d.q.kind === 'mystery' && d.r.correct && (d.r.points ?? 0) >= d.q.clues.length - 2) st.bumpCounter('mystery:sharp');
         if (d.q.kind !== 'map-point' && d.q.title === t('q.shapeRotated') && d.r.correct) st.bumpCounter('rotated:correct');
       }
+      // Use the supplied config: the runner's automatically generated challenge seed is fresh for this run.
+      for (const [key, count] of Object.entries(hotColdCounters(given, list))) if (count) st.bumpCounter(key, count);
     }
     const unlocked = checkAchievements(atlas);
     sfx.finish();
     setSummary({ xp: xpAnswers, bonus, newRecord: res.newRecord, prev: res.previous, unlocked, level, boss: bossResult });
     onFinished?.({ correct, total: n, accuracy, xp: xpAnswers + bonus, points, newRecord: res.newRecord });
-  }, [finished, cfg, startTs, bestStreak, atlas, onFinished, t, boss, bossHp, lives]);
+  }, [finished, cfg, given, startTs, bestStreak, atlas, onFinished, t, boss, bossHp, lives]);
 
   useEffect(() => { if (offline && done.length && !finished) finish(done); }, [offline, done, finished, finish]);
   // Timers live in their own small components (below) so the question and its map don't re-render every second.
@@ -379,6 +383,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
           ].map(([k, v]) => <div key={k} className="p-4 text-center"><div className="label">{k}</div><div className="mt-1 font-display text-2xl font-semibold">{v}</div></div>)}
         </div>
         {summary.level && cfg.level && <LevelOutcomePanel id={cfg.level} outcome={summary.level} onPlay={onRestart} />}
+        <GuessMap results={done.map(d => d.r)} />
         {summary.boss && <BossOutcome result={summary.boss} onPlay={onRestart} />}
         {cfg.daily && <div className="border-b border-line p-5"><FriendsDaily day={cfg.daily} /></div>}
         {cfg.challenge && <div className="border-b border-line p-5"><Suspense fallback={null}><ChallengeResult id={cfg.challenge} /></Suspense></div>}

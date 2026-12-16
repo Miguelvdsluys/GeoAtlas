@@ -190,9 +190,11 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['host','mode','totalRounds','seconds','playerCount','status','phase','round','coop','createdAt','updatedAt'])
         && request.resource.data.get('coop', false) is bool
         && request.resource.data.host == request.auth.uid
-        && request.resource.data.mode in ['capitals','flags','neighbors','continents','population','area','shapes','flag-pick','capital-country','currencies','domains','odd-one-out','landlocked','highest','map','mixed']
-        && request.resource.data.totalRounds in [5,10,15]
-        && request.resource.data.seconds in [10,20,30] && request.resource.data.playerCount == 1
+        && (request.resource.data.mode == 'hot-cold'
+          ? request.resource.data.totalRounds in [1,5,10,15] && request.resource.data.seconds == 90 && !request.resource.data.get('coop', false)
+          : request.resource.data.mode in ['capitals','flags','neighbors','continents','population','area','shapes','flag-pick','capital-country','currencies','domains','odd-one-out','landlocked','highest','map','mixed']
+            && request.resource.data.totalRounds in [5,10,15] && request.resource.data.seconds in [10,20,30])
+        && request.resource.data.playerCount == 1
         && request.resource.data.status == 'lobby' && request.resource.data.phase == 'lobby' && request.resource.data.round == -1
         && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
         && existsAfter(/databases/$(database)/documents/multiplayer/$(code)/players/$(request.auth.uid));
@@ -246,12 +248,17 @@ service cloud.firestore {
         allow create: if signedIn() && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.host == request.auth.uid
           && getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.status == 'lobby'
           && request.resource.data.keys().hasOnly(['kind','country','flag','prompt','options','correct','target','eliminate'])
-          && request.resource.data.kind in ['capitals','flags','neighbors','continents','population','area','shapes','flag-pick','capital-country','currencies','domains','odd-one-out','landlocked','highest','map']
+          && (getAfter(/databases/$(database)/documents/multiplayer/$(code)).data.mode == 'hot-cold'
+            ? request.resource.data.kind == 'hot-cold'
+            : request.resource.data.kind in ['capitals','flags','neighbors','continents','population','area','shapes','flag-pick','capital-country','currencies','domains','odd-one-out','landlocked','highest','map'])
           && request.resource.data.country is string && request.resource.data.flag is string
           && request.resource.data.prompt.keys().hasOnly(['nl','en'])
           && request.resource.data.prompt.nl is string && request.resource.data.prompt.en is string
           && request.resource.data.options is list && request.resource.data.correct is int
-          && (request.resource.data.kind == 'map'
+          && (request.resource.data.kind == 'hot-cold'
+            ? request.resource.data.options.size() == 0 && request.resource.data.country == '' && request.resource.data.flag == ''
+              && request.resource.data.correct >= 13330 && request.resource.data.correct <= 46655 && !('target' in request.resource.data)
+            : request.resource.data.kind == 'map'
             // map questions are answered with a pin: the secret target replaces the options
             ? request.resource.data.options.size() == 0 && request.resource.data.correct == 0 && validTarget(request.resource.data.target)
             : request.resource.data.options.size() == 4 && request.resource.data.correct >= 0 && request.resource.data.correct < 4
@@ -307,17 +314,39 @@ service cloud.firestore {
             return p > 0 ? p : 0;
           }
           allow read: if member();
-          allow create: if host() && request.resource.data.keys().hasOnly(['points','createdAt'])
+          allow create: if host() && room().mode != 'hot-cold' && request.resource.data.keys().hasOnly(['points','createdAt'])
             && request.resource.data.points is int && request.resource.data.points == earnedPoints()
             && request.resource.data.createdAt == request.time;
         }
         match /answers/{uid} {
           function round() { return get(/databases/$(database)/documents/multiplayer/$(code)/rounds/$(index)).data; }
+          function guess(previous, clues) {
+            let d = request.resource.data;
+            let g = d.guesses;
+            let last = g[g.size() - 1];
+            return d.keys().hasOnly(['guesses','clues','submittedAt']) && g is list
+              && g.size() == previous.size() + 1 && g.size() <= 6 && last is int && last >= 13330 && last <= 46655
+              && g.removeAll([last]) == previous && d.clues == clues && clues.size() == previous.size()
+              && !previous.hasAny([question().correct]) && d.submittedAt == request.time
+              && request.time >= round().startedAt && request.time <= round().startedAt + duration.value(room().seconds, 's');
+          }
+          function duelOpen() {
+            return member() && room().phase == 'question' && index == string(room().round) && round().kind == 'hot-cold';
+          }
+          function ownDuel() {
+            return request.auth.uid == uid && get(/databases/$(database)/documents/multiplayer/$(code)/players/$(uid)).data.active == true;
+          }
+          allow create: if duelOpen() && ownDuel() && guess([], []);
+          allow update: if duelOpen() && (
+            (ownDuel() && guess(resource.data.guesses, resource.data.clues))
+            || (host() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clues'])
+              && request.resource.data.clues is list && request.resource.data.clues.size() == resource.data.guesses.size()
+              && resource.data.clues.size() < resource.data.guesses.size()));
           allow get: if member() && (request.auth.uid == uid || host() || round().correct != null);
           allow list: if member() && (host() || round().correct != null);
           allow create: if member() && request.auth.uid == uid && room().status == 'playing' && room().phase == 'question'
             && index == string(room().round) && get(/databases/$(database)/documents/multiplayer/$(code)/players/$(uid)).data.active == true
-            && (round().kind == 'map'
+            && round().kind != 'hot-cold' && (round().kind == 'map'
               ? request.resource.data.keys().hasOnly(['lat','lng','submittedAt'])
                 && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
                 && request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180

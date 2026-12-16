@@ -3,7 +3,7 @@ import type { Difficulty } from '@/lib/xp';
 import type { Skill } from '@/lib/srs';
 
 export type QuizModeId =
-  | 'find-country' | 'name-country' | 'capitals' | 'flags' | 'silhouettes' | 'neighbors' | 'pinpoint' | 'higher-lower'
+  | 'hot-cold' | 'find-country' | 'name-country' | 'capitals' | 'flags' | 'silhouettes' | 'neighbors' | 'pinpoint' | 'higher-lower'
   | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines';
 export type GameMode = 'normal' | 'untimed' | 'time-attack' | 'survival' | 'marathon' | 'practice' | 'record' | 'mistakes';
 export type RegionId = 'world' | Exclude<Continent, 'antarctica' | 'other'> | 'weak' | 'custom';
@@ -76,6 +76,7 @@ export interface TypeQ extends Base {
   suggestFrom?: 'countries' | 'capitals';
 }
 export interface MapClickQ extends Base { kind: 'map-click'; target: string }
+export interface HotColdQ extends Base { kind: 'hot-cold'; target: string; maxGuesses: number }
 export interface MapPointQ extends Base {
   kind: 'map-point';
   target: { lng: number; lat: number; featureId?: string; name: string };
@@ -88,9 +89,11 @@ export interface MysteryQ extends Base { kind: 'mystery'; country: string; clues
 export interface OrderQ extends Base { kind: 'order'; ids: string[]; correct: string[]; metric: string; values: Record<string, number>; unit: string; asc: boolean }
 export interface MatchQ extends Base { kind: 'match'; pairs: { left: string; right: string; id: string }[] }
 
-export type Question = ChoiceQ | TypeQ | MapClickQ | MapPointQ | NeighborsQ | BorderQ | MysteryQ | OrderQ | MatchQ;
+export type Question = ChoiceQ | TypeQ | MapClickQ | MapPointQ | NeighborsQ | BorderQ | MysteryQ | OrderQ | MatchQ | HotColdQ;
 
 export interface AnswerResult {
+  countries?: { guesses: string[]; target: string };
+  pin?: { from: [number, number]; to: [number, number]; km: number };
   score: number; // 0..1
   correct: boolean;
   given: string;
@@ -104,6 +107,7 @@ export interface AnswerResult {
 }
 
 export const MODE_META: Record<Exclude<QuizModeId, 'learn'>, { icon: string; variants: string[]; regions: boolean; input: boolean; physical?: boolean; defaultCount: number }> = {
+  'hot-cold': { icon: 'Thermometer', variants: ['default'], regions: true, input: false, defaultCount: 5 },
   'find-country': { icon: 'MousePointerClick', variants: ['default'], regions: true, input: false, defaultCount: 10 },
   'name-country': { icon: 'MapPin', variants: ['default'], regions: true, input: true, defaultCount: 10 },
   capitals: { icon: 'Landmark', variants: ['capital-of', 'country-of', 'click', 'match'], regions: true, input: true, defaultCount: 10 },

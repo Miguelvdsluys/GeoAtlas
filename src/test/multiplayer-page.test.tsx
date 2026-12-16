@@ -31,6 +31,7 @@ vi.mock('@/state/multiplayer', () => ({
   joinMatch: mock.join,
   advanceMatch: mock.advance,
   submitMatchAnswer: mock.submit,
+  submitDuelGuess: mock.submit,
   leaveMatch: mock.leave,
   setMatchReady: vi.fn().mockResolvedValue(undefined),
   publishMatchPoints: vi.fn().mockResolvedValue(undefined),
@@ -79,6 +80,22 @@ beforeEach(() => {
   };
 });
 describe('multiplayer screens', () => {
+  it('creates a single-country duel and lets a player keep guessing after a private clue', async () => {
+    mock.data = { ...mock.data,
+      room: { host: 'bob', mode: 'hot-cold', status: 'playing', phase: 'question', seconds: 90, round: 0, totalRounds: 1 },
+      rounds: [{ index: 0, kind: 'hot-cold', correct: null, options: [], startedAt: stamp(), prompt: { nl: 'Welk land?' } }],
+      ownAnswer: { uid: 'me', guesses: [parseInt('BEL', 36)], clues: [{ km: 200, deg: 0, dir: 'N' }], submittedAt: stamp() },
+    };
+    render(ui());
+    fireEvent.click(screen.getByRole('radio', { name: /Warmer of kouder/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kamer maken' }));
+    const box = await screen.findByPlaceholderText('Gok een land…');
+    expect(mock.create).toHaveBeenCalledWith('Speler', 'hot-cold', 1, atlas.playable, undefined, 90, false);
+    expect(screen.getByText('200 km')).toBeInTheDocument();
+    fireEvent.change(box, { target: { value: 'Nederland' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(mock.submit).toHaveBeenCalledWith('ABC234', 0, 'NLD'));
+  });
   it('requires an account', () => {
     mock.user = null;
     render(ui());

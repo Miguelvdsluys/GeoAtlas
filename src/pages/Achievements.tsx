@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { checkAchievements } from '@/components/quiz/rewards';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Award, BookMarked, Crown, Check, Lock } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
@@ -13,10 +14,11 @@ import { PageHeader, Seg, ProgressBar } from '@/components/ui';
 type Tab = 'badges' | 'passport' | 'levels';
 type Show = 'all' | 'open' | 'done';
 const CATS: AchCategory[] = ['quiz', 'streak', 'knowledge', 'levels', 'bosses', 'puzzle', 'detective', 'hotcold', 'party', 'social', 'travel', 'league', 'events', 'collector'];
-const TIERS: Tier[] = ['bronze', 'silver', 'gold', 'platinum', 'diamond'];
+const TIERS: Tier[] = ['bronze', 'silver', 'gold', 'platinum', 'mythic'];
 
 export default function Achievements() {
   const atlas = useAtlas();
+  useEffect(() => { checkAchievements(atlas); }, [atlas]);
   const tx = useT();
   const { t } = tx;
   const p = useProgress();
@@ -56,7 +58,7 @@ export default function Achievements() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {!list.length && <p className="card card-pad text-sm text-muted sm:col-span-2 xl:col-span-3">{t('ach.none')}</p>}
           {list.map(({ a, progress, at }, i) => (
-            <motion.div key={a.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(0.3, i * 0.02) }} className={`card flex items-center gap-4 p-4 ${at ? (a.tier === 'diamond' ? 'ring-2 ring-[#a77bf3]/40' : '') : 'bg-raised/40'}`}>
+            <motion.div key={a.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(0.3, i * 0.02) }} className={`card flex items-center gap-4 p-4 ${at ? (a.tier === 'mythic' ? 'ring-2 ring-[#a77bf3]/40' : '') : 'bg-raised/40'}`}>
               <Badge achievement={a} unlocked={!!at} progress={progress} size={72} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="min-w-0 font-display text-lg font-semibold">{a.secret && !at ? '???' : t(`ach.${a.id}.name` as never)}</span><span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${tierClass(a.tier)}`}>{t(`tier.${a.tier}` as never)}</span></div>
@@ -72,7 +74,7 @@ export default function Achievements() {
     </div>
   );
 }
-const tierClass = (tier: string) => ({ bronze: 'bg-[#c98b5a]/20 text-[#a5683d]', silver: 'bg-[#9aa7b3]/25 text-[#5d6b78]', gold: 'bg-[#e9c46a]/25 text-[#a9792a]', platinum: 'bg-[#9fe3cf]/25 text-[#2b8f72]', diamond: 'rarity-mythic' } as Record<string, string>)[tier];
+const tierClass = (tier: string) => ({ bronze: 'bg-[#c98b5a]/20 text-[#a5683d]', silver: 'bg-[#9aa7b3]/25 text-[#5d6b78]', gold: 'bg-[#e9c46a]/25 text-[#a9792a]', platinum: 'bg-[#9fe3cf]/25 text-[#2b8f72]', mythic: 'rarity-mythic' } as Record<string, string>)[tier];
 
 function Levels() {
   const { t, num } = useT();
