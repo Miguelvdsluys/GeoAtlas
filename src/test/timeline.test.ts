@@ -21,6 +21,7 @@ describe('timeline coordinates and times', () => {
     expect(parseLatLng('geo:-33.86,151.21')).toEqual([-33.86, 151.21]);
     expect(parseLatLng('nonsense')).toBeNull();
     expect(parseLatLng('0°, 0°')).toBeNull();
+    expect(parseLatLng('37,9715°, 23,7257°')).toEqual([37.9715, 23.7257]);
     expect(parseTime('2024-03-01T10:00:00.000+01:00')).toBe(Date.parse('2024-03-01T09:00:00Z'));
     expect(parseTime('1709283600000')).toBe(1709283600000);
     expect(parseTime(1709283600)).toBe(1709283600000);
@@ -129,6 +130,61 @@ describe('Takeout zip', () => {
   });
 });
 
+describe('Google Photos Takeout', () => {
+  it('reads where and when a photo was taken from its sidecar, and nothing else', () => {
+    const pts: [number, number, number | null, boolean][] = [];
+    const f = readTimelineJson({
+      title: 'IMG_1234.jpg', description: 'secret', people: [{ name: 'Someone' }], url: 'https://photos.google.com/x',
+      creationTime: { timestamp: '1700000000' }, photoTakenTime: { timestamp: '1690000000', formatted: '22 jul 2023' },
+      geoData: { latitude: 37.9715, longitude: 23.7257, altitude: 80, latitudeSpan: 0, longitudeSpan: 0 },
+      geoDataExif: { latitude: 37.9715, longitude: 23.7257, altitude: 80 },
+    }, (a, b, t, v) => pts.push([a, b, t, v]));
+    expect(f).toBe('photos');
+    expect(pts).toEqual([[37.9715, 23.7257, 1690000000000, true]]);
+    // no location (0,0) in geoData: fall back on the camera's EXIF location; none at all: nothing
+    const more: number[][] = [];
+    readTimelineJson({ photoTakenTime: { timestamp: '1690000000' }, geoData: { latitude: 0, longitude: 0 }, geoDataExif: { latitude: 35.34, longitude: 25.13 } }, (a, b) => more.push([a, b]));
+    readTimelineJson({ photoTakenTime: { timestamp: '1690000000' }, geoData: { latitude: 0, longitude: 0 }, geoDataExif: { latitude: 0, longitude: 0 } }, (a, b) => more.push([a, b]));
+    expect(more).toEqual([[35.34, 25.13]]);
+  });
+  it('reads only the .json files from a Zip64 archive, skipping the photos', async () => {
+    const enc = new TextEncoder();
+    const files: [string, Uint8Array][] = [
+      ['Takeout/Google Foto\'s/Vakantie/IMG_1.jpg', new Uint8Array(5000).fill(255)],
+      ['Takeout/Google Foto\'s/Vakantie/IMG_1.jpg.supplemental-metadata.json', enc.encode(JSON.stringify({ photoTakenTime: { timestamp: '1690000000' }, geoData: { latitude: 37.9715, longitude: 23.7257 } }))],
+      ['Takeout/Google Foto\'s/Vakantie/metadata.json', enc.encode(JSON.stringify({ title: 'Vakantie' }))],
+    ];
+    const parts: Uint8Array[] = [], cds: Uint8Array[] = [];
+    let off = 0;
+    for (const [n, data] of files) {
+      const name = enc.encode(n);
+      const lh = new Uint8Array(30 + name.length); const lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true); lv.setUint16(26, name.length, true); lh.set(name, 30);
+      // central directory entry with every size and the offset moved to the Zip64 extra field
+      const cd = new Uint8Array(46 + name.length + 28); const cv = new DataView(cd.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint32(20, 0xffffffff, true); cv.setUint32(24, 0xffffffff, true); cv.setUint16(28, name.length, true); cv.setUint16(30, 28, true); cv.setUint32(42, 0xffffffff, true); cd.set(name, 46);
+      const x = 46 + name.length;
+      cv.setUint16(x, 1, true); cv.setUint16(x + 2, 24, true); cv.setBigUint64(x + 4, BigInt(data.length), true); cv.setBigUint64(x + 12, BigInt(data.length), true); cv.setBigUint64(x + 20, BigInt(off), true);
+      parts.push(lh, data); cds.push(cd); off += lh.length + data.length;
+    }
+    const cdLen = cds.reduce((a, c) => a + c.length, 0);
+    const z = new Uint8Array(56); const zv = new DataView(z.buffer);
+    zv.setUint32(0, 0x06064b50, true); zv.setBigUint64(32, BigInt(files.length), true); zv.setBigUint64(40, BigInt(cdLen), true); zv.setBigUint64(48, BigInt(off), true);
+    const loc = new Uint8Array(20); const locv = new DataView(loc.buffer);
+    locv.setUint32(0, 0x07064b50, true); locv.setBigUint64(8, BigInt(off + cdLen), true);
+    const end = new Uint8Array(22); const ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, 0xffff, true); ev.setUint16(10, 0xffff, true); ev.setUint32(12, 0xffffffff, true); ev.setUint32(16, 0xffffffff, true);
+    const zip = new NodeFile([...parts, ...cds, z, loc, end], 'takeout-001.zip') as unknown as File;
+    expect((await zipEntries(zip)).map((e) => e.name.split('/').pop())).toEqual(['IMG_1.jpg.supplemental-metadata.json', 'metadata.json']);
+    const pts: number[][] = [];
+    let progress = 0;
+    const formats = await readFiles([zip], (a, b) => pts.push([a, b]), (n) => { progress += n; });
+    expect(formats).toEqual(['photos']);
+    expect(pts).toEqual([[37.9715, 23.7257]]);
+    expect(progress).toBe(zip.size);
+  });
+});
+
 describe('offline geocoding', () => {
   it('finds countries, overseas places, UK countries and towns', () => {
     expect(geo.placeAt(52.3731, 4.8922)).toBe('NLD');
@@ -139,6 +195,9 @@ describe('offline geocoding', () => {
     expect(geo.countryAt(-21.115, 55.536)).toBe('REU');
     expect(geo.placeAt(-29.6, 28.2)).toBe('LSO');
     expect(geo.placeAt(45, -30)).toBeNull();
+    expect(geo.countryAt(45, -30)).toBeNull();
+    // a small Greek island beach, off the simplified coastline
+    expect(geo.countryAt(36.3932, 25.4615)).toBe('GRC');
     expect(geo.cityAt(52.37, 4.9)?.[1]).toBe('Amsterdam');
     expect(geo.cityAt(48.86, 2.35)?.[1]).toBe('Paris');
     expect(geo.cityAt(45, -30)).toBeNull();
