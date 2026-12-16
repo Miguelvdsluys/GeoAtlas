@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Flame, Star, Trophy, Target, Brain, Globe2, Landmark, Flag as FlagIcon, CalendarDays, ArrowRight, Play, Sparkles, Clock, GraduationCap, History, Medal } from 'lucide-react';
@@ -11,9 +11,10 @@ import { computeStats, lastDays, recommendQuiz, countryOfDay, factOfDay } from '
 import { levelFromXp, rankOf } from '@/lib/xp';
 import { dayKey } from '@/lib/random';
 import { dailyTheme } from '@/lib/quiz/daily';
-import { WorldMap } from '@/components/map/WorldMap';
+import { FOG, WorldMap } from '@/components/map/WorldMap';
+import { discoveryStats } from '@/lib/explore';
 import { Flag } from '@/components/map/Silhouette';
-import { AnimatedNumber, EmptyState, ProgressBar, Ring, StatCard } from '@/components/ui';
+import { AnimatedNumber, EmptyState, ProgressBar, Ring, Seg, StatCard } from '@/components/ui';
 import { MASTERY_COLORS } from '@/lib/mapUtil';
 import { quizUrl } from '@/lib/quiz/url';
 import { countryFacts } from '@/lib/facts';
@@ -26,6 +27,8 @@ export default function Dashboard() {
   const p = useProgress();
   const weeklyGoal = useSettings((s) => s.weeklyGoalXp);
   const stats = useMemo(() => computeStats(p, atlas), [p, atlas]);
+  const [mapLayer, setMapLayer] = useState<'knowledge' | 'explore'>('knowledge');
+  const discovered = useMemo(() => discoveryStats(atlas, p.items), [atlas, p.items]);
   const week = useMemo(() => lastDays(p, 7), [p]);
   const rec = useMemo(() => recommendQuiz(p, atlas), [p, atlas]);
   const today = dayKey();
@@ -106,9 +109,10 @@ export default function Dashboard() {
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 p-5 pb-3">
             <div>
-              <h2 className="h-display text-xl">{t('dash.mapTitle')}</h2>
-              <p className="text-sm text-muted">{t('dash.mapSub')}</p>
+              <h2 className="h-display text-xl">{mapLayer === 'explore' ? t('layer.explore') : t('dash.mapTitle')}</h2>
+              <p className="text-sm text-muted">{mapLayer === 'explore' ? t('explore.count', { n: discovered.discovered, total: discovered.total }) : t('dash.mapSub')}</p>
             </div>
+            <Seg value={mapLayer} onChange={setMapLayer} ariaLabel={t('dash.mapTitle')} options={[{ value: 'knowledge', label: t('dash.mapKnowledge') }, { value: 'explore', label: t('dash.mapExplore') }]} />
             <div className="flex flex-wrap gap-3 text-xs">
               {[
                 { icon: <Globe2 className="h-3.5 w-3.5" />, k: t('dash.mCountries'), v: stats.masteredCountries },
@@ -118,10 +122,12 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="h-[300px] sm:h-[380px]">
-            <WorldMap layer="knowledge" showLabels={false} onCountryClick={(id) => navigate(`/atlas?c=${id}&layer=knowledge`)} />
+            <WorldMap layer={mapLayer} showLabels={false} onCountryClick={(id) => navigate(`/atlas?c=${id}&layer=${mapLayer}`)} />
           </div>
           <div className="flex flex-wrap gap-3 border-t border-line px-5 py-3 text-[11px] text-muted">
-            {[0, 1, 2, 3, 4].map((l) => <span key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: MASTERY_COLORS[l] }} />{t(`mastery.${l}` as never)}</span>)}
+            {mapLayer === 'explore'
+              ? ([['var(--pol-1)', 'explore.discovered'], [`color-mix(in srgb, var(--pol-1) 40%, ${FOG})`, 'explore.seen'], [FOG, 'explore.fog']] as const).map(([bg, k]) => <span key={k} className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: bg }} />{t(k)}</span>)
+              : [0, 1, 2, 3, 4].map((l) => <span key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: MASTERY_COLORS[l] }} />{t(`mastery.${l}` as never)}</span>)}
           </div>
         </div>
 

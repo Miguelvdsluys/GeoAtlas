@@ -757,4 +757,12 @@ export const en: Dict = {
   "look.title.climber": "Climber",
   "look.title.diamond": "Diamond player",
   "look.req.league": "Reach division {n} in the weekly league",
+  "layer.explore": "Discovery map",
+  "layer.explore.desc": "Clear the fog by learning countries",
+  "explore.count": "{n} of {total} countries discovered",
+  "explore.discovered": "Discovered (known well)",
+  "explore.seen": "Fog is lifting (practised)",
+  "explore.fog": "Still in the fog",
+  "dash.mapKnowledge": "Knowledge",
+  "dash.mapExplore": "Discover",
 };

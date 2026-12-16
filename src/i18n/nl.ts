@@ -767,5 +767,13 @@ export const nl = {
   "look.title.climber": "Klimmer",
   "look.title.diamond": "Diamanten speler",
   "look.req.league": "Bereik divisie {n} in de weekcompetitie",
+  "layer.explore": "Ontdekkingskaart",
+  "layer.explore.desc": "Verdrijf de mist door landen te leren",
+  "explore.count": "{n} van {total} landen ontdekt",
+  "explore.discovered": "Ontdekt (goed gekend)",
+  "explore.seen": "Mist trekt op (geoefend)",
+  "explore.fog": "Nog in de mist",
+  "dash.mapKnowledge": "Kennis",
+  "dash.mapExplore": "Ontdekken",
 };
 export type Dict = Record<keyof typeof nl, string>;
