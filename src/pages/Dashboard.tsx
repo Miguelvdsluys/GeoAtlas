@@ -6,6 +6,7 @@ import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress, liveStreak } from '@/state/progress';
 import { LeagueCard } from '@/components/League';
+import { EventBanner } from '@/components/EventBanner';
 import { useSettings } from '@/state/settings';
 import { computeStats, lastDays, recommendQuiz, countryOfDay, factOfDay } from '@/lib/stats';
 import { levelFromXp, rankOf } from '@/lib/xp';
@@ -52,6 +53,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      <EventBanner day={today} />
       {/* daily challenge, prominent until it is done today */}
       {!daily && (
         <section className="card relative overflow-hidden border-sand/40 bg-sand/10 p-5 sm:p-6" aria-label={t('nav.daily')}>

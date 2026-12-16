@@ -26,7 +26,7 @@ const NO_CHALLENGE_MODES = new Set(['learn', 'all-countries', 'blitz']);
 
 /** Only quizzes with a fixed set of questions that does not depend on your own progress can be replayed fairly. */
 export function challengeable(cfg: QuizConfig): boolean {
-  return !cfg.daily && !cfg.journey && !cfg.challenge && !NO_CHALLENGE_MODES.has(cfg.mode)
+  return !cfg.daily && !cfg.journey && !cfg.challenge && !cfg.event && !NO_CHALLENGE_MODES.has(cfg.mode)
     && ['normal', 'untimed', 'record'].includes(cfg.gameMode)
     && cfg.difficulty !== 'adaptive' && cfg.region !== 'weak' && !cfg.focusIds?.length && cfg.count > 0 && cfg.count <= 50;
 }

@@ -25,6 +25,8 @@ export interface QuizConfig {
   level?: string; // level id (`${mode}:${n}`), see lib/levels
   /** id of the friend challenge this quiz answers (lib/challenge) */
   challenge?: string;
+  /** theme event this quiz belongs to (`${id}:${year}`, lib/events) */
+  event?: string;
   /** Only the N best-known countries of the region (used by levels to grow from easy to hard). */
   poolSize?: number;
   /** preset item ids for "practise these" flows */

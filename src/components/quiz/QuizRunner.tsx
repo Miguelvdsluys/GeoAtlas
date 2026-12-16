@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords, Share2 } from 'lucide-react';
 import { resultText, shareText } from '@/lib/share';
 import { challengeable, challengeQuiz, newSeed } from '@/lib/challenge';
+import { EVENT_PASS, eventCounter } from '@/lib/events';
 import type { Geometry } from 'geojson';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useAtlas, usePhysical } from '@/data/atlas';
@@ -135,6 +136,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         const stored = st.setLevel(cfg.level, score, ms);
         level = { score, stars: starsFor(score), prevStars, best: stored.best, correct, total, ms, bestMs: stored.ms };
       }
+      if (cfg.event && accuracy >= EVENT_PASS) st.bumpCounter(eventCounter(cfg.event));
       if (cfg.challenge) {
         const id = cfg.challenge, result = { correct, total: n, score: accuracy, ms: Date.now() - startTs };
         void import('@/state/social').then((m) => m.answerChallenge(id, result)).catch(() => undefined);
@@ -324,7 +326,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
               <div><div className="font-display text-3xl font-semibold"><AnimatedNumber value={acc * 100} format={(v) => `${Math.round(v)}%`} /></div><div className="text-[10px] font-bold uppercase tracking-widest text-white/60">{t('quiz.accuracy')}</div></div>
             </Ring>
             <div className="flex-1 text-center sm:text-left">
-              <div className="label text-white/60">{cfg.daily ? t('nav.daily') : t(`mode.${cfg.mode}.name` as never)}{cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}</div>
+              <div className="label text-white/60">{cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}{cfg.daily ? t('nav.daily') : t(`mode.${cfg.mode}.name` as never)}{cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}</div>
               <h2 className="h-display mt-1 text-3xl">{t(`result.${grade}` as never)}</h2>
               {summary.newRecord && <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sand/20 px-3 py-1 text-sm font-bold text-sand"><Trophy className="h-4 w-4" />{t('quiz.newRecord')}</div>}
             </div>

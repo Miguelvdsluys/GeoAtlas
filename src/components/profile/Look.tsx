@@ -38,6 +38,7 @@ export const BANNER_STYLE: Record<string, { bg: string; topo?: boolean }> = {
   arena: { bg: 'radial-gradient(circle at 50% 120%, #ff7a59 0, transparent 55%), linear-gradient(135deg, #1b1240, #3d348b 60%, #6b3fa0)' },
   gold: { bg: 'linear-gradient(135deg, #2e2006, #a9792a 45%, #f4d06f 65%, #a9792a)' },
   topo: { bg: 'linear-gradient(135deg, #0b1b2b, #173b4f)', topo: true },
+  festival: { bg: 'radial-gradient(circle at 20% 30%, #ffd166 0 6%, transparent 7%), radial-gradient(circle at 75% 60%, #ef476f 0 5%, transparent 6%), radial-gradient(circle at 50% 20%, #06d6a0 0 4%, transparent 5%), linear-gradient(135deg, #1b1240, #7b2cbf 60%, #ef476f)' },
 };
 
 export const RARITY_CLASS: Record<Rarity, string> = {
