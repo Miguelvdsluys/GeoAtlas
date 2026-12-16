@@ -6,7 +6,7 @@ import { touchStreak, liveStreak as streakLive, type Streak } from '@/lib/streak
 import type { Difficulty } from '@/lib/xp';
 import { mergeLevels, nextLevelResult, type LevelResult } from '@/lib/levels';
 import type { Look } from '@/lib/cosmetics';
-import { mergeTravel, setTravel as withTravel, type Travel, type TravelState } from '@/lib/travel';
+import { applyImport, mergeCities, mergeTravel, setTravel as withTravel, stripTravelDetails, type Travel, type TravelCities, type TravelImport, type TravelState } from '@/lib/travel';
 import { START_CLUES, mergeCases, type CaseProgress } from '@/lib/detective';
 
 export interface QuizMistake { key: string; prompt: string; given: string; expected: string }
@@ -58,6 +58,8 @@ export interface ProgressData {
   puzzles?: Record<string, string[]>;
   /** Countries you really visited or want to visit (lib/travel). */
   travel?: Travel;
+  /** Towns you visited (lib/travel, Google Maps Timeline import). Private, never shared with friends. */
+  cities?: TravelCities;
   /** Detective cases per week (Monday), see lib/detective. */
   cases?: Record<string, CaseProgress>;
   session: LearnSession | null;
@@ -88,6 +90,12 @@ export interface ProgressActions {
   /** XP and counters from a game outside the quizzes (world puzzle); counts as activity for the streak. */
   addGameResult: (xp: number, counters?: Record<string, number>) => void;
   setTravel: (id: string, s: TravelState) => void;
+  /** Adds the countries and towns chosen in a Google Maps Timeline import. */
+  importTravel: (imp: TravelImport) => void;
+  /** Removes a town from your travels. */
+  removeCity: (id: string) => void;
+  /** Forgets the day counts and years from Timeline imports (keeps the places). */
+  clearTravelDetails: () => void;
   /** Opens one more clue at a stop of the detective case. */
   caseClue: (week: string, stop: number, max: number) => void;
   /** A guess at a stop of the detective case; `xp` > 0 when it solved the stop. */
@@ -102,6 +110,10 @@ export const emptyProgress = (): ProgressData => ({
   version: 1, xp: 0, items: {}, quizzes: [], activity: {}, streak: { current: 0, best: 0, lastDay: null }, records: {}, daily: {},
   achievements: {}, mistakes: [], goals: [], journey: {}, levels: {}, session: null, counters: {}, updatedAt: 0,
 });
+
+/** Optional parts that `replace` and `reset` must clear too (zustand merges state, so a missing key would survive,
+ * and the next account on the device would see the previous one's travels). */
+const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, cases: undefined };
 
 const emptyDay = (): DayActivity => ({ xp: 0, answers: 0, correct: 0, ms: 0, quizzes: 0, minutes: 0 });
 
@@ -207,6 +219,9 @@ export const useProgress = create<ProgressData & ProgressActions>()(
         return { xp: s.xp + xp, activity: { ...s.activity, [today]: d }, streak: touchStreak(s.streak, today), counters: c, updatedAt: Date.now() };
       }),
       setTravel: (id, st) => set((s) => ({ travel: withTravel(s.travel, id, st), updatedAt: Date.now() })),
+      importTravel: (imp) => set((s) => ({ ...applyImport(s.travel, s.cities, imp), updatedAt: Date.now() })),
+      removeCity: (id) => set((s) => (s.cities?.[id] ? { cities: { ...s.cities, [id]: { ...s.cities[id], s: 'none', ts: Date.now(), d: undefined, y0: undefined, y1: undefined } }, updatedAt: Date.now() } : {})),
+      clearTravelDetails: () => set((s) => ({ ...stripTravelDetails(s.travel, s.cities), updatedAt: Date.now() })),
       caseClue: (week, stop, max) => set((s) => {
         const cur = s.cases?.[week] ?? { stops: [] };
         const stops = cur.stops.slice();
@@ -235,8 +250,8 @@ export const useProgress = create<ProgressData & ProgressActions>()(
         return { activity: { ...s.activity, [today]: d } };
       }),
       clearMistake: (key) => set((s) => ({ mistakes: s.mistakes.filter((m) => m.key !== key) })),
-      replace: (data) => set({ ...emptyProgress(), ...data }),
-      reset: () => set({ ...emptyProgress(), updatedAt: Date.now() }),
+      replace: (data) => set({ ...emptyProgress(), ...OPTIONAL_CLEARED, ...data }),
+      reset: () => set({ ...emptyProgress(), ...OPTIONAL_CLEARED, updatedAt: Date.now() }),
     }),
     { name: 'geoatlas-progress', version: 1 },
   ),
@@ -244,11 +259,11 @@ export const useProgress = create<ProgressData & ProgressActions>()(
 
 export function progressSnapshot(): ProgressData {
   const s = useProgress.getState();
-  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, matches, puzzles, travel, cases, session, counters, updatedAt } = s;
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, matches, puzzles, travel, cities, cases, session, counters, updatedAt } = s;
   return {
     version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(look ? { look } : {}),
     ...(matches?.length ? { matches } : {}), ...(puzzles && Object.keys(puzzles).length ? { puzzles } : {}),
-    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), session, counters, updatedAt,
+    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), session, counters, updatedAt,
   };
 }
 
@@ -294,6 +309,7 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     ...(a.matches?.length || b.matches?.length ? { matches: [...new Map([...(a.matches ?? []), ...(b.matches ?? [])].map((m) => [m.code, m])).values()].sort((x, y) => y.ts - x.ts).slice(0, 30) } : {}),
     ...(a.puzzles || b.puzzles ? { puzzles: mergePuzzles(a.puzzles ?? {}, b.puzzles ?? {}) } : {}),
     ...(a.travel || b.travel ? { travel: mergeTravel(a.travel, b.travel) } : {}),
+    ...(a.cities || b.cities ? { cities: mergeCities(a.cities, b.cities) } : {}),
     ...(a.cases || b.cases ? { cases: mergeCases(a.cases, b.cases) } : {}),
     session: a.session ?? b.session,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),

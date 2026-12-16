@@ -194,6 +194,8 @@ body {
 .worldmap .target-dot { fill: #d9843a; stroke: #fff; stroke-width: 1.5; }
 .worldmap .dot { stroke: #fff; stroke-width: 1.4; fill: rgb(var(--ocean)); }
 .worldmap .dot-capital { fill: #0b1b2b; }
+/* visited towns in Mijn reizen (Google Maps Timeline import) */
+.worldmap .dot-visit { fill: #0f766e; stroke-width: 1; }
 [data-theme='dark'] .worldmap .dot-capital { fill: #e9d8b4; stroke: #0b1b2b; }
 @keyframes ring { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
 
