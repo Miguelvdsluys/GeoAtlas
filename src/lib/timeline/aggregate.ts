@@ -77,7 +77,7 @@ export class Aggregator {
     };
     for (const c of this.cells.values()) {
       const city = geo.cityAt(c.lat, c.lng);
-      const country = geo.placeAt(c.lat, c.lng) ?? (city ? geo.cityCountry(city) : null);
+      const country = geo.placeAt(c.lat, c.lng) ?? (city ? geo.cityCountry(city) : geo.nearbyCountry(c.lat, c.lng));
       if (country) {
         let a = countries.get(country);
         if (!a) { a = { days: new Map(), undatedVisit: false }; countries.set(country, a); }

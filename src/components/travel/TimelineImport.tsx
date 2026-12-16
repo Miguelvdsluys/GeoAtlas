@@ -1,5 +1,5 @@
 /**
- * Import of a Google Maps Timeline export into "Mijn reizen". The file is read and geocoded in a Web Worker on the
+ * Import of a Google Maps Timeline export or a Google Photos Takeout into "Mijn reizen". The file is read and geocoded in a Web Worker on the
  * device (src/lib/timeline); only a summary of countries and towns comes back, which the user reviews before anything
  * is stored. See docs/TIMELINE_IMPORT.md for the privacy design.
  */
@@ -22,8 +22,8 @@ type Phase =
   | { k: 'review'; summary: ImportSummary }
   | { k: 'error'; code: string };
 
-const ERRORS: Record<string, 'tl.errorEmpty' | 'tl.errorJson' | 'tl.errorBig' | 'tl.errorZip' | 'tl.errorData'> = {
-  empty: 'tl.errorEmpty', json: 'tl.errorJson', tooBig: 'tl.errorBig', zip: 'tl.errorZip', data: 'tl.errorData',
+const ERRORS: Record<string, 'tl.errorEmpty' | 'tl.errorJson' | 'tl.errorBig' | 'tl.errorZip' | 'tl.errorData' | 'tl.errorTgz'> = {
+  tgz: 'tl.errorTgz', empty: 'tl.errorEmpty', json: 'tl.errorJson', tooBig: 'tl.errorBig', zip: 'tl.errorZip', data: 'tl.errorData',
 };
 
 export function TimelineImport({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -123,10 +123,11 @@ export function TimelineImport({ open, onClose }: { open: boolean; onClose: () =
             <ul className="mt-2 space-y-2 text-muted">
               <li>{t('tl.howAndroid')}</li>
               <li>{t('tl.howIos')}</li>
+              <li>{t('tl.howPhotos')}</li>
               <li>{t('tl.howTakeout')}</li>
             </ul>
           </details>
-          <input ref={input} type="file" multiple accept=".json,.zip,application/json,application/zip" className="hidden" data-testid="timeline-file"
+          <input ref={input} type="file" multiple accept=".json,.zip,.tgz,.gz,application/json,application/zip,application/gzip" className="hidden" data-testid="timeline-file"
             onChange={(e) => void start([...(e.target.files ?? [])])} />
           <button className="btn-primary w-full sm:w-auto" onClick={() => input.current?.click()}><FileUp className="h-4 w-4" />{t('tl.pick')}</button>
         </div>

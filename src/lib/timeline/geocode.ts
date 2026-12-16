@@ -138,12 +138,29 @@ export class Geocoder {
     return best;
   }
 
+  /** Country of the nearest town within `km`, for points just off the simplified coastline (beaches, boats,
+   * small islands). */
+  nearbyCountry(lat: number, lng: number, km = 40): string | null {
+    let best: CityRow | null = null, bestD = km;
+    const cos = Math.max(0.05, Math.cos((lat * Math.PI) / 180));
+    const by = Math.floor(lat / CG), bx = Math.floor(lng / CG);
+    const ry = Math.ceil(km / 111.2 / CG), rx = Math.min(40, Math.ceil(km / 111.2 / cos / CG));
+    for (let dy = -ry; dy <= ry; dy++) for (let dx = -rx; dx <= rx; dx++) {
+      for (const c of this.cityGrid.get(`${by + dy},${bx + dx}`) ?? []) {
+        const ky = (c[3] - lat) * 111.2, kx = (c[4] - lng) * 111.2 * cos;
+        const d = Math.sqrt(ky * ky + kx * kx);
+        if (d < bestD) { bestD = d; best = c; }
+      }
+    }
+    return best ? this.cityCountry(best) : null;
+  }
+
   /** Country of a point; near the coast (simplified shapes) falls back on a nearby town's country. */
   countryAt(lat: number, lng: number): string | null {
     const p = this.placeAt(lat, lng);
     if (p) return p;
     const c = this.cityAt(lat, lng);
-    return c ? this.cityCountry(c) : null;
+    return c ? this.cityCountry(c) : this.nearbyCountry(lat, lng);
   }
 
   /** Country of a town: from the shapes at its centre, else from its ISO code. */

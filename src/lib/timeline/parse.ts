@@ -16,7 +16,7 @@
 /** A point from the export. `visit` marks a stop at a place (not a point on a route). Time in ms since 1970, or null. */
 export type Emit = (lat: number, lng: number, time: number | null, visit: boolean) => void;
 
-export type TimelineFormat = 'device' | 'device-array' | 'semantic' | 'records' | 'unknown';
+export type TimelineFormat = 'device' | 'device-array' | 'semantic' | 'records' | 'photos' | 'unknown';
 
 const valid = (lat: number, lng: number) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
 
@@ -63,10 +63,24 @@ export function detectFormat(json: unknown): TimelineFormat {
     if (Array.isArray(o.semanticSegments) || Array.isArray(o.rawSignals)) return 'device';
     if (Array.isArray(o.timelineObjects)) return 'semantic';
     if (Array.isArray(o.locations)) return 'records';
+    if (isPhotoMeta(o)) return 'photos';
     return 'unknown';
   }
   if (Array.isArray(json) && json.some((s) => { const x = obj(s); return !!x && ('visit' in x || 'activity' in x || 'timelinePath' in x); })) return 'device-array';
   return 'unknown';
+}
+
+/** A Google Photos sidecar from Takeout (IMG_1234.jpg.json / .supplemental-metadata.json). */
+const isPhotoMeta = (o: Obj) => !!(obj(o.geoData) || obj(o.geoDataExif)) && !!(obj(o.photoTakenTime) || obj(o.creationTime));
+
+/**
+ * Where and when a photo was taken. Only the place (geoData, else the camera's own geoDataExif) and the time are
+ * used; title, description, people, album and link are ignored. A photo counts as a stop: you were there.
+ */
+function photoPoint(o: Obj, emit: Emit) {
+  const g = obj(o.geoData), x = obj(o.geoDataExif);
+  const ll = (g && fromDeg(g.latitude, g.longitude)) ?? (x && fromDeg(x.latitude, x.longitude));
+  if (ll) emit(ll[0], ll[1], parseTime(obj(o.photoTakenTime)?.timestamp) ?? parseTime(obj(o.creationTime)?.timestamp), true);
 }
 
 /** Left out on purpose: home/work (userLocationProfile), Wi-Fi scans and the alternative guesses of a visit. */
@@ -89,6 +103,7 @@ function walk(node: unknown, ctx: Ctx, emit: Emit, key: string, depth: number) {
   if (Array.isArray(node)) { for (const x of node) walk(x, ctx, emit, key, depth + 1); return; }
   const o = obj(node);
   if (!o) return;
+  if (isPhotoMeta(o)) { photoPoint(o, emit); return; }
   const dur = obj(o.duration);
   let t0 = firstTime(o, START_KEYS) ?? firstTime(dur, START_KEYS);
   const t1 = firstTime(o, END_KEYS) ?? firstTime(dur, END_KEYS);
