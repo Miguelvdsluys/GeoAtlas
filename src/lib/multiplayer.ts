@@ -44,6 +44,8 @@ export interface MatchQuestion {
   correct: number;
   /** Map questions only; kept secret until the round is revealed. */
   target?: MapTarget;
+  /** Co-op matches only: the three wrong options; every player gets one of them as a private tip. */
+  eliminate?: number[];
 }
 export interface ServerTime {
   toMillis(): number;
@@ -57,6 +59,8 @@ export interface MatchRoom {
   status: 'lobby' | 'playing' | 'finished' | 'closed';
   phase: 'lobby' | 'question' | 'review' | 'finished' | 'closed';
   round: number;
+  /** Co-op match: all players form one team and play for a team medal. */
+  coop?: boolean;
   createdAt: ServerTime | null;
   updatedAt: ServerTime | null;
 }
@@ -487,3 +491,37 @@ export const questionText = (
   question: MatchQuestion | MatchRound,
   lang: Lang,
 ) => question.prompt[lang];
+
+/** Co-op: adds the wrong options of every choice question in a shuffled order (one tip per player). */
+export function withCoopTips(questions: MatchQuestion[], seed: string): MatchQuestion[] {
+  return questions.map((q, i) =>
+    q.kind === 'map' ? q : { ...q, eliminate: shuffle([0, 1, 2, 3].filter((o) => o !== q.correct), seeded(`coop:${seed}:${i}`)) },
+  );
+}
+
+/** Co-op: the option this player may cross out (every player a different one, as far as there are tips). */
+export function coopTip(round: Pick<MatchRound, 'eliminate'>, players: Pick<MatchPlayer, 'uid'>[], uid: string): number | null {
+  const tips = round.eliminate;
+  if (!tips?.length) return null;
+  const order = players.map((p) => p.uid).sort();
+  const i = order.indexOf(uid);
+  return i < 0 ? null : tips[i % tips.length];
+}
+
+export type CoopMedal = 'gold' | 'silver' | 'bronze' | 'none';
+export interface CoopResult { total: number; perAnswer: number; medal: CoopMedal; perfect: number }
+
+/**
+ * Co-op result: the team's points together, the average per possible answer (rounds × players) and the medal it
+ * earns, plus the rounds that every active player got right.
+ */
+export function coopResult(scores: MatchScore[], rounds: number, livePoints: Record<number, Record<string, number>> = {}): CoopResult {
+  const team = scores.filter((s) => s.active || s.answered > 0);
+  const total = team.reduce((a, s) => a + s.score, 0);
+  const slots = Math.max(1, rounds * Math.max(1, team.length));
+  const perAnswer = Math.round(total / slots);
+  const medal: CoopMedal = perAnswer >= 1000 ? 'gold' : perAnswer >= 700 ? 'silver' : perAnswer >= 400 ? 'bronze' : 'none';
+  let perfect = 0;
+  for (const pts of Object.values(livePoints)) if (team.length && team.every((s) => (pts[s.uid] ?? 0) > 0)) perfect++;
+  return { total, perAnswer, medal, perfect };
+}

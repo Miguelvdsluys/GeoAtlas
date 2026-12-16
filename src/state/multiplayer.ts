@@ -16,6 +16,7 @@ import { isNative } from '@/lib/native';
 import {
   MAX_PLAYERS,
   makeMatchQuestions,
+  withCoopTips,
   roundPoints,
   parseRoomCode,
   roomCode,
@@ -61,13 +62,15 @@ export async function createMatch(
   countries: Country[],
   codes?: string[],
   seconds = 20,
+  coop = false,
 ): Promise<string> {
   const { db, uid } = await context();
   const n = playerName(name);
   for (let attempt = 0; attempt < (codes?.length ?? 4); attempt++) {
     const code = codes?.[attempt] ?? roomCode();
     const ref = roomRef(db, code);
-    const questions = makeMatchQuestions(countries, mode, totalRounds, code);
+    const plain = makeMatchQuestions(countries, mode, totalRounds, code);
+    const questions = coop ? withCoopTips(plain, code) : plain;
     try {
       await runTransaction(db, async (tx) => {
         if ((await tx.get(ref)).exists()) throw new Error('room-code-taken');
@@ -80,6 +83,7 @@ export async function createMatch(
           status: 'lobby',
           phase: 'lobby',
           round: -1,
+          ...(coop ? { coop: true } : {}),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -127,7 +131,7 @@ export async function startRematch(
         break; // taken by an unrelated room: try the next code
       }
       try {
-        return await createMatch(name, room.mode, room.totalRounds, countries, [next], room.seconds);
+        return await createMatch(name, room.mode, room.totalRounds, countries, [next], room.seconds, !!room.coop);
       } catch (e) {
         if ((e as Error).message !== 'room-code-taken') throw e; // someone else just created it: look again
       }

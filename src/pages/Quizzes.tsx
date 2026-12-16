@@ -17,6 +17,8 @@ import { configFromParams, quizUrl } from '@/lib/quiz/url';
 export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
 import { levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds } from '@/lib/levels';
+import { BossList } from '@/components/quiz/Boss';
+import { GamesRow } from '@/components/GamesRow';
 
 export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania', 'weak', 'custom'];
 const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adaptive'];
@@ -55,6 +57,8 @@ export default function Quizzes() {
   return (
     <div>
       <PageHeader eyebrow={t('nav.quizzes')} title={t('quizzes.title')} subtitle={t('quizzes.subtitle')} />
+      <GamesRow />
+      <BossList onStart={start} />
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
         {ORDER.map((m, i) => {
           const best = Object.entries(records).filter(([k]) => k.startsWith(`quiz:${m}:`) || (m === 'all-countries' && k.startsWith('all:'))).reduce((a, [, v]) => Math.max(a, v.value), 0);

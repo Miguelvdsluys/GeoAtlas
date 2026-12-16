@@ -259,6 +259,42 @@ describe('live multiplayer API and server rules', () => {
     await expect(createMatch('Alice', 'flags', 5, atlas.playable, undefined, 30)).resolves.toBeTruthy();
     await expect(createMatch('Alice', 'flags', 5, atlas.playable, undefined, 15)).rejects.toMatchObject({ code: 'permission-denied' });
   });
+  it('plays a co-op match: tips are the three wrong options, only in co-op rooms, and reach every player', async () => {
+    as('alice');
+    const code = await createMatch('Alice', 'capitals', 5, atlas.playable, undefined, 20, true);
+    let a = as('alice');
+    expect((await getDoc(doc(a, 'multiplayer', code))).data()!.coop).toBe(true);
+    const q0 = (await getDoc(doc(a, 'multiplayer', code, 'questions', '0'))).data()!;
+    expect(q0.eliminate).toHaveLength(3);
+    expect(q0.eliminate).not.toContain(q0.correct);
+    as('bob');
+    await joinMatch(code, 'Bob');
+    await setMatchReady(code, true);
+    a = as('alice');
+    await advanceMatch(code, -1, 'lobby');
+    const b = as('bob');
+    const round = (await getDoc(doc(b, 'multiplayer', code, 'rounds', '0'))).data()!;
+    expect(round.eliminate).toEqual(q0.eliminate);
+    expect(round.correct).toBeNull();
+    // a tip that points at the right answer, or tips in a normal room, are refused
+    a = as('alice');
+    await assertFails(setDoc(doc(a, 'multiplayer', 'QQQQQQ'), {
+      host: 'alice', mode: 'flags', totalRounds: 5, seconds: 20, playerCount: 1, status: 'lobby', phase: 'lobby', round: -1, coop: 'yes',
+      createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+    }));
+    const plain = await createMatch('Alice', 'flags', 5, atlas.playable);
+    const pq = (await getDoc(doc(a, 'multiplayer', plain, 'questions', '0'))).data()!;
+    expect(pq.eliminate).toBeUndefined();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'multiplayer', 'COOP22'), { host: 'alice', mode: 'flags', totalRounds: 5, seconds: 20, playerCount: 1, status: 'lobby', phase: 'lobby', round: -1, coop: true });
+    });
+    const wrong = [0, 1, 2, 3].filter((o) => o !== pq.correct);
+    const base = { kind: pq.kind, country: pq.country, flag: pq.flag, prompt: pq.prompt, options: pq.options, correct: pq.correct };
+    await assertFails(setDoc(doc(a, 'multiplayer', plain, 'questions', '9'), { ...base, eliminate: wrong }));
+    await assertFails(setDoc(doc(a, 'multiplayer', 'COOP22', 'questions', '9'), { ...base, eliminate: [pq.correct, ...wrong.slice(0, 2)] }));
+    await assertFails(setDoc(doc(a, 'multiplayer', 'COOP22', 'questions', '9'), { ...base, eliminate: [wrong[0], wrong[0], wrong[1]] }));
+    await setDoc(doc(a, 'multiplayer', 'COOP22', 'questions', '9'), { ...base, eliminate: wrong });
+  });
   it('restricts host controls and hides questions, answers and private progress from outsiders', async () => {
     const code = await lobby();
     as('alice');

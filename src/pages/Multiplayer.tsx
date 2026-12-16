@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Share2,
   Trophy,
+  Users,
 } from 'lucide-react';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useAtlas } from '@/data/atlas';
@@ -34,10 +35,13 @@ import {
   useRematch,
 } from '@/state/multiplayer';
 import {
+  coopResult,
+  coopTip,
   matchScoreboard,
   remainingSeconds,
   type MatchMode,
 } from '@/lib/multiplayer';
+import { CoopFinish, CoopStrip } from '@/components/multiplayer/Coop';
 
 export default function Multiplayer() {
   const { t, lang, num } = useT();
@@ -50,6 +54,7 @@ export default function Multiplayer() {
   const [mode, setMode] = useState<MatchMode>('mixed');
   const [roundCount, setRoundCount] = useState('5');
   const [speed, setSpeed] = useState('20');
+  const [play, setPlay] = useState<'versus' | 'coop'>('versus');
   const [params] = useSearchParams();
   const addMatch = useProgress((s) => s.addMatch);
   const [busy, setBusy] = useState(false);
@@ -143,6 +148,7 @@ export default function Multiplayer() {
   const allAnswered =
     active.length > 0 && active.every((p) => p.lastAnswer === room?.round);
   const canReveal = !!current?.startedAt && (seconds === 0 || allAnswered);
+  const myTip = room?.coop && current && user ? coopTip(current, data.players, user.uid) : null;
   useEffect(() => {
     if (!host || !room || !code || busy || data.error) return;
     const reveal = room.phase === 'question' && canReveal;
@@ -195,7 +201,7 @@ export default function Multiplayer() {
   const mine = scores.find((s) => s.uid === user?.uid);
   useEffect(() => {
     if (room?.status !== 'finished' || !mine || !code) return;
-    addMatch({ code, ts: Date.now(), mode: room.mode, rank: mine.rank, players: scores.length, score: mine.score, correct: mine.correct, rounds: room.totalRounds });
+    addMatch({ code, ts: Date.now(), mode: room.mode, rank: mine.rank, players: scores.length, score: mine.score, correct: mine.correct, rounds: room.totalRounds, ...(room.coop ? { coop: true } : {}) });
   }, [room?.status, code, !!mine]); // eslint-disable-line react-hooks/exhaustive-deps
   const messages: Record<string, string> = {
     'permission-denied': t('multi.errorPermission'),
@@ -273,6 +279,7 @@ export default function Multiplayer() {
         atlas.playable,
         undefined,
         Number(speed),
+        play === 'coop',
       );
       remember(c);
       if (challenge) {
@@ -363,6 +370,18 @@ export default function Multiplayer() {
               {t('multi.create')}
             </h2>
             <div>
+              <div className="label mb-2">{t('coop.playStyle')}</div>
+              <Seg
+                value={play}
+                onChange={setPlay}
+                options={[
+                  { value: 'versus', label: t('coop.versus') },
+                  { value: 'coop', label: t('coop.together') },
+                ]}
+              />
+              <p className="mt-2 text-xs text-muted">{t(play === 'coop' ? 'coop.explain' : 'coop.versusExplain')}</p>
+            </div>
+            <div>
               <div className="label mb-2">{t('multi.game')}</div>
               <ModePicker value={mode} onChange={setMode} />
             </div>
@@ -446,7 +465,10 @@ export default function Multiplayer() {
     <div className="space-y-5">
       {room?.status !== 'playing' && header}
       {feedback}
-      {room?.status === 'playing' && (
+      {room?.status === 'playing' && room.coop && (
+        <CoopStrip result={coopResult(scores, room.totalRounds, data.livePoints)} />
+      )}
+      {room?.status === 'playing' && !room.coop && (
         <section
           className="match-live-strip sticky top-20 z-20 rounded-2xl border border-line bg-bg/95 p-3 shadow-lg backdrop-blur lg:top-3"
           aria-label={t('multi.liveStand')}
@@ -514,7 +536,7 @@ export default function Multiplayer() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="h-display text-2xl">{t('multi.lobby')}</h2>
             <span className="text-sm text-muted">
-              {room.playerCount}/8 · {t(`multi.mode.${room.mode}`)} ·{' '}
+              {room.playerCount}/8 · {room.coop ? `${t('coop.together')} · ` : ''}{t(`multi.mode.${room.mode}`)} ·{' '}
               {room.totalRounds} {t('multi.rounds')} · {room.seconds}s
             </span>
           </div>
@@ -628,11 +650,14 @@ export default function Multiplayer() {
                 {current.options.map((option, i) => {
                   const picked = data.ownAnswer?.choice === i;
                   const revealed = current.correct !== null;
+                  const crossed = !revealed && i === myTip;
                   return (
                     <button
                       key={i}
-                      className={`rounded-2xl border-2 p-4 text-left text-base font-semibold transition ${revealed && i === current.correct ? 'border-accent bg-accent/10' : revealed && picked ? 'border-bad bg-bad/10' : picked ? 'border-ocean bg-ocean/10' : 'border-line hover:border-accent/50'} disabled:cursor-default`}
+                      className={`rounded-2xl border-2 p-4 text-left text-base font-semibold transition ${revealed && i === current.correct ? 'border-accent bg-accent/10' : revealed && picked ? 'border-bad bg-bad/10' : picked ? 'border-ocean bg-ocean/10' : crossed ? 'border-dashed border-bad/40 opacity-50' : 'border-line hover:border-accent/50'} disabled:cursor-default`}
+                      data-tip={crossed ? 'true' : undefined}
                       disabled={
+                        crossed ||
                         busy ||
                         !!data.ownAnswer ||
                         seconds === 0 ||
@@ -663,10 +688,17 @@ export default function Multiplayer() {
                       {revealed && i === current.correct && (
                         <Check className="ml-2 inline h-4 w-4 text-accent" />
                       )}
+                      {crossed && <span className="ml-2 text-xs font-bold text-bad">✗ {t('coop.yourTip')}</span>}
                     </button>
                   );
                 })}
               </div>}
+              {myTip !== null && current.correct === null && room.phase === 'question' && (
+                <p className="rounded-xl bg-warn/10 p-3 text-sm font-semibold text-warn" role="note">
+                  <Users className="mr-1.5 inline h-4 w-4" />
+                  {t('coop.tipText', { option: current.kind === 'flag-pick' ? String.fromCharCode(65 + myTip) : current.options[myTip][lang] })}
+                </p>
+              )}
               {room.phase === 'question' && (
                 <>
                   <p className="text-sm text-muted" role="status">
@@ -730,14 +762,20 @@ export default function Multiplayer() {
       {room?.status === 'finished' && (
         <section className="card card-pad space-y-3 text-center">
           <h2 className="h-display text-3xl">{t('multi.finished')}</h2>
-          <Podium scores={scores} me={user.uid} />
-          <p className="text-muted">
-            {scores
-              .filter((s) => s.rank === 1)
-              .map((s) => s.name)
-              .join(' & ')}{' '}
-            · {t('multi.winners')}
-          </p>
+          {room.coop ? (
+            <CoopFinish result={coopResult(scores, room.totalRounds, data.livePoints)} scores={scores} me={user.uid} />
+          ) : (
+            <>
+              <Podium scores={scores} me={user.uid} />
+              <p className="text-muted">
+                {scores
+                  .filter((s) => s.rank === 1)
+                  .map((s) => s.name)
+                  .join(' & ')}{' '}
+                · {t('multi.winners')}
+              </p>
+            </>
+          )}
           {rematch && rematch.host !== user.uid && (
             <p className="text-sm font-semibold text-accent" role="status">
               {t('multi.rematchReady', {

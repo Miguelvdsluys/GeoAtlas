@@ -331,6 +331,19 @@ test('profile look: owner writes short ids, only accepted friends read it', asyn
   await assertFails(getDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'look')));
   await assertSucceeds(deleteDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'look')));
 });
+test('travel map: owner writes two lists of country ids, only accepted friends read it', async () => {
+  await seed('accepted');
+  const a = db('alice'), b = db('bob'), e = db('eve');
+  const travel = { been: ['NLD', 'FRA'], wish: ['JPN'], updatedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'travel'), travel));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'travel'), { ...travel, been: Array.from({ length: 251 }, (_, i) => `C${i}`) }));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'travel'), { ...travel, home: 'Utrecht' }));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'travel'), { been: ['NLD'], updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'travel'), travel));
+  await assertSucceeds(getDoc(doc(b, 'socialProfiles', 'alice', 'stats', 'travel')));
+  await assertFails(getDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'travel')));
+  await assertSucceeds(deleteDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'travel')));
+});
 test('match invites: only to accepted friends, from a lobby you are in; readable and removable by both', async () => {
   await seed('accepted');
   await env.withSecurityRulesDisabled(async (ctx) => {

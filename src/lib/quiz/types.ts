@@ -27,6 +27,8 @@ export interface QuizConfig {
   challenge?: string;
   /** theme event this quiz belongs to (`${id}:${year}`, lib/events) */
   event?: string;
+  /** boss fight (lib/bosses): the boss's id */
+  boss?: string;
   /** Only the N best-known countries of the region (used by levels to grow from easy to hard). */
   poolSize?: number;
   /** preset item ids for "practise these" flows */
