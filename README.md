@@ -3,6 +3,8 @@
 Een interactieve geografie-app: wereldatlas, vijftien quizvormen en een slimme leermodus met spaced repetition.
 Standaard in het Nederlands, met een Engelse vertaling. Werkt als installeerbare PWA en offline na de eerste keer laden.
 
+Een volledig overzicht (alle spelmodi, architectuur, Firestore, controles, uitrol en bekende aandachtspunten) staat in [docs/GEOATLAS.md](docs/GEOATLAS.md).
+
 ## Starten
 
 ```bash
