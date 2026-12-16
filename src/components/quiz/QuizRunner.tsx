@@ -311,7 +311,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
   const [challenging, setChallenging] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
   const share = async () => {
-    const title = `${cfg.daily ? `${t('nav.daily')} ${cfg.daily}` : t(`mode.${cfg.mode}.name` as never)}${cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}`;
+    const title = `${cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}${cfg.daily ? `${t('nav.daily')} ${cfg.daily}` : t(`mode.${cfg.mode}.name` as never)}${cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}`;
     const stars = summary.level ? '⭐'.repeat(summary.level.stars) || undefined : undefined;
     setShared(await shareText(resultText({ title, scores: done.map((d) => d.r.score), correct, total: n, accuracy: acc, extra: stars })));
   };
