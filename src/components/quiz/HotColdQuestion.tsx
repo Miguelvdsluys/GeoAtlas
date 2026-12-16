@@ -21,7 +21,7 @@ export function HotColdQuestion({ q, onAnswer, answered, practice }: QProps<HotC
   const rows = guesses.map((id) => ({ country: atlas.byId.get(id)!, clue: clueFor(atlas.byId.get(id)!, target) }));
   const finish = (ids: string[], hit: boolean) => {
     closed.current = true;
-    onAnswer({ score: hit ? 1 : 0, correct: hit, hints: hint ? 1 : 0,
+    onAnswer({ countries: { guesses: ids, target: q.target }, score: hit ? 1 : 0, correct: hit, hints: hint ? 1 : 0,
       given: ids.map((id) => name(atlas.byId.get(id))).join(' → ') || '—', expected: name(target),
       points: ids.length, detail: hit ? t('hotcold.won', { n: ids.length }) : t('hotcold.lost') });
   };

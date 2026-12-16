@@ -188,7 +188,10 @@ export const useProgress = create<ProgressData & ProgressActions>()(
         c['mp:played'] = (c['mp:played'] || 0) + 1;
         if (r.coop) c['mp:coop'] = (c['mp:coop'] || 0) + 1;
         else if (r.mode !== 'hot-cold' || r.correct > 0) {
-          if (r.rank === 1 && r.players >= 2) c['mp:wins'] = (c['mp:wins'] || 0) + 1;
+          if (r.rank === 1 && r.players >= 2) {
+            c['mp:wins'] = (c['mp:wins'] || 0) + 1;
+            if (r.mode === 'hot-cold') c['mp:duelWins'] = (c['mp:duelWins'] || 0) + 1;
+          }
           if (r.rank <= 3 && r.players >= 2) c['mp:podium'] = (c['mp:podium'] || 0) + 1;
         }
         return { matches: [r, ...(s.matches ?? [])].slice(0, 30), counters: c, updatedAt: Date.now() };

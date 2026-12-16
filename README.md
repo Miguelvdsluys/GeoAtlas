@@ -21,7 +21,7 @@ npm test           # Vitest: quizlogica, scores, SRS, data-integriteit, componen
 | **Quizzen** | Vind het land, Raad het land, Hoofdsteden (4 varianten), Vlaggen (2), Silhouetten (gedraaid), Buurlanden, Pinpoint, Groter of kleiner, Raad het landschap, Fysieke geografie, Border Challenge, Mystery Country, Rangschikken (drag-and-drop), Wereldmeester, Alle landen ter wereld — met regio's, 5 moeilijkheden en 8 spelmodi |
 | **Leermodus** | SM-2 spaced repetition, sessies van 5/10/15 min (hervatbaar), flashcards, leerdoelen met deadline, leerreis per continent; warmer of kouder met onbeperkte pogingen en een optionele hint |
 | **Ontdekken / Vergelijken** | 11 collecties, draaiende wereldbol; tot 4 landen vergelijken met tabel, grafiek, kaart, ware-grootte-overlay en Mercator-effect |
-| **Voortgang / Prestaties** | Heatmap, onderwerpen, activiteit, ontwikkeling, fouten, quizgeschiedenis; 42 badges inclusief mythische prestaties, wereldpaspoort, levels; extra geanimeerde profielranden, avatars, banners en titels |
+| **Voortgang / Prestaties** | Heatmap, onderwerpen, activiteit, ontwikkeling, fouten, quizgeschiedenis; 57 badges inclusief mythische prestaties, wereldpaspoort, levels; extra geanimeerde profielranden, avatars, banners en titels |
 
 ### Warmer of kouder
 

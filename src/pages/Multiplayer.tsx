@@ -1,3 +1,5 @@
+import { checkAchievements } from '@/components/quiz/rewards';
+import { MatchGuessMap } from '@/components/quiz/GuessMap';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -220,6 +222,7 @@ export default function Multiplayer() {
     if (room?.status !== 'finished' || !mine || !code) return;
     if (duel && (data.rounds.length !== room.totalRounds || data.rounds.some(r => r.correct === null || !data.answers[r.index]))) return;
     addMatch({ code, ts: Date.now(), mode: room.mode, rank: mine.rank, players: scores.length, score: mine.score, correct: mine.correct, rounds: room.totalRounds, ...(room.coop ? { coop: true } : {}) });
+    checkAchievements(atlas);
   }, [room?.status, code, !!mine, data.answers, data.rounds]); // eslint-disable-line react-hooks/exhaustive-deps
   const messages: Record<string, string> = {
     'permission-denied': t('multi.errorPermission'),
@@ -800,6 +803,7 @@ export default function Multiplayer() {
               </p>
             </>
           )}
+          <MatchGuessMap rounds={data.rounds} answers={data.answers} uid={user.uid} />
           {rematch && rematch.host !== user.uid && (
             <p className="text-sm font-semibold text-accent" role="status">
               {t('multi.rematchReady', {

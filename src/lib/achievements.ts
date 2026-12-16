@@ -28,7 +28,22 @@ function skillAll(skill: 'flag' | 'cap') {
 }
 export const passportCount = (p: ProgressData, atlas: AtlasData) => atlas.playable.filter((c) => countryMastery(p.items, c.id).level >= 3).length;
 
-export const ACHIEVEMENTS: Achievement[] = [
+const catalog: Achievement[] = [
+  { id: 'arena-debut', icon: 'Swords', tier: 'bronze', check: (p) => ratio(p.counters['mp:played'] || 0, 1) },
+  { id: 'first-stamps', icon: 'Stamp', tier: 'bronze', check: (p, a) => ratio(passportCount(p, a) || 0, 5) },
+  { id: 'spark', icon: 'Zap', tier: 'bronze', check: (p) => ratio(p.records['answers:streak']?.value || 0, 10) },
+  { id: 'duel-first', icon: 'Thermometer', tier: 'silver', check: (p) => ratio(p.counters['mp:duelWins'] || 0, 1) },
+  { id: 'coop-10', icon: 'Globe2', tier: 'silver', check: (p) => ratio(p.counters['mp:coop'] || 0, 10) },
+  { id: 'heat-50', icon: 'Flame', tier: 'silver', check: (p) => ratio(p.counters['hc:solved'] || 0, 50) },
+  { id: 'perfect-10', icon: 'Target', tier: 'gold', check: (p) => ratio(p.counters['perfect'] || 0, 10) },
+  { id: 'duel-10', icon: 'Swords', tier: 'gold', check: (p) => ratio(p.counters['mp:duelWins'] || 0, 10) },
+  { id: 'pin-25', icon: 'Crosshair', tier: 'gold', check: (p) => ratio(p.counters['pin:perfect'] || 0, 25) },
+  { id: 'heat-250', icon: 'Thermometer', tier: 'platinum', check: (p) => ratio(p.counters['hc:solved'] || 0, 250) },
+  { id: 'arena-250', icon: 'Trophy', tier: 'platinum', check: (p) => ratio(p.counters['mp:played'] || 0, 250) },
+  { id: 'xp-50000', icon: 'Rocket', tier: 'platinum', check: (p) => ratio(p.xp || 0, 50000) },
+  { id: 'duel-100', icon: 'Snowflake', tier: 'mythic', check: (p) => ratio(p.counters['mp:duelWins'] || 0, 100) },
+  { id: 'perfect-500', icon: 'Crown', tier: 'mythic', check: (p) => ratio(p.counters['perfect'] || 0, 500) },
+  { id: 'streak-365', icon: 'Flame', tier: 'mythic', check: (p) => ratio(p.streak.best || 0, 365) },
   { id: 'heat-seeker', icon: 'Thermometer', tier: 'bronze', check: (p) => ratio(p.counters['hc:solved'] || 0, 10) },
   { id: 'thermal-tracker', icon: 'Flame', tier: 'gold', check: (p) => ratio(p.counters['hc:sharp'] || 0, 25) },
   { id: 'absolute-zero', icon: 'Snowflake', tier: 'mythic', check: (p) => ratio(p.counters['hc:expert-round'] || 0, 10) },
@@ -72,6 +87,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'shape-shifter', icon: 'RotateCw', tier: 'silver', check: (p) => ratio(p.counters['rotated:correct'] || 0, 20) },
   { id: 'journey-complete', icon: 'Map', tier: 'platinum', check: (p) => ratio(JOURNEY.flatMap((c) => c.stages).filter((s) => p.journey[s.id]?.done).length, JOURNEY.flatMap((c) => c.stages).length) },
 ];
+
+const rarity: Tier[] = ['bronze', 'silver', 'gold', 'platinum', 'mythic'];
+export const ACHIEVEMENTS = rarity.flatMap(tier => catalog.filter(a => a.tier === tier));
 
 export function newlyUnlocked(p: ProgressData, atlas: AtlasData): string[] {
   return ACHIEVEMENTS.filter((a) => !p.achievements[a.id] && a.check(p, atlas) >= 1).map((a) => a.id);

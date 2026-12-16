@@ -11,7 +11,7 @@ import { CountryInput } from '@/components/ui';
 import { WikiImage } from './WikiImage';
 import { HotColdQuestion } from './HotColdQuestion';
 import { bestMatch, isAccepted } from '@/lib/fuzzy';
-import { distanceKm, distanceToGeometry } from '@/lib/geo';
+import { distanceKm, nearestPointToGeometry } from '@/lib/geo';
 import { pinpointScore, type Difficulty } from '@/lib/xp';
 import { fmtMetric, mysteryScore, neighborScore, orderScore, routeScore } from '@/lib/quiz/engine';
 import type {
@@ -86,7 +86,8 @@ export function ChoiceQuestion({ q, onAnswer, answered, practice, onSkip }: QPro
     if (answered || removed.has(id)) return;
     setChosen(id);
     const ok = id === q.answer;
-    onAnswer({ score: ok ? 1 : 0, correct: ok, given: q.options.find((o) => o.id === id)?.label ?? '', expected: q.options.find((o) => o.id === q.answer)?.label ?? '', hints: hintUsed ? 1 : 0 });
+    onAnswer({ countries: q.prompt.type === 'map' && q.skill === 'loc' ? { guesses: [id], target: q.answer } : undefined,
+      score: ok ? 1 : 0, correct: ok, given: q.options.find((o) => o.id === id)?.label ?? '', expected: q.options.find((o) => o.id === q.answer)?.label ?? '', hints: hintUsed ? 1 : 0 });
   };
   const hint = () => {
     const wrong = q.options.filter((o) => o.id !== q.answer).map((o) => o.id);
@@ -160,12 +161,14 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
   const submitText = (text: string) => {
     if (answered || !text.trim()) return;
     let ok: boolean;
+    let countries: AnswerResult['countries'];
     if (q.answerCountry) {
       const m = bestMatch(text, atlas.playable, countrySpell);
       ok = m?.item.id === q.answerCountry;
+      if (m && q.prompt.type === 'map') countries = { guesses: [m.item.id], target: q.answerCountry };
     } else ok = isAccepted(text, q.accepted);
     setGiven({ text, ok });
-    onAnswer({ score: ok ? 1 : 0, correct: ok, given: text, expected: q.display, hints: hintUsed ? 1 : 0 });
+    onAnswer({ countries, score: ok ? 1 : 0, correct: ok, given: text, expected: q.display, hints: hintUsed ? 1 : 0 });
   };
   return (
     <div className="question-body space-y-5">
@@ -213,7 +216,7 @@ export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus 
     if (!c?.sovereign) return;
     setClicked(id);
     const ok = id === q.target;
-    onAnswer({ score: ok ? 1 : 0, correct: ok, given: name(c), expected: name(atlas.byId.get(q.target)), hints: hintUsed ? 1 : 0, detail: ok ? undefined : t('quiz.youClicked', { name: name(c) }) });
+    onAnswer({ countries: { guesses: [id], target: q.target }, score: ok ? 1 : 0, correct: ok, given: name(c), expected: name(atlas.byId.get(q.target)), hints: hintUsed ? 1 : 0, detail: ok ? undefined : t('quiz.youClicked', { name: name(c) }) });
     if (!ok) setTimeout(() => mapRef.current?.flyTo([q.target, id], { maxZoom: 6 }), 200);
   };
   return (
@@ -247,11 +250,12 @@ export function MapPointQuestion({ q, onAnswer, answered, practice, regionFocus,
   const confirm = () => {
     if (!guess || answered) return;
     const geom = q.target.featureId ? physGeoms?.get(q.target.featureId) : null;
-    const d = geom ? distanceToGeometry(guess, geom) : distanceKm(guess, [q.target.lng, q.target.lat]);
+    const center: [number, number] = [q.target.lng, q.target.lat];
+    const { km: d, point } = geom ? nearestPointToGeometry(guess, geom) : { km: distanceKm(guess, center), point: center };
     setDist(d);
     const score = q.pointScore ? Math.max(pinpointScore(Math.max(0, d - q.tolerance), difficulty), d <= q.tolerance ? 1 : 0) : d <= q.tolerance ? 1 : d <= q.tolerance * 3 ? 0.5 : 0;
     const ok = q.pointScore ? score >= 0.7 : score >= 1;
-    onAnswer({ score, correct: ok, given: tx.t('quiz.kmAway', { km: tx.num(Math.round(d)) }), expected: q.target.name, hints: hintUsed ? 1 : 0, points: Math.round(score * 1000), detail: tx.t('quiz.kmAway', { km: tx.num(Math.round(d)) }) });
+    onAnswer({ pin: { from: guess, to: point, km: d }, score, correct: ok, given: tx.t('quiz.kmAway', { km: tx.num(Math.round(d)) }), expected: q.target.name, hints: hintUsed ? 1 : 0, points: Math.round(score * 1000), detail: tx.t('quiz.kmAway', { km: tx.num(Math.round(d)) }) });
     // show both the guess and the answer
     setTimeout(() => mapRef.current?.flyToPoints([guess, [q.target.lng, q.target.lat]]), 100);
   };

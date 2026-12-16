@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { checkAchievements } from '@/components/quiz/rewards';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Award, BookMarked, Crown, Check } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
@@ -14,6 +15,7 @@ type Tab = 'badges' | 'passport' | 'levels';
 
 export default function Achievements() {
   const atlas = useAtlas();
+  useEffect(() => { checkAchievements(atlas); }, [atlas]);
   const tx = useT();
   const { t } = tx;
   const p = useProgress();

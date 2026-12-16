@@ -1,6 +1,23 @@
 import type { Dict } from './nl';
 
 export const en: Dict = {
+  'recap.title': 'Your guesses on the map', 'recap.guess': 'Your guess', 'recap.target': 'Target', 'recap.all': 'Show all',
+  'recap.note': 'Country distances are measured between centres. Select a guess to zoom in.',
+  'ach.arena-debut.name': 'Into the arena', 'ach.arena-debut.desc': 'Play your first multiplayer match.',
+  'ach.first-stamps.name': 'On the road', 'ach.first-stamps.desc': 'Collect 5 passport stamps.',
+  'ach.spark.name': 'Flying start', 'ach.spark.desc': 'Get 10 answers right in a row.',
+  'ach.duel-first.name': 'Icebreaker', 'ach.duel-first.desc': 'Win your first warmer or colder duel.',
+  'ach.coop-10.name': 'Travel companions', 'ach.coop-10.desc': 'Play 10 co-op matches.',
+  'ach.heat-50.name': 'Warming up', 'ach.heat-50.desc': 'Find 50 countries in warmer or colder quizzes.',
+  'ach.perfect-10.name': 'Flawless', 'ach.perfect-10.desc': 'Score 100% in 10 quizzes with at least 5 questions.',
+  'ach.duel-10.name': 'Polar explorer', 'ach.duel-10.desc': 'Win 10 warmer or colder duels.',
+  'ach.pin-25.name': 'In focus', 'ach.pin-25.desc': 'Score at least 950 points with a map pin 25 times.',
+  'ach.heat-250.name': 'Solar wind', 'ach.heat-250.desc': 'Find 250 countries in warmer or colder quizzes.',
+  'ach.arena-250.name': 'Arena veteran', 'ach.arena-250.desc': 'Play 250 multiplayer matches.',
+  'ach.xp-50000.name': 'In orbit', 'ach.xp-50000.desc': 'Earn 50,000 XP.',
+  'ach.duel-100.name': 'Ice crown', 'ach.duel-100.desc': 'Win 100 warmer or colder duels.',
+  'ach.perfect-500.name': 'Infallible', 'ach.perfect-500.desc': 'Score 100% in 500 quizzes with at least 5 questions.',
+  'ach.streak-365.name': 'Once around the sun', 'ach.streak-365.desc': 'Keep a streak for 365 days.',
   'multi.mode.hot-cold': 'Warmer or colder', 'multi.modeDesc.hot-cold': 'Find the same country in the fewest guesses.',
   'duel.rules': 'Everyone looks for the same country. You have 6 guesses and 90 seconds per round. Most countries solved wins. Ties go to the fewest guesses across solved rounds. Equal totals share the same rank.',
   'duel.attempts': 'Guesses', 'duel.summary': '{n} solved · {tries} guesses', 'duel.tries': 'Guesses: {n}',

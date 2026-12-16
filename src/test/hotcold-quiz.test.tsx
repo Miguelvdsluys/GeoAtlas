@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { AtlasContextProvider } from '@/data/atlas';
 import { loadTestAtlas } from './fixtures';
+import { GuessMap } from '@/components/quiz/GuessMap';
+import { nearestPointToGeometry } from '@/lib/geo';
+import { useProgress } from '@/state/progress';
 import { HotColdQuestion } from '@/components/quiz/HotColdQuestion';
 import { hotColdCounters } from '@/lib/quiz/hotcold';
 import { nextQuestion, type GenContext } from '@/lib/quiz/engine';
@@ -14,7 +17,14 @@ import { makeT } from '@/i18n';
 import { seeded } from '@/lib/random';
 import type { AnswerResult, HotColdQ, QuizConfig } from '@/lib/quiz/types';
 
-vi.mock('@/components/map/WorldMap', () => ({ WorldMap: () => <div data-testid="answer-map" /> }));
+const camera = vi.hoisted(() => ({ flyToPoints: vi.fn(), reset: vi.fn() }));
+vi.mock('@/components/map/WorldMap', async () => {
+  const { forwardRef, useImperativeHandle } = await import('react');
+  return { WorldMap: forwardRef((_, ref) => {
+    useImperativeHandle(ref, () => camera);
+    return <div data-testid="answer-map" />;
+  }) };
+});
 const atlas = loadTestAtlas();
 const cfg: QuizConfig = { mode: 'hot-cold', variant: 'default', region: 'world', difficulty: 'expert', gameMode: 'normal', count: 5, input: 'auto', timeLimit: 0 };
 const q: HotColdQ = { id: 'secret', kind: 'hot-cold', skill: 'loc', items: ['loc:NLD'], title: 'Welk land zoeken we?', target: 'NLD', maxGuesses: 4 };
@@ -27,6 +37,41 @@ function guess(id: string) {
 const result = (points = 3, extra: Partial<AnswerResult> = {}): AnswerResult => ({ score: 1, correct: true, given: 'Nederland', expected: 'Nederland', hints: 0, ms: 5000, points, ...extra });
 const answers = (n = 5) => Array.from({ length: n }, () => ({ q, r: result() }));
 beforeEach(cleanup);
+
+describe('results and rarity', () => {
+  it('only maps spatial attempts, including every country guess and pin', () => {
+    const view = wrap(<GuessMap results={[result()]} />);
+    expect(screen.queryByTestId('answer-map')).toBeNull();
+    view.unmount();
+    wrap(<GuessMap results={[result(3, { countries: { guesses: ['DEU', 'NLD'], target: 'NLD' } }),
+      result(3, { expected: 'Amsterdam', pin: { from: [4, 52], to: [5, 52], km: 68.5 } })]} />);
+    expect(screen.getAllByText(/ km$/)).toHaveLength(3);
+    expect(screen.getByText('0 km')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('69 km'));
+    expect(camera.flyToPoints).toHaveBeenCalledWith([[4, 52], [5, 52]], { maxZoom: 7 });
+    expect(screen.getByText('Amsterdam').closest('button')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByText('Alles tonen'));
+    expect(camera.reset).toHaveBeenCalled();
+    expect(screen.getByText('Amsterdam').closest('button')).toHaveAttribute('aria-pressed', 'false');
+  });
+  it('uses the scored point on a river', () => {
+    expect(nearestPointToGeometry([1, 0], { type: 'LineString', coordinates: [[0, 0], [2, 0]] })).toEqual({ point: [1, 0], km: 0 });
+  });
+  it('orders unique badges by rarity and only credits valid duel wins once', () => {
+    const tiers = ['bronze', 'silver', 'gold', 'platinum', 'mythic'];
+    const order = ACHIEVEMENTS.map(a => tiers.indexOf(a.tier));
+    expect(order).toEqual([...order].sort());
+    expect(new Set(ACHIEVEMENTS.map(a => a.id)).size).toBe(ACHIEVEMENTS.length);
+    const match = { code: 'ABC234', ts: 1, mode: 'hot-cold', players: 2, rank: 1, score: 98, correct: 1, rounds: 1 };
+    const { reset, addMatch } = useProgress.getState();
+    reset();
+    addMatch({ ...match, code: 'DEF234', correct: 0, score: 0 });
+    addMatch(match);
+    addMatch(match);
+    expect(useProgress.getState().counters['mp:duelWins']).toBe(1);
+    reset();
+  });
+});
 
 describe('warmer or colder quiz', () => {
   it('uses the selected region, avoids repeated targets and changes the guess budget by difficulty', () => {
@@ -58,7 +103,7 @@ describe('warmer or colder quiz', () => {
     expect(screen.getByText('❄️ Kouder')).toBeInTheDocument();
     guess('NLD'); guess('BEL');
     expect(onAnswer).toHaveBeenCalledTimes(1);
-    expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ correct: true, points: 4, hints: 0 }));
+    expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ correct: true, points: 4, hints: 0, countries: { guesses: ['BRA', 'DEU', 'AUS', 'NLD'], target: 'NLD' } }));
   });
 
   it('loses when the guess budget is exhausted and reveals the map after answering', () => {

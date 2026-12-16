@@ -92,6 +92,8 @@ export interface MatchQ extends Base { kind: 'match'; pairs: { left: string; rig
 export type Question = ChoiceQ | TypeQ | MapClickQ | MapPointQ | NeighborsQ | BorderQ | MysteryQ | OrderQ | MatchQ | HotColdQ;
 
 export interface AnswerResult {
+  countries?: { guesses: string[]; target: string };
+  pin?: { from: [number, number]; to: [number, number]; km: number };
   score: number; // 0..1
   correct: boolean;
   given: string;

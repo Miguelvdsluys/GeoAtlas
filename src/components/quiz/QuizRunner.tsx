@@ -20,6 +20,7 @@ import { QuestionView } from './Questions';
 import { checkAchievements } from './rewards';
 import { AnimatedNumber, Confetti, ProgressBar, Ring, Spinner } from '@/components/ui';
 import { levelById, levelConfig, levelScore, levelsFor, starsFor } from '@/lib/levels';
+import { GuessMap } from './GuessMap';
 import { LevelOutcomePanel, type LevelOutcome } from './LevelOutcome';
 import { FriendsDaily } from '@/components/FriendsBoard';
 import { BOSS_LIVES, PHASE_DIFFICULTY, bossById, bossDamage, bossDefeated, bossHeartsKey, bossPhase, bossWinXp, bossWinsKey } from '@/lib/bosses';
@@ -381,6 +382,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded }
           ].map(([k, v]) => <div key={k} className="p-4 text-center"><div className="label">{k}</div><div className="mt-1 font-display text-2xl font-semibold">{v}</div></div>)}
         </div>
         {summary.level && cfg.level && <LevelOutcomePanel id={cfg.level} outcome={summary.level} onPlay={onRestart} />}
+        <GuessMap results={done.map(d => d.r)} />
         {summary.boss && <BossOutcome result={summary.boss} onPlay={onRestart} />}
         {cfg.daily && <div className="border-b border-line p-5"><FriendsDaily day={cfg.daily} /></div>}
         {cfg.challenge && <div className="border-b border-line p-5"><Suspense fallback={null}><ChallengeResult id={cfg.challenge} /></Suspense></div>}
