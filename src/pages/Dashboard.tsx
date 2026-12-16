@@ -53,7 +53,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <EventBanner day={today} />
+      <EventBanner day={today} show="open" />
       {/* daily challenge, prominent until it is done today */}
       {!daily && (
         <section className="card relative overflow-hidden border-sand/40 bg-sand/10 p-5 sm:p-6" aria-label={t('nav.daily')}>
@@ -135,17 +135,16 @@ export default function Dashboard() {
 
         <div className="flex flex-col gap-6">
           {/* daily (once done; until then it is the banner at the top) */}
-          {daily && <Link to="/daily" className="card group relative overflow-hidden p-5 transition hover:shadow-lift">
-            <div className="flex items-start gap-4">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sand/15 text-sand"><CalendarDays className="h-6 w-6" /></span>
-              <div className="min-w-0 flex-1">
-                <div className="label">{t('nav.daily')}</div>
-                <div className="font-display text-lg font-semibold">{t(`dailyTheme.${theme.id}` as never)}</div>
-                <p className="text-sm text-muted">{daily ? t('dash.dailyDone', { pct: Math.round(daily.score * 100) }) : t('dash.dailyTodo', { n: theme.modes.length })}</p>
-              </div>
-              <ArrowRight className="h-5 w-5 text-faint transition group-hover:translate-x-1 group-hover:text-accent" />
+          {/* daily and events that are done today: small, below the map's side */}
+          {daily && <Link to="/daily" className="card group flex items-center gap-3 px-4 py-3 transition hover:shadow-lift">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-sand/15 text-sand"><CalendarDays className="h-4 w-4" /></span>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-semibold">{t('nav.daily')} · {t(`dailyTheme.${theme.id}` as never)}</div>
+              <div className="text-xs text-muted">{t('dash.dailyDone', { pct: Math.round(daily.score * 100) })}</div>
             </div>
+            <ArrowRight className="h-4 w-4 text-faint transition group-hover:translate-x-1 group-hover:text-accent" />
           </Link>}
+          <EventBanner day={today} show="done" />
           <LeagueCard />
           {/* recommendation */}
           <div className="card p-5">

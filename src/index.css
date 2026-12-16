@@ -275,8 +275,9 @@ html.native input, html.native textarea { -webkit-user-select: text; user-select
 }
 @media (max-width: 1023px) {
   .quiz-question[data-kind='neighbors'] .quiz-map,
-  .quiz-question[data-kind='border'] .quiz-map,
-  .quiz-question[data-kind='map-point'] .quiz-map { height: 34dvh; min-height: 140px; }
+  .quiz-question[data-kind='border'] .quiz-map { height: 34dvh; min-height: 140px; }
+  /* a pinpoint question is only the map: use the room (the confirm button lies on top of it) */
+  .quiz-question[data-kind='map-point'] .quiz-map { height: clamp(220px, 60dvh, 640px); min-height: 140px; }
   .quiz-question[data-kind='mystery'] > div { gap: 12px; }
   .quiz-question[data-kind='mystery'] ol { max-height: 38dvh; overflow-y: auto; overscroll-behavior: contain; }
   .quiz-question[data-kind='mystery'] ol li { padding: 6px 8px; gap: 6px; }

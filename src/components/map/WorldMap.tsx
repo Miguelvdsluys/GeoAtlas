@@ -20,6 +20,7 @@ import { useT } from '@/i18n';
 
 /** Colour of countries still under the fog on the discovery map. */
 export const FOG = '#5d6b7a';
+export interface PhysLayers { lakes?: boolean; rivers?: boolean; ranges?: boolean; deserts?: boolean }
 export type MapLayer = 'political' | 'physical' | 'density' | 'terrain' | 'climate' | 'timezones' | 'water' | 'mountains' | 'knowledge' | 'explore' | 'plain';
 export type CountryMark = 'correct' | 'wrong' | 'target' | 'hint' | 'dim' | 'chosen' | 'route' | 'start' | 'end';
 
@@ -61,6 +62,8 @@ export interface WorldMapProps {
   quiz?: boolean;
   highlightFeature?: string | null;
   physicalOverlay?: boolean;
+  /** Draw only some physical layers (unlabelled), e.g. lakes on a pinpoint map where a lake is asked. */
+  physLayers?: PhysLayers;
   dayNight?: boolean;
   graticule?: boolean;
   tooltip?: (id: string) => ReactNode;
@@ -195,7 +198,7 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
   const {
     layer = 'political', projection: projId = 'naturalEarth', fills, marks, selected, onCountryClick, onMapClick, onHover,
     areas, markers, lines, showLabels = true, showCapitals = false, interactive = true, focusIds, focusMaxZoom = 8, restrict, quiz = false,
-    highlightFeature, physicalOverlay, dayNight = false, graticule = true, tooltip, className = '', ariaLabel, children,
+    highlightFeature, physicalOverlay, physLayers, dayNight = false, graticule = true, tooltip, className = '', ariaLabel, children,
   } = props;
   const atlas = useAtlas();
   const { t, name, fname, lang } = useT();
@@ -211,7 +214,7 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const items = useProgress((s) => (layer === 'knowledge' || layer === 'explore' ? s.items : null));
 
-  const needsPhys = physicalOverlay || !!highlightFeature || ['physical', 'terrain', 'water', 'mountains'].includes(layer);
+  const needsPhys = physicalOverlay || !!highlightFeature || !!(physLayers && Object.values(physLayers).some(Boolean)) || ['physical', 'terrain', 'water', 'mountains'].includes(layer);
   const { phys } = usePhysicalMaybe(needsPhys);
   const climate = useClimate(layer === 'climate');
 
@@ -498,10 +501,11 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
     if (!phys || !path) return null;
     const show = layer === 'physical' || layer === 'water' || layer === 'mountains' || layer === 'terrain' || physicalOverlay;
     const meta = atlas.featureById;
-    const rivers = show && layer !== 'mountains' ? phys.rivers.map((f) => ({ id: String(f.id), d: path(f) || '', rank: meta.get(String(f.id))?.rank ?? 6 })) : [];
-    const lakes = show && layer !== 'mountains' ? phys.lakes.map((f) => ({ id: String(f.id), d: path(f) || '' })) : [];
-    const ranges = show && layer !== 'water' ? phys.regions.filter((f) => String(f.id).startsWith('range:')).map((f) => ({ id: String(f.id), d: path(f) || '' })) : [];
-    const deserts = layer === 'physical' ? phys.regions.filter((f) => String(f.id).startsWith('desert:')).map((f) => ({ id: String(f.id), d: path(f) || '' })) : [];
+    const pl = physLayers ?? {};
+    const rivers = (show && layer !== 'mountains') || pl.rivers ? phys.rivers.map((f) => ({ id: String(f.id), d: path(f) || '', rank: meta.get(String(f.id))?.rank ?? 6 })) : [];
+    const lakes = (show && layer !== 'mountains') || pl.lakes ? phys.lakes.map((f) => ({ id: String(f.id), d: path(f) || '' })) : [];
+    const ranges = (show && layer !== 'water') || pl.ranges ? phys.regions.filter((f) => String(f.id).startsWith('range:')).map((f) => ({ id: String(f.id), d: path(f) || '' })) : [];
+    const deserts = layer === 'physical' || pl.deserts ? phys.regions.filter((f) => String(f.id).startsWith('desert:')).map((f) => ({ id: String(f.id), d: path(f) || '' })) : [];
     let highlight: { d: string; kind: string } | null = null;
     if (highlightFeature) {
       const all: Feature[] = [...phys.rivers, ...phys.lakes, ...phys.regions, ...phys.marine];
@@ -509,7 +513,7 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
       if (f) highlight = { d: path(f) || '', kind: highlightFeature.split(':')[0] };
     }
     return { rivers, lakes, ranges, deserts, highlight };
-  }, [phys, path, layer, physicalOverlay, highlightFeature, atlas]);
+  }, [phys, path, layer, physicalOverlay, physLayers?.lakes, physLayers?.rivers, physLayers?.ranges, physLayers?.deserts, highlightFeature, atlas]);
 
   const marineLabels = useMemo(() => {
     if (!projection || quiz || !(layer === 'physical' || layer === 'water')) return [];
