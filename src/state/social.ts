@@ -83,10 +83,22 @@ async function publishDetail() {
   } catch {
     /* rules not published yet, or offline */
   }
+  await publishTravel();
+}
+/**
+ * Your travel map for friends (countries only, never towns, days or years), unless you turned sharing off in
+ * "Mijn reizen": then the shared copy is deleted.
+ */
+export async function publishTravel() {
   try {
     const { db, uid } = await context();
+    const ref = doc(db, 'socialProfiles', uid, 'stats', 'travel');
+    const p = progressSnapshot();
+    if (p.travelShare?.on === false) { await deleteDoc(ref); return; }
+    const profile = await getDoc(doc(db, 'socialProfiles', uid));
+    if (!profile.exists() || profile.data().active === false) return;
     const atlas = await loadAtlas();
-    await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'travel'), { ...socialTravel(atlas, progressSnapshot().travel), updatedAt: serverTimestamp() });
+    await setDoc(ref, { ...socialTravel(atlas, p.travel), updatedAt: serverTimestamp() });
   } catch {
     /* rules not published yet, or offline */
   }

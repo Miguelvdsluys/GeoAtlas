@@ -14,11 +14,12 @@ import { travelPlaceById } from '@/lib/overseas';
 import { cityLabel } from '@/lib/timeline/places';
 import { timelineStats, visitedCities, type CityEntry } from '@/lib/travel';
 import { BEEN_FILL, WISH_FILL } from '@/lib/travelColors';
+import type { TravelDetail } from './TravelDetails';
 
 const tip = { background: 'rgb(var(--surface))', border: '1px solid rgb(var(--line))', borderRadius: 12, fontSize: 12 };
 const tick = { fontSize: 11, fill: 'rgb(var(--muted))' };
 
-export function TravelTimelineStats() {
+export function TravelTimelineStats({ onTile }: { onTile?: (kind: TravelDetail) => void } = {}) {
   const atlas = useAtlas();
   const tx = useT();
   const { t, name, num, lang } = tx;
@@ -57,8 +58,8 @@ export function TravelTimelineStats() {
         <span className="flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t('tl.privateNote')}</span>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <StatCard icon={<Building2 className="h-5 w-5" />} label={t('tl.cityCount')} value={num(st.cities)} />
-        {st.days > 0 && <StatCard icon={<CalendarDays className="h-5 w-5" />} label={t('tl.travelDays')} value={num(st.days)} sub={st.years ? t('tl.yearsSpan', { n: st.years }) : undefined} />}
+        <StatCard onClick={onTile && (() => onTile('cities'))} testId="travel-tile-cities" icon={<Building2 className="h-5 w-5" />} label={t('tl.cityCount')} value={num(st.cities)} />
+        {st.days > 0 && <StatCard onClick={onTile && (() => onTile('days'))} icon={<CalendarDays className="h-5 w-5" />} label={t('tl.travelDays')} value={num(st.days)} sub={st.years ? t('tl.yearsSpan', { n: st.years }) : undefined} />}
       </div>
 
       {st.perYear.length > 1 && (

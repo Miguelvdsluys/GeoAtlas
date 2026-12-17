@@ -151,8 +151,10 @@ export function Toaster() {
 }
 
 // ------------------------------------------------------------------------------- country picker
-export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, clearOnPick = true, disabled, ariaLabel }: {
+export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, clearOnPick = true, disabled, ariaLabel, dropUp = false }: {
   onPick: (c: Country, raw: string) => void; placeholder?: string; exclude?: Set<string>; autoFocus?: boolean; pool?: Country[]; clearOnPick?: boolean; disabled?: boolean; ariaLabel?: string;
+  /** Open the suggestions above the field (for a field at the bottom of the screen, above the keyboard). */
+  dropUp?: boolean;
 }) {
   const atlas = useAtlas();
   const { name, t } = useT();
@@ -186,7 +188,7 @@ export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, cl
         }}
       />
       {q && list.length > 0 && (
-        <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-lift" role="listbox">
+        <ul className={`absolute z-20 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-lift ${dropUp ? 'bottom-full right-0 mb-1 min-w-[min(20rem,calc(100vw-2.5rem))]' : 'mt-1'}`} role="listbox">
           {list.map((c, i) => (
             <li key={c.id} role="option" aria-selected={i === active}>
               <button type="button" className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${i === active ? 'bg-raised' : ''}`} onMouseDown={(e) => { e.preventDefault(); submit(c); }}>
@@ -209,17 +211,19 @@ export function Seg<T extends string>({ value, onChange, options, ariaLabel }: {
   );
 }
 
-export function StatCard({ icon, label, value, sub, accent = 'text-accent' }: { icon: ReactNode; label: string; value: ReactNode; sub?: ReactNode; accent?: string }) {
-  return (
-    <div className="card card-pad flex flex-col gap-3">
+export function StatCard({ icon, label, value, sub, accent = 'text-accent', onClick, testId }: { icon: ReactNode; label: string; value: ReactNode; sub?: ReactNode; accent?: string; /** Makes the card a button (e.g. to show what the number is made of). */ onClick?: () => void; testId?: string }) {
+  const body = (
+    <>
       <div className="flex items-start justify-between gap-2">
         <span className="label min-w-0 pt-1 [overflow-wrap:anywhere]">{label}</span>
         <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-raised ${accent}`}>{icon}</span>
       </div>
       <div className="stat-value">{value}</div>
       {sub && <div className="-mt-1 text-xs text-muted">{sub}</div>}
-    </div>
+    </>
   );
+  if (onClick) return <button type="button" className="card card-pad flex flex-col gap-3 text-left transition hover:border-accent/60 active:scale-[0.98]" onClick={onClick} data-testid={testId}>{body}</button>;
+  return <div className="card card-pad flex flex-col gap-3" data-testid={testId}>{body}</div>;
 }
 
 /** Small celebratory burst (CSS/SVG, respects reduced motion). */

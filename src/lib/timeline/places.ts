@@ -1,7 +1,7 @@
 /** Main-thread helpers for the Timeline import: the shapes and towns the worker geocodes with. */
 import type { AtlasData, City, Lang } from '@/data/types';
 import { OVERSEAS, travelAreas, travelPlaceById } from '@/lib/overseas';
-import type { CityRow, GeoPlace } from './geocode';
+import { Geocoder, type CityRow, type GeoPlace } from './geocode';
 
 /** ISO codes of the overseas places, which inherit the parent's code in the atlas. */
 const OVERSEAS_CC: Record<string, string> = { GUF: 'GF', GLP: 'GP', MTQ: 'MQ', REU: 'RE', MYT: 'YT', BES: 'BQ', SJM: 'SJ' };
@@ -39,4 +39,12 @@ export function cityLabel(atlas: AtlasData, lang: Lang, c: { n: string; lat: num
   }
   const hit = m.get(`${c.lat.toFixed(2)},${c.lng.toFixed(2)}`);
   return lang === 'nl' && hit?.nl ? hit.nl : hit?.name ?? c.n;
+}
+
+const COUNTRY_FINDER = new WeakMap<object, Geocoder>();
+/** Country or territory of a town (by the shapes at its centre, else its ISO code), as the import assigns it. */
+export function townCountry(atlas: AtlasData, row: CityRow): string | null {
+  let g = COUNTRY_FINDER.get(atlas);
+  if (!g) { g = new Geocoder(geoPlaces(atlas), []); COUNTRY_FINDER.set(atlas, g); }
+  return g.cityCountry(row);
 }
