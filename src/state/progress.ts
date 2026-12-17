@@ -60,6 +60,8 @@ export interface ProgressData {
   travel?: Travel;
   /** Towns you visited (lib/travel, Google Maps Timeline import). Private, never shared with friends. */
   cities?: TravelCities;
+  /** Whether friends may see your travel map (countries only); missing means yes. Synced, latest choice wins. */
+  travelShare?: { on: boolean; ts: number };
   /** Detective cases per week (Monday), see lib/detective. */
   cases?: Record<string, CaseProgress>;
   session: LearnSession | null;
@@ -96,6 +98,8 @@ export interface ProgressActions {
   removeCity: (id: string) => void;
   /** Forgets the day counts and years from Timeline imports (keeps the places). */
   clearTravelDetails: () => void;
+  /** Share your travel map (countries) with friends, or not. */
+  setTravelShare: (on: boolean) => void;
   /** Opens one more clue at a stop of the detective case. */
   caseClue: (week: string, stop: number, max: number) => void;
   /** A guess at a stop of the detective case; `xp` > 0 when it solved the stop. */
@@ -113,7 +117,7 @@ export const emptyProgress = (): ProgressData => ({
 
 /** Optional parts that `replace` and `reset` must clear too (zustand merges state, so a missing key would survive,
  * and the next account on the device would see the previous one's travels). */
-const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, cases: undefined };
+const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, travelShare: undefined, cases: undefined };
 
 const emptyDay = (): DayActivity => ({ xp: 0, answers: 0, correct: 0, ms: 0, quizzes: 0, minutes: 0 });
 
@@ -225,6 +229,7 @@ export const useProgress = create<ProgressData & ProgressActions>()(
       importTravel: (imp) => set((s) => ({ ...applyImport(s.travel, s.cities, imp), updatedAt: Date.now() })),
       removeCity: (id) => set((s) => (s.cities?.[id] ? { cities: { ...s.cities, [id]: { ...s.cities[id], s: 'none', ts: Date.now(), d: undefined, y0: undefined, y1: undefined } }, updatedAt: Date.now() } : {})),
       clearTravelDetails: () => set((s) => ({ ...stripTravelDetails(s.travel, s.cities), updatedAt: Date.now() })),
+      setTravelShare: (on) => set({ travelShare: { on, ts: Date.now() }, updatedAt: Date.now() }),
       caseClue: (week, stop, max) => set((s) => {
         const cur = s.cases?.[week] ?? { stops: [] };
         const stops = cur.stops.slice();
@@ -262,11 +267,11 @@ export const useProgress = create<ProgressData & ProgressActions>()(
 
 export function progressSnapshot(): ProgressData {
   const s = useProgress.getState();
-  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, matches, puzzles, travel, cities, cases, session, counters, updatedAt } = s;
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, matches, puzzles, travel, cities, travelShare, cases, session, counters, updatedAt } = s;
   return {
     version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(look ? { look } : {}),
     ...(matches?.length ? { matches } : {}), ...(puzzles && Object.keys(puzzles).length ? { puzzles } : {}),
-    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), session, counters, updatedAt,
+    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(travelShare ? { travelShare } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), session, counters, updatedAt,
   };
 }
 
@@ -313,6 +318,7 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     ...(a.puzzles || b.puzzles ? { puzzles: mergePuzzles(a.puzzles ?? {}, b.puzzles ?? {}) } : {}),
     ...(a.travel || b.travel ? { travel: mergeTravel(a.travel, b.travel) } : {}),
     ...(a.cities || b.cities ? { cities: mergeCities(a.cities, b.cities) } : {}),
+    ...(a.travelShare || b.travelShare ? { travelShare: (a.travelShare?.ts ?? 0) >= (b.travelShare?.ts ?? 0) ? a.travelShare : b.travelShare } : {}),
     ...(a.cases || b.cases ? { cases: mergeCases(a.cases, b.cases) } : {}),
     session: a.session ?? b.session,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
