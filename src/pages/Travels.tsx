@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { FileUp, Heart, MapPinned, Maximize2, Minimize2, Plane, Play, Share2, X } from 'lucide-react';
+import { Building2, FileUp, Globe2, Map as MapIcon, MapPinned, Maximize2, Minimize2, Plane, Play, Route, Share2, X } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
@@ -14,6 +14,9 @@ import { CitySearch } from '@/components/travel/CitySearch';
 import { TravelDetails, type TravelDetail } from '@/components/travel/TravelDetails';
 import { FriendsTravels } from '@/components/travel/FriendsTravels';
 import { TravelFactsCard } from '@/components/travel/TravelFactsCard';
+import { Globe, type GlobeHandle } from '@/components/map/Globe';
+import { countsAs } from '@/lib/overseas';
+import { travelFacts } from '@/lib/travelFacts';
 import { useKeyboardInset } from '@/lib/useKeyboardInset';
 import { quizUrl } from '@/lib/quiz/url';
 import { shareText } from '@/lib/share';
@@ -44,6 +47,10 @@ export default function Travels() {
   const [searchKind, setSearchKind] = useState<'country' | 'city'>('country');
   const [detail, setDetail] = useState<TravelDetail | null>(null);
   const mapRef = useRef<MapHandle>(null);
+  const globeRef = useRef<GlobeHandle>(null);
+  const [view, setViewState] = useState<'map' | 'globe'>(() => (localStorage.getItem('geoatlas-travel-view') === 'globe' ? 'globe' : 'map'));
+  const setView = (v: 'map' | 'globe') => { setViewState(v); try { localStorage.setItem('geoatlas-travel-view', v); } catch { /* private mode */ } };
+  const facts = useMemo(() => travelFacts(atlas, travelIds(travel, 'been')), [atlas, travel]);
   const mapBox = useRef<HTMLDivElement>(null);
   const keyboard = useKeyboardInset();
   const cityList = useMemo(() => visitedCities(cities), [cities]);
@@ -64,6 +71,13 @@ export default function Travels() {
     for (const id of travelIds(travel, 'been')) f[id] = BEEN_FILL;
     return f;
   }, [travel]);
+  // the globe draws whole countries: a visited part (England, Réunion) colours its country
+  const globeFills = useMemo(() => {
+    const f: Record<string, string> = {};
+    for (const id of countsAs(travelIds(travel, 'wish'))) f[id] = WISH_FILL;
+    for (const id of countsAs(travelIds(travel, 'been'))) f[id] = BEEN_FILL;
+    return f;
+  }, [travel]);
 
   const toggle = (id: string) => {
     if (!pickable.has(id)) return;
@@ -77,7 +91,12 @@ export default function Travels() {
     if (!full) mapBox.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     // wait for the keyboard to close and the map to get its full size again
     setTimeout(() => {
-      if ('id' in target) mapRef.current?.flyTo([target.id], { maxZoom: 5 });
+      if (view === 'globe') {
+        if ('id' in target) {
+          const shape = atlas.shapeById.has(target.id) ? target.id : [...countsAs([target.id])].find((x) => atlas.shapeById.has(x));
+          if (shape) void globeRef.current?.flyTo(shape);
+        } else void globeRef.current?.flyToPoint(target.lng, target.lat, 6);
+      } else if ('id' in target) mapRef.current?.flyTo([target.id], { maxZoom: 5 });
       else mapRef.current?.flyToPoint(target.lng, target.lat, 14);
     }, 350);
   };
@@ -101,7 +120,9 @@ export default function Travels() {
     </ul>
   );
 
-  const map = <WorldMap ref={mapRef} layer="plain" className="travel-map" fills={fills} areas={areas} onCountryClick={(id) => toggle(id)} showLabels markers={markers} />;
+  const map = view === 'globe'
+    ? <Globe ref={globeRef} layer="plain" fast fills={globeFills} markers={markers} onCountryClick={(id) => toggle(id)} ariaLabel={t('travel.title')} />
+    : <WorldMap ref={mapRef} layer="plain" className="travel-map" fills={fills} areas={areas} onCountryClick={(id) => toggle(id)} showLabels markers={markers} />;
   const legend = (
     <>
       <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: BEEN_FILL }} />{t('travel.been')}</span>
@@ -133,16 +154,18 @@ export default function Travels() {
       <TravelDetails kind={detail} onClose={() => setDetail(null)} onShow={(id) => show({ id })} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard onClick={() => setDetail('been')} testId="travel-tile-been" icon={<Plane className="h-5 w-5" />} label={t('travel.countries')} value={stats.been} sub={stats.places ? t('travel.ofWorldPlaces', { pct: Math.round(stats.share * 100), n: stats.places }) : t('travel.ofWorld', { pct: Math.round(stats.share * 100) })} />
-        <StatCard onClick={() => setDetail('continents')} icon={<MapPinned className="h-5 w-5" />} label={t('travel.continents')} value={`${stats.continentCount}/6`} />
-        <StatCard onClick={() => setDetail('wish')} icon={<Heart className="h-5 w-5" />} label={t('travel.wishlist')} value={stats.wish} accent="text-warn" />
-        <StatCard onClick={() => setDetail('area')} icon={<MapPinned className="h-5 w-5" />} label={t('travel.area')} value={tx.compact(stats.area)} sub="km²" />
+        <StatCard onClick={() => setDetail('cities')} testId="travel-tile-cities" icon={<Building2 className="h-5 w-5" />} label={t('tl.cityCount')} value={num(cityList.length)} sub={cityList.length ? t('travel.citiesIn', { n: new Set(cityList.map(([, c]) => c.c)).size }) : t('travel.citiesAdd')} />
+        <StatCard onClick={() => setDetail('continents')} icon={<MapPinned className="h-5 w-5" />} label={t('travel.continents')} value={`${stats.continentCount}/6`} sub={t('facts.popShare', { pct: Math.round(facts.popShare * 100) })} />
+        <StatCard onClick={() => setDetail('area')} icon={<Route className="h-5 w-5" />} label={t('facts.farthest')} value={facts.farthest ? `${num(Math.round(facts.farthest.km))} km` : '–'}
+          sub={facts.farthest ? `${name(facts.farthest.a)} ↔ ${name(facts.farthest.b)}` : t('travel.farthestHint')} />
       </div>
 
       <section className="card overflow-hidden" data-testid="travel-map">
         <div className="card-pad flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-muted">{t('travel.tapHint')}</div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Seg value={mode} onChange={setMode} options={[{ value: 'been', label: t('travel.been') }, { value: 'wish', label: t('travel.wish') }]} />
+            <Seg value={view} onChange={setView} options={[{ value: 'map', label: <span className="flex items-center gap-1"><MapIcon className="h-3.5 w-3.5" />{t('travel.viewMap')}</span> }, { value: 'globe', label: <span className="flex items-center gap-1" data-testid="travel-globe"><Globe2 className="h-3.5 w-3.5" />{t('travel.viewGlobe')}</span> }]} />
             <button className="btn-secondary h-9 w-9 p-0" onClick={() => setFull(true)} aria-label={t('travel.fullscreen')} title={t('travel.fullscreen')} data-testid="travel-fullscreen"><Maximize2 className="h-4 w-4" /></button>
           </div>
         </div>
@@ -157,7 +180,8 @@ export default function Travels() {
           style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: keyboard ? 0 : 'env(safe-area-inset-bottom)', bottom: keyboard }}>
           <div className="flex items-center gap-2 border-b border-line px-3 py-2">
             <Seg value={mode} onChange={setMode} options={[{ value: 'been', label: t('travel.been') }, { value: 'wish', label: t('travel.wish') }]} />
-            <span className="min-w-0 truncate text-xs font-semibold tabular-nums sm:text-sm">{t('travel.countShort', { n: stats.been, w: stats.wish })}</span>
+            <Seg value={view} onChange={setView} options={[{ value: 'map', label: <span className="flex items-center gap-1"><MapIcon className="h-3.5 w-3.5" />{t('travel.viewMap')}</span> }, { value: 'globe', label: <span className="flex items-center gap-1" data-testid="travel-globe"><Globe2 className="h-3.5 w-3.5" />{t('travel.viewGlobe')}</span> }]} />
+            <span className="hidden min-w-0 truncate text-xs font-semibold tabular-nums sm:inline sm:text-sm">{t('travel.countShort', { n: stats.been, w: stats.wish })}</span>
             <button className="btn-secondary ml-auto h-9 w-9 shrink-0 p-0" onClick={() => setFull(false)} aria-label={t('travel.exitFullscreen')} title={t('travel.exitFullscreen')}><Minimize2 className="h-4 w-4" /></button>
           </div>
           <div className="relative min-h-0 flex-1">{map}</div>
@@ -168,6 +192,12 @@ export default function Travels() {
         </div>,
         document.body,
       )}
+
+      <TravelFactsCard />
+
+      <TravelTimelineStats />
+
+      <FriendsTravels />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card card-pad space-y-3">
@@ -191,12 +221,6 @@ export default function Travels() {
           <p className="text-xs text-faint">{t('travel.friendsHint')}</p>
         </section>
       </div>
-
-      <TravelFactsCard />
-
-      <TravelTimelineStats onTile={setDetail} />
-
-      <FriendsTravels />
 
       <section className="card card-pad space-y-3">
         <h2 className="h-display text-xl">{t('travel.beenList', { n: num(been.length) })}</h2>

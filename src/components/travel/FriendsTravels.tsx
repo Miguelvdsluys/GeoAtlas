@@ -18,6 +18,8 @@ export function FriendsTravels() {
   const user = useAuth((s) => s.user);
   const share = useProgress((s) => s.travelShare?.on !== false);
   const setTravelShare = useProgress((s) => s.setTravelShare);
+  const shareTowns = useProgress((s) => !!s.cityShare?.on);
+  const setCityShare = useProgress((s) => s.setCityShare);
   const { state, friends } = useFriendResults();
   const [open, setOpen] = useState<string | null>(null);
   const withTravel = friends.filter((f) => f.travel && (f.travel.been.length || f.travel.wish.length))
@@ -25,6 +27,10 @@ export function FriendsTravels() {
 
   const toggleShare = (on: boolean) => {
     setTravelShare(on);
+    if (user) void publishTravel();
+  };
+  const toggleTowns = (on: boolean) => {
+    setCityShare(on);
     if (user) void publishTravel();
   };
 
@@ -38,7 +44,11 @@ export function FriendsTravels() {
           <span>{t('travel.shareToggle')}</span>
         </label>
       </div>
-      <p className="text-xs text-muted">{share ? t('travel.shareOn') : t('travel.shareOff')}</p>
+      <label className={`flex cursor-pointer items-center gap-2 text-sm ${share ? '' : 'pointer-events-none opacity-50'}`} data-testid="city-share-toggle">
+        <input type="checkbox" checked={share && shareTowns} disabled={!share} onChange={(e) => toggleTowns(e.target.checked)} />
+        <span>{t('travel.shareTowns')}</span>
+      </label>
+      <p className="text-xs text-muted">{!share ? t('travel.shareOff') : shareTowns ? t('travel.shareOnTowns') : t('travel.shareOn')}</p>
 
       {state === 'loading' && <p className="text-sm text-muted">{t('app.loading')}</p>}
       {(state === 'signed-out' || state === 'not-sharing') && (
@@ -53,11 +63,11 @@ export function FriendsTravels() {
               <button type="button" className="flex w-full items-center gap-3 px-3 py-2.5 text-left" onClick={() => setOpen(open === f.uid ? null : f.uid)} aria-expanded={open === f.uid}>
                 <Avatar look={f.look} size={30} />
                 <span className="min-w-0 flex-1 truncate font-semibold">{f.profile?.name}</span>
-                <span className="text-sm tabular-nums text-muted">{t('travel.friendCount', { n: num(f.travel!.been.length) })}</span>
+                <span className="text-sm tabular-nums text-muted">{f.cities?.length ? t('travel.friendCountTowns', { n: num(f.travel!.been.length), s: num(f.cities.length) }) : t('travel.friendCount', { n: num(f.travel!.been.length) })}</span>
                 <span className="hidden text-xs font-semibold text-accent sm:inline">{t('cmp.open')}</span>
                 <ChevronDown className={`h-4 w-4 text-muted transition ${open === f.uid ? 'rotate-180' : ''}`} />
               </button>
-              {open === f.uid && <div className="border-t border-line px-3 pb-3 pt-3"><FriendTravelCompare name={f.profile?.name ?? ''} travel={f.travel!} /></div>}
+              {open === f.uid && <div className="border-t border-line px-3 pb-3 pt-3"><FriendTravelCompare name={f.profile?.name ?? ''} travel={f.travel!} towns={f.cities} /></div>}
             </li>
           ))}
         </ul>
