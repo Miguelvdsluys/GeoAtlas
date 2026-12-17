@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { geoOrthographic, geoPath, geoGraticule10, geoContains, geoBounds, geoCircle, geoCentroid } from 'd3-geo';
+import { geoOrthographic, geoPath, geoGraticule10, geoContains, geoBounds, geoCircle, geoCentroid, geoArea } from 'd3-geo';
 import { feature } from 'topojson-client';
 import { presimplify, simplify, quantile } from 'topojson-simplify';
 import type { Topology, GeometryCollection } from 'topojson-specification';
@@ -35,6 +35,32 @@ export interface GlobeProps {
   ariaLabel?: string;
   /** Quicker fly-to animations (for maps you navigate a lot, like Mijn reizen). */
   fast?: boolean;
+  /** Draw country names on the visible side (more names as you zoom in). */
+  showLabels?: boolean;
+}
+
+const simplifiedCache = new WeakMap<object, Map<number, CountryShape[]>>();
+/** Country shapes with only the most important points kept (q: lower keeps fewer points). */
+function simplified(atlas: ReturnType<typeof useAtlas>, q: number): CountryShape[] {
+  let byQ = simplifiedCache.get(atlas);
+  if (!byQ) { byQ = new Map(); simplifiedCache.set(atlas, byQ); }
+  const hit = byQ.get(q);
+  if (hit) return hit;
+  const topo = JSON.parse(JSON.stringify(atlas.topo)) as Topology<{ countries: GeometryCollection }>;
+  const pre = presimplify(topo as never);
+  const simp = simplify(pre, quantile(pre, q)) as unknown as Topology<{ countries: GeometryCollection }>;
+  const out = (feature(simp, simp.objects.countries) as unknown as { features: CountryShape[] }).features.map((f) => ({ ...f, id: String(f.id), geometry: dropFlipped(f.geometry) }));
+  byQ.set(q, out);
+  return out;
+}
+
+/** Simplifying can squash a tiny island so its ring turns inside out; on a sphere that fills the whole world. Drop those. */
+function dropFlipped(g: CountryShape['geometry']): CountryShape['geometry'] {
+  if (!g) return g;
+  const ok = (rings: unknown) => geoArea({ type: 'Polygon', coordinates: rings } as never) < 2 * Math.PI;
+  if (g.type === 'Polygon') return ok(g.coordinates) ? g : { type: 'MultiPolygon', coordinates: [] } as never;
+  if (g.type === 'MultiPolygon') return { ...g, coordinates: g.coordinates.filter(ok) };
+  return g;
 }
 
 function cssVar(name: string): string {
@@ -47,7 +73,7 @@ const MARK_VAR: Record<CountryMark, string> = {
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, ref) {
-  const { layer = 'political', fills, marks, selected, markers, onCountryClick, autoRotate = false, dayNight = false, interactive = true, className = '', ariaLabel, fast = false } = props;
+  const { layer = 'political', fills, marks, selected, markers, onCountryClick, autoRotate = false, dayNight = false, interactive = true, className = '', ariaLabel, fast = false, showLabels = false } = props;
   const atlas = useAtlas();
   const { name, t } = useT();
   const reduced = useReducedMotion();
@@ -72,13 +98,24 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
     return () => { ro.disconnect(); mo.disconnect(); };
   }, []);
 
-  const lowShapes = useMemo(() => {
-    if (atlas.shapesLo !== atlas.shapes) return atlas.shapesLo;
-    const topo = JSON.parse(JSON.stringify(atlas.topo)) as Topology<{ countries: GeometryCollection }>;
-    const pre = presimplify(topo as never);
-    const simp = simplify(pre, quantile(pre, 0.55)) as unknown as Topology<{ countries: GeometryCollection }>;
-    return (feature(simp, simp.objects.countries) as unknown as { features: CountryShape[] }).features.map((f) => ({ ...f, id: String(f.id) }));
-  }, [atlas]);
+  const lowShapes = useMemo(() => (atlas.shapesLo !== atlas.shapes ? atlas.shapesLo : simplified(atlas, 0.55)), [atlas]);
+  // very light geometry for drawing while the globe moves (rotating, flying, dragging)
+  const tinyShapes = useMemo(() => simplified(atlas, 0.12), [atlas]);
+  // bounding cap per shape (centre + radius in degrees), so shapes on the far side are skipped
+  const caps = useMemo(() => {
+    const m = new Map<string, { c: [number, number]; r: number }>();
+    for (const s of tinyShapes) {
+      const c = geoCentroid(s) as [number, number];
+      let r = 0;
+      const walk = (a: unknown): void => {
+        if (Array.isArray(a) && typeof a[0] === 'number') { r = Math.max(r, geoDistanceDeg(c, a as [number, number])); return; }
+        if (Array.isArray(a)) a.forEach(walk);
+      };
+      walk((s.geometry as { coordinates?: unknown }).coordinates);
+      m.set(s.id, { c, r: r + 1.5 }); // a little slack for the full-detail outline
+    }
+    return m;
+  }, [tinyShapes]);
   const bounds = useMemo(() => atlas.shapes.map((s) => ({ s, b: geoBounds(s) })), [atlas]);
   const coloring = useMemo(() => politicalColoring(atlas.countries), [atlas]);
 
@@ -108,6 +145,15 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
     };
   }, [colors, marks, fills, atlas, layer, items, coloring]);
 
+  // biggest countries first, so they win when names overlap
+  const labelList = useMemo(() => (showLabels
+    ? atlas.countries.filter((c) => c.centroid && c.area).sort((a, b) => (b.area ?? 0) - (a.area ?? 0)).map((c) => ({ c, label: name(c) }))
+    : []), [atlas, showLabels, name]);
+
+  const lastBusy = useRef(0);
+  const sharpen = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (sharpen.current) clearTimeout(sharpen.current); }, []);
+  const pathCache = useRef<{ key: string; paths: (readonly [string, Path2D])[] }>({ key: '', paths: [] });
   const projection = useMemo(() => geoOrthographic().precision(0.4).clipAngle(90), []);
 
   const draw = useCallback(() => {
@@ -138,16 +184,31 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
 
     ctx.beginPath(); path(geoGraticule10()); ctx.strokeStyle = colors.grat; ctx.lineWidth = 0.6; ctx.stroke();
 
-    const shapes = busy.current ? lowShapes : atlas.shapes;
-    for (const s of shapes) {
-      ctx.beginPath(); path(s);
-      ctx.fillStyle = fillOf(s.id);
-      ctx.fill();
+    const center = projection.invert?.([w / 2, h / 2]) as [number, number] | undefined;
+    // detail: light while moving; once still, first medium and a moment later full detail when zoomed in,
+    // so the last frame of a movement never stalls on the heavy outlines
+    const now = performance.now();
+    if (busy.current) lastBusy.current = now;
+    const settling = now - lastBusy.current < 250;
+    if (!busy.current && settling && zoom.current >= 2.2) { if (sharpen.current) clearTimeout(sharpen.current); sharpen.current = setTimeout(() => { sharpen.current = null; drawRef.current(); }, 260); }
+    const all = busy.current ? tinyShapes : zoom.current < 2.2 || settling ? lowShapes : atlas.shapes;
+    // only what is on screen: the near side, and when zoomed in only the part inside the frame
+    const halfDiag = Math.hypot(w, h) / 2;
+    const reach = halfDiag < r ? (Math.asin(halfDiag / r) * 180) / Math.PI + 2 : 90;
+    const shapes = center ? all.filter((s) => { const cap = caps.get(s.id); return !cap || geoDistanceDeg(center, cap.c) - cap.r < reach; }) : all;
+    // projected outlines are cached per view, so a redraw for new colours (a tap) skips the projection work
+    const key = `${rot.current.join(',')}|${zoom.current}|${w}x${h}|${all === tinyShapes ? 't' : all === lowShapes ? 'l' : 'f'}`;
+    if (pathCache.current.key !== key) {
+      const geo = geoPath(projection);
+      pathCache.current = { key, paths: shapes.map((sh) => { const p2 = new Path2D(); geo.context(p2 as unknown as CanvasRenderingContext2D)(sh); return [sh.id, p2] as const; }) };
     }
-    ctx.beginPath();
-    for (const s of shapes) path(s);
-    ctx.strokeStyle = colors.border; ctx.lineWidth = 0.5; ctx.stroke();
-
+    const cached = pathCache.current.paths;
+    for (const [id, p2] of cached) {
+      ctx.fillStyle = fillOf(id);
+      ctx.fill(p2);
+    }
+    ctx.strokeStyle = colors.border; ctx.lineWidth = 0.5;
+    for (const [, p2] of cached) ctx.stroke(p2);
     const outlined = new Set<string>();
     if (selected) outlined.add(selected);
     if (marks) Object.entries(marks).forEach(([id, m]) => m !== 'dim' && outlined.add(id));
@@ -188,9 +249,36 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
       }
     }
+    if (showLabels) {
+      const center = projection.invert?.([w / 2, h / 2]) as [number, number] | undefined;
+      const halo = colors.dark ? 'rgba(10,20,32,0.85)' : 'rgba(255,255,255,0.9)';
+      ctx.fillStyle = colors.dark ? '#eef3f7' : '#14263a';
+      ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const boxes: [number, number, number, number][] = [];
+      for (const { c, label } of labelList) {
+        if (center) {
+          const d = geoDistanceDeg(center, c.centroid);
+          if (d > 80) continue;
+        }
+        // rough on-screen size of the country, in px
+        const px = (Math.sqrt(c.area ?? 0) / 6371) * r;
+        if (px < 15) continue;
+        const p = projection(c.centroid);
+        if (!p) continue;
+        const fs = Math.max(8.5, Math.min(14, 7.5 + px / 18));
+        ctx.font = `${c.sovereign ? 700 : 500} ${fs}px Manrope, system-ui, sans-serif`;
+        const tw = ctx.measureText(label).width;
+        const box: [number, number, number, number] = [p[0] - tw / 2 - 2, p[1] - fs / 2 - 1, p[0] + tw / 2 + 2, p[1] + fs / 2 + 1];
+        if (boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+        boxes.push(box);
+        ctx.strokeText(label, p[0], p[1]);
+        ctx.fillText(label, p[0], p[1]);
+      }
+    }
     // rim
     ctx.beginPath(); path({ type: 'Sphere' }); ctx.strokeStyle = colors.dark ? 'rgba(180,210,230,0.35)' : 'rgba(11,27,43,0.25)'; ctx.lineWidth = 1; ctx.stroke();
-  }, [size, colors, projection, atlas, lowShapes, fillOf, selected, marks, hover, dayNight, markers]);
+  }, [size, colors, projection, atlas, lowShapes, fillOf, selected, marks, hover, dayNight, markers, showLabels, labelList, tinyShapes, caps]);
 
   const drawRef = useRef(draw);
   drawRef.current = draw;
