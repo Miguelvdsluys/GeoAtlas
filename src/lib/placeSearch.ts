@@ -4,8 +4,8 @@
  * each word of their name, and a shard is only fetched once someone types that letter.
  */
 
-/** [geonamesId, name, ISO2 country, lat, lng, population, Dutch name?] */
-export type PlaceRow = [number, string, string, number, number, number, string?];
+/** [geonamesId, name, ISO2 country, lat, lng, population, Dutch name (or null)?, English name?] */
+export type PlaceRow = [number, string, string, number, number, number, (string | null)?, string?];
 
 const FOLD: Record<string, string> = { ø: 'o', œ: 'o', æ: 'a', ł: 'l', đ: 'd', ı: 'i' };
 /** Lower case without accents, as used to build the shards (keep in sync with scripts/build-places.mjs). */
@@ -35,7 +35,9 @@ export function loadShard(key: string, fetcher: typeof fetch = fetch): Promise<I
   return p;
 }
 
-export const indexRows = (rows: PlaceRow[]): Indexed[] => rows.map((row) => ({ row, keys: [placeKey(row[1]), ...(row[6] ? [placeKey(row[6])] : [])] }));
+export const indexRows = (rows: PlaceRow[]): Indexed[] => rows.map((row) => ({ row, keys: [placeKey(row[1]), ...(row[6] ? [placeKey(row[6])] : []), ...(row[7] ? [placeKey(row[7])] : [])] }));
+/** Name to show: the Dutch name in Dutch, the English name in English, else the local name. */
+export const placeLabel = (r: PlaceRow, lang: string) => (lang === 'nl' && r[6] ? r[6] : lang !== 'nl' && r[7] ? r[7] : r[1]);
 
 /**
  * Best matches for a query: the whole name first (exact, then starts with), then a later word of the name

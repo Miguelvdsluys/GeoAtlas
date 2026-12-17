@@ -11,7 +11,7 @@ import { useProgress } from '@/state/progress';
 import { toast } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { travelPlaceById } from '@/lib/overseas';
-import { loadShard, placeKey, searchPlaces, shardOf, type PlaceRow } from '@/lib/placeSearch';
+import { loadShard, placeKey, placeLabel, searchPlaces, shardOf, type PlaceRow } from '@/lib/placeSearch';
 import { townCountry } from '@/lib/timeline/places';
 import type { CityRow } from '@/lib/timeline/geocode';
 
@@ -57,7 +57,7 @@ export function CitySearch({ dropUp = false, onPicked, autoFocus }: {
     return () => { alive = false; clearTimeout(timer); };
   }, [q, byCc]);
 
-  const label = (r: PlaceRow) => (lang === 'nl' && r[6] ? r[6] : r[1]);
+  const label = (r: PlaceRow) => placeLabel(r, lang);
   const visited = (r: PlaceRow) => cities?.[String(r[0])]?.s === 'been';
   const pick = (r: PlaceRow) => {
     const id = String(r[0]);

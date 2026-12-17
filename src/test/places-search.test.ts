@@ -26,6 +26,10 @@ describe('town search', () => {
     expect(searchPlaces(shard('d'), 'den haag', names)[0][1]).toBe('The Hague');
     expect(searchPlaces(shard('h'), 'haag', names).some((r) => r[1] === 'The Hague')).toBe(true);
     expect(searchPlaces(shard('p'), 'paris verenigde', names).every((r) => r[2] === 'US')).toBe(true);
+    // English names of towns GeoNames lists under their local name, and towns we added ourselves
+    expect(searchPlaces(shard('b'), 'bruges', names)[0].slice(1, 3)).toEqual(['Brugge', 'BE']);
+    expect(searchPlaces(shard('k'), 'keulen', names)[0][1]).toBe('Köln');
+    expect(searchPlaces(shard('g'), 'galway', names)[0][2]).toBe('IE');
     // small towns too
     expect(searchPlaces(shard('g'), 'giethoorn', names)[0]?.[2]).toBe('NL');
   });

@@ -7,6 +7,7 @@
 import type { Country } from '@/data/types';
 import type { ImportSummary } from '@/lib/timeline/aggregate';
 import { placeKey, type PlaceRow } from '@/lib/placeSearch';
+import { countsAs } from '@/lib/overseas';
 
 /** Splits CSV text into rows (comma, semicolon or tab; quoted cells with "" escapes and line breaks). */
 export function parseCsv(text: string): string[][] {
@@ -140,7 +141,7 @@ export async function csvSummary(places: Country[], items: CsvPlace[], r: CsvRes
       const cands = await r.findTowns(townName);
       const want = country ? cca2.get(country) : undefined;
       const key = placeKey(townName).trim();
-      const exact = cands.filter((c) => placeKey(c[1]) === key || (c[6] && placeKey(c[6]) === key));
+      const exact = cands.filter((c) => [c[1], c[6], c[7]].some((n) => n && placeKey(n) === key));
       const pool = exact.length ? exact : cands;
       town = (want ? pool.find((c) => c[2] === want) : pool[0]) ?? town;
       if (town && !country) country = r.townCountry(town);
@@ -153,7 +154,11 @@ export async function csvSummary(places: Country[], items: CsvPlace[], r: CsvRes
       const id = String(town[0]);
       const cur = towns.get(id);
       const y = year(cur, it.year);
-      towns.set(id, { id, name: town[1], country: r.townCountry(town) ?? country, lat: town[3], lng: town[4], pop: town[5], days: 0, ...y });
+      // the shapes decide (a town in England belongs to England), unless that is another country than the CSV says
+      // and the town's own code agrees with the CSV (Vatican City lies inside Italy's simplified shape)
+      const cand = r.townCountry(town);
+      const own = cand && cca2.get(cand) !== town[2] && cca2.get(country) === town[2] && !countsAs([cand]).has(country) ? country : cand ?? country;
+      towns.set(id, { id, name: town[1], country: own, lat: town[3], lng: town[4], pop: town[5], days: 0, ...y });
     }
   }
   const ys = [...countries.values()].flatMap((c) => [c.y0, c.y1]).filter((y): y is number => y != null);
