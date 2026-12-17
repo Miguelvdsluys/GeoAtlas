@@ -32,7 +32,7 @@ export function LeagueCard() {
   const top = st.division === DIVISIONS.length - 1;
   const reached = st.weekXp >= st.target;
   return (
-    <section className="card p-5 sm:p-6" data-testid="league">
+    <section className="card relative p-5 transition hover:border-accent/40 sm:p-6" data-testid="league">
       <div className="flex items-center gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: `${DIVISION_COLOR[st.division]}33`, color: DIVISION_COLOR[st.division] }}><Shield className="h-6 w-6" /></span>
         <div className="min-w-0 flex-1">
@@ -56,7 +56,8 @@ export function LeagueCard() {
           ))}
         </ol>
       )}
-      <Link to="/league" className="mt-4 flex items-center justify-between border-t border-line pt-3 text-sm font-bold text-accent">{t('league.open')}<ArrowRight className="h-4 w-4" /></Link>
+      {/* The whole card opens the weekly competition: it has no menu tile of its own. */}
+      <Link to="/league" className="mt-4 flex items-center justify-between border-t border-line pt-3 text-sm font-bold text-accent after:absolute after:inset-0 after:rounded-[inherit] after:content-['']">{t('league.open')}<ArrowRight className="h-4 w-4" /></Link>
     </section>
   );
 }
