@@ -179,13 +179,13 @@ export function Shell({ children }: { children: ReactNode }) {
       <AnimatePresence>
         {more && (
           <motion.div className="fixed inset-0 z-50 bg-navy/60 backdrop-blur-sm lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)}>
-            <motion.div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-navy p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]" initial={{ y: 300 }} animate={{ y: 0 }} exit={{ y: 300 }} transition={{ type: 'spring', damping: 30, stiffness: 300 }} onClick={(e) => e.stopPropagation()}>
+            <motion.div className="absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto no-scrollbar rounded-t-3xl bg-navy p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]" initial={{ y: 300 }} animate={{ y: 0 }} exit={{ y: 300 }} transition={{ type: 'spring', damping: 30, stiffness: 300 }} onClick={(e) => e.stopPropagation()}>
               <div className="mb-4 flex items-center justify-between"><span className="label text-white/50">{t('nav.more')}</span><button onClick={() => setMore(false)} className="text-white/60" aria-label={t('common.close')}><X className="h-5 w-5" /></button></div>
               <div className="mb-4"><UserChip collapsed={false} /></div>
               <div className="grid grid-cols-3 gap-2">
                 {NAV.filter((n) => !MOBILE_MAIN.includes(n.to)).map(({ to, key, icon: I }) => (
                   <NavLink key={to} to={to} className={({ isActive }) => `flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl px-1 py-3 text-center text-xs font-bold leading-tight ${isActive ? 'bg-white/10 text-accent' : 'bg-white/[0.04] text-white/75'}`}>
-                    <I className="h-5 w-5 shrink-0" /><span className="text-balance">{t(key)}</span>
+                    <I className="h-5 w-5 shrink-0" /><span className="break-words text-balance [overflow-wrap:anywhere]">{t(key)}</span>
                   </NavLink>
                 ))}
               </div>

@@ -7,8 +7,21 @@ on:
   push:
     branches:
       - main
+  # Deploy again once the Android app has published a new release, so the update files below are current.
+  workflow_run:
+    workflows: ['Android app']
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+concurrency:
+  group: hosting-live
+  cancel-in-progress: false
 jobs:
   build_and_deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -31,6 +44,28 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: geoatlas-game.firebasestorage.app
           VITE_FIREBASE_MESSAGING_SENDER_ID: "697361408169"
           VITE_FIREBASE_APP_ID: 1:697361408169:web:bba051eb8cf5e1c21c89b8
+      # The repository is private, so phones cannot read the GitHub release. Mirror the update feed and the
+      # live-update bundle to https://geoatlas-game.web.app/update/ instead. The APK is not mirrored: the
+      # Spark plan forbids executable files on Hosting.
+      - name: Mirror Android update files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist/update
+          if ! gh release download android-app --repo "$GITHUB_REPOSITORY" -p bundle.zip -D dist/update; then
+            echo "::warning::No android-app release found; deploying without update files."
+            rm -rf dist/update
+            exit 0
+          fi
+          base=https://geoatlas-game.web.app/update
+          gh release view android-app --repo "$GITHUB_REPOSITORY" --json name,body \
+            | jq --arg base "$base" --arg repo "$GITHUB_REPOSITORY" '{name, body, assets: [{name: "bundle.zip", browser_download_url: "\($base)/bundle.zip"}, {name: "GeoAtlas.apk", browser_download_url: "https://github.com/\($repo)/releases/latest/download/GeoAtlas.apk"}]}' \
+            > dist/update/latest.json
+          cat dist/update/latest.json
+          # Never publish files that do not match the checksums in the feed.
+          body=$(jq -r .body dist/update/latest.json)
+          want_bundle=$(sed -n 's/^bundleChecksum: *//p' <<<"$body")
+          [ -z "$want_bundle" ] || [ "$(sha256sum dist/update/bundle.zip | cut -d' ' -f1)" = "$want_bundle" ]
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

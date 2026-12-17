@@ -14,6 +14,8 @@ describe('weekly league', () => {
     expect(weekResult(300, 0)).toBe('up');
     expect(weekResult(0, 0)).toBe('stay');
     expect(weekResult(100, 1)).toBe('down');
+    expect(weekResult(833, 4)).toBe('down');
+    expect(weekResult(834, 4)).toBe('stay');
     expect(weekResult(9999, 4)).toBe('stay');
   });
   it('replays the weeks from the activity', () => {

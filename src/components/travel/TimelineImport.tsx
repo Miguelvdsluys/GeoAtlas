@@ -11,7 +11,11 @@ import { useProgress } from '@/state/progress';
 import { Modal, ProgressBar, toast } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { travelPlaceById } from '@/lib/overseas';
-import { cityLabel, geoPlaces, loadCities } from '@/lib/timeline/places';
+import { cityLabel, geoPlaces, loadCities, townCountry } from '@/lib/timeline/places';
+import { Geocoder, type CityRow } from '@/lib/timeline/geocode';
+import { csvPlaces, csvSummary, looksLikeCsv, parseCsv } from '@/lib/csvImport';
+import { loadShard, searchPlaces, shardOf, type PlaceRow } from '@/lib/placeSearch';
+import { travelPlaces } from '@/lib/overseas';
 import type { ImportSummary } from '@/lib/timeline/aggregate';
 import type { WorkerOut } from '@/lib/timeline/worker';
 
@@ -19,12 +23,27 @@ type Phase =
   | { k: 'intro' }
   | { k: 'reading'; pct: number; points: number }
   | { k: 'geocoding'; points: number }
-  | { k: 'review'; summary: ImportSummary }
+  | { k: 'review'; summary: ImportSummary & { wish?: string[]; unknown?: number; csv?: boolean } }
   | { k: 'error'; code: string };
 
-const ERRORS: Record<string, 'tl.errorEmpty' | 'tl.errorJson' | 'tl.errorBig' | 'tl.errorZip' | 'tl.errorData' | 'tl.errorTgz'> = {
-  tgz: 'tl.errorTgz', empty: 'tl.errorEmpty', json: 'tl.errorJson', tooBig: 'tl.errorBig', zip: 'tl.errorZip', data: 'tl.errorData',
+const ERRORS: Record<string, 'tl.errorEmpty' | 'tl.errorJson' | 'tl.errorBig' | 'tl.errorZip' | 'tl.errorData' | 'tl.errorTgz' | 'csv.error' | 'csv.empty'> = {
+  tgz: 'tl.errorTgz', csv: 'csv.error', csvEmpty: 'csv.empty', empty: 'tl.errorEmpty', json: 'tl.errorJson', tooBig: 'tl.errorBig', zip: 'tl.errorZip', data: 'tl.errorData',
 };
+
+/**
+ * A CSV (or other plain-text list) rather than a Timeline/Takeout file. Phones often hand over files with another
+ * name or type (text/comma-separated-values, application/octet-stream, no extension), so the start is sniffed too.
+ */
+async function isCsvFile(f: File): Promise<boolean> {
+  if (/\.(csv|tsv|txt)$/i.test(f.name) || /csv|comma-separated|tab-separated|text\/plain/i.test(f.type)) return true;
+  if (/\.(json|zip|tgz|gz)$/i.test(f.name) || f.size > 20_000_000) return false;
+  try {
+    const head = await f.slice(0, 2048).text();
+    return looksLikeCsv(head);
+  } catch {
+    return false;
+  }
+}
 
 export function TimelineImport({ open, onClose }: { open: boolean; onClose: () => void }) {
   const atlas = useAtlas();
@@ -32,6 +51,7 @@ export function TimelineImport({ open, onClose }: { open: boolean; onClose: () =
   const { t, name, num, lang } = tx;
   const travel = useProgress((s) => s.travel);
   const importTravel = useProgress((s) => s.importTravel);
+  const setTravel = useProgress((s) => s.setTravel);
   const places = travelPlaceById(atlas);
   const [phase, setPhase] = useState<Phase>({ k: 'intro' });
   const [pickedCountries, setPickedCountries] = useState<Set<string>>(new Set());
@@ -51,9 +71,37 @@ export function TimelineImport({ open, onClose }: { open: boolean; onClose: () =
   const close = () => { reset(); onClose(); };
   useEffect(() => () => stop(), []);
 
+  /** A CSV (e.g. an export of the Been app): small, so read here on the device without a worker. */
+  const startCsv = async (files: File[]) => {
+    setPhase({ k: 'geocoding', points: 0 });
+    try {
+      const items = (await Promise.all(files.map(async (f) => csvPlaces(parseCsv(await f.text()))))).flat();
+      if (!items.length) { setPhase({ k: 'error', code: 'csvEmpty' }); return; }
+      const needsPoints = items.some((i) => i.lat != null);
+      const geo = needsPoints ? new Geocoder(geoPlaces(atlas), await loadCities()) : null;
+      const findTowns = async (n: string): Promise<PlaceRow[]> => {
+        const key = shardOf(n);
+        return key ? searchPlaces(await loadShard(key), n, undefined, 30) : [];
+      };
+      const s = await csvSummary(travelPlaces(atlas), items, {
+        townCountry: (row) => townCountry(atlas, row.slice(0, 6) as CityRow),
+        findTowns,
+        ...(geo ? { at: (lat: number, lng: number) => { const town = geo.cityAt(lat, lng); return { country: geo.countryAt(lat, lng), town: town as PlaceRow | null }; } } : {}),
+      });
+      const summary = { ...s, countries: s.countries.filter((c) => places.has(c.id)), wish: s.wish.filter((id) => places.has(id)), csv: true };
+      if (!summary.countries.length && !summary.cities.length && !summary.wish.length) { setPhase({ k: 'error', code: 'csvEmpty' }); return; }
+      setPickedCountries(new Set(summary.countries.map((c) => c.id)));
+      setPickedCities(new Set(summary.cities.map((c) => c.id)));
+      setPhase({ k: 'review', summary });
+    } catch {
+      setPhase({ k: 'error', code: 'csv' });
+    }
+  };
+
   const start = async (files: File[]) => {
     if (!files.length) return;
     stop();
+    if ((await Promise.all(files.map(isCsvFile))).every(Boolean)) { await startCsv(files); return; }
     setPhase({ k: 'reading', pct: 0, points: 0 });
     let cities;
     try { cities = await loadCities(); } catch { setPhase({ k: 'error', code: 'data' }); return; }
@@ -86,7 +134,10 @@ export function TimelineImport({ open, onClose }: { open: boolean; onClose: () =
     const countries = s.countries.filter((c) => pickedCountries.has(c.id)).map((c) => ({ id: c.id, ...det(c) }));
     const cities = s.cities.filter((c) => pickedCities.has(c.id)).map((c) => ({ id: c.id, n: c.name, c: c.country, lat: c.lat, lng: c.lng, pop: c.pop, ...det(c) }));
     importTravel({ countries, cities });
-    toast({ title: t('tl.added'), text: t('tl.addedText', { c: countries.length, s: cities.length }), tone: 'success' });
+    // "want to go" rows of a CSV: on the wish list, unless you have been there already
+    const wish = (s.wish ?? []).filter((id) => !countries.some((c) => c.id === id) && travel?.[id]?.s !== 'been');
+    for (const id of wish) setTravel(id, 'wish');
+    toast({ title: t('tl.added'), text: t('tl.addedText', { c: countries.length, s: cities.length }) + (wish.length ? ` ${t('csv.wishAdded', { n: wish.length })}` : ''), tone: 'success' });
     close();
   };
 
@@ -125,9 +176,10 @@ export function TimelineImport({ open, onClose }: { open: boolean; onClose: () =
               <li>{t('tl.howIos')}</li>
               <li>{t('tl.howPhotos')}</li>
               <li>{t('tl.howTakeout')}</li>
+              <li>{t('csv.how')}</li>
             </ul>
           </details>
-          <input ref={input} type="file" multiple accept=".json,.zip,.tgz,.gz,application/json,application/zip,application/gzip" className="hidden" data-testid="timeline-file"
+          <input ref={input} type="file" multiple accept=".json,.zip,.tgz,.gz,.csv,.tsv,.txt,application/json,application/zip,application/gzip,text/csv,text/plain" className="hidden" data-testid="timeline-file"
             onChange={(e) => void start([...(e.target.files ?? [])])} />
           <button className="btn-primary w-full sm:w-auto" onClick={() => input.current?.click()}><FileUp className="h-4 w-4" />{t('tl.pick')}</button>
         </div>
@@ -155,7 +207,9 @@ export function TimelineImport({ open, onClose }: { open: boolean; onClose: () =
           <div className="space-y-5" data-testid="timeline-review">
             <div>
               <div className="h-display text-xl">{s.y0 != null ? t('tl.foundYears', { c: s.countries.length, s: s.cities.length, y0: s.y0, y1: s.y1 ?? s.y0 }) : t('tl.found', { c: s.countries.length, s: s.cities.length })}</div>
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5 text-good" />{t('tl.readNote', { n: num(s.points) })}</p>
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5 text-good" />{s.csv ? t('csv.readNote', { n: num(s.points) }) : t('tl.readNote', { n: num(s.points) })}</p>
+              {!!s.unknown && <p className="mt-1 text-xs text-warn">{t('csv.unknown', { n: num(s.unknown) })}</p>}
+              {!!s.wish?.length && <p className="mt-1 text-xs text-muted">{t('csv.wish', { n: num(s.wish.length) })}</p>}
             </div>
 
             <section className="space-y-2">
@@ -178,7 +232,7 @@ export function TimelineImport({ open, onClose }: { open: boolean; onClose: () =
                         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{name(p)}</span>
                         {already && <span className="rounded-full bg-good/15 px-2 text-[11px] text-good">{t('tl.already')}</span>}
                         {!c.stayed && <span className="rounded-full bg-warn/15 px-2 text-[11px] text-warn">{t('tl.transit')}</span>}
-                        <span className="shrink-0 text-xs tabular-nums text-muted">{[days(c.days), years(c.y0, c.y1)].filter(Boolean).join(' · ')}</span>
+                        <span className="shrink-0 text-xs tabular-nums text-muted">{[c.days ? days(c.days) : '', years(c.y0, c.y1)].filter(Boolean).join(' · ')}</span>
                       </label>
                     </li>
                   );
@@ -222,7 +276,7 @@ export function TimelineImport({ open, onClose }: { open: boolean; onClose: () =
             <p className="flex items-start gap-1.5 text-xs text-muted"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-good" />{t('tl.privacy4')}</p>
 
             <div className="flex flex-wrap gap-2">
-              <button className="btn-primary" onClick={save} disabled={!pickedCountries.size && !pickedCities.size} data-testid="timeline-save">{t('tl.add', { c: pickedCountries.size, s: pickedCities.size })}</button>
+              <button className="btn-primary" onClick={save} disabled={!pickedCountries.size && !pickedCities.size && !s.wish?.length} data-testid="timeline-save">{t('tl.add', { c: pickedCountries.size, s: pickedCities.size })}</button>
               <button className="btn-secondary" onClick={close}>{t('tl.cancel')}</button>
             </div>
           </div>

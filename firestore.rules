@@ -40,11 +40,12 @@ service cloud.firestore {
             (accepted(uid, request.auth.uid) || accepted(request.auth.uid, uid))));
         allow create, update: if signedIn() && request.auth.uid == uid
           && getAfter(/databases/$(database)/documents/socialProfiles/$(uid)).data.active == true
-          && ((statId == 'current' && validSummary()) || (statId == 'detail' && validDetail()) || (statId == 'levels' && validLevels()) || (statId == 'daily' && validDaily()) || (statId == 'look' && validLook()) || (statId == 'travel' && validTravel()));
+          && ((statId == 'current' && validSummary()) || (statId == 'detail' && validDetail()) || (statId == 'levels' && validLevels()) || (statId == 'daily' && validDaily()) || (statId == 'look' && validLook()) || (statId == 'travel' && validTravel()) || (statId == 'cities' && validCities()));
         allow delete: if signedIn() && request.auth.uid == uid;
         function validSummary() {
-          return request.resource.data.keys().hasOnly(['xp','week','weekXp','day','dailyScore','answers','correct','quizzes','badges','streak','lastDay','updatedAt'])
+          return request.resource.data.keys().hasOnly(['xp','week','weekXp','division','day','dailyScore','answers','correct','quizzes','badges','streak','lastDay','updatedAt'])
           && request.resource.data.xp is number && request.resource.data.xp >= 0
+          && (!('division' in request.resource.data) || (request.resource.data.division is int && request.resource.data.division >= 0 && request.resource.data.division <= 4))
           && request.resource.data.weekXp is number && request.resource.data.weekXp >= 0
           && request.resource.data.week is string && request.resource.data.week.size() == 10
           && request.resource.data.day is string && request.resource.data.day.size() == 10
@@ -81,6 +82,14 @@ service cloud.firestore {
           return d.keys().hasOnly(['been', 'wish', 'updatedAt']) && d.keys().hasAll(['been', 'wish', 'updatedAt'])
             && d.been is list && d.been.size() <= 250
             && d.wish is list && d.wish.size() <= 250
+            && d.updatedAt == request.time;
+        }
+        // Towns you chose to share with friends in "Mijn reizen" (name, country and the town's public centre only;
+        // never days, years or your own coordinates). Opt-in, separate from the travel map.
+        function validCities() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['cities', 'updatedAt']) && d.keys().hasAll(['cities', 'updatedAt'])
+            && d.cities is list && d.cities.size() <= 500
             && d.updatedAt == request.time;
         }
         // Daily-challenge score (0-100) per day, for the last 120 days.

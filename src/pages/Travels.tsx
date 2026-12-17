@@ -1,15 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { FileUp, Heart, MapPinned, Maximize2, Minimize2, Plane, Play, Share2, X } from 'lucide-react';
+import { Building2, FileUp, Globe2, Map as MapIcon, MapPinned, Maximize2, Minimize2, Plane, Play, Route, Share2, X } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { CountryInput, PageHeader, ProgressBar, Seg, StatCard } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
-import { WorldMap, type MapArea, type MapMarker } from '@/components/map/WorldMap';
+import { WorldMap, type MapArea, type MapHandle, type MapMarker } from '@/components/map/WorldMap';
 import { TimelineImport } from '@/components/travel/TimelineImport';
 import { TravelTimelineStats } from '@/components/travel/TravelTimelineStats';
+import { CitySearch } from '@/components/travel/CitySearch';
+import { TravelDetails, type TravelDetail } from '@/components/travel/TravelDetails';
+import { FriendsTravels } from '@/components/travel/FriendsTravels';
+import { TravelFactsCard } from '@/components/travel/TravelFactsCard';
+import { Globe, type GlobeHandle } from '@/components/map/Globe';
+import { countsAs } from '@/lib/overseas';
+import { travelFacts } from '@/lib/travelFacts';
+import { useKeyboardInset } from '@/lib/useKeyboardInset';
 import { quizUrl } from '@/lib/quiz/url';
 import { shareText } from '@/lib/share';
 import { travelAreas, travelPlaceById, travelPlaces } from '@/lib/overseas';
@@ -36,6 +44,15 @@ export default function Travels() {
   const [importing, setImporting] = useState(false);
   const cities = useProgress((s) => s.cities);
   const [showCities, setShowCities] = useState(true);
+  const [searchKind, setSearchKind] = useState<'country' | 'city'>('country');
+  const [detail, setDetail] = useState<TravelDetail | null>(null);
+  const mapRef = useRef<MapHandle>(null);
+  const globeRef = useRef<GlobeHandle>(null);
+  const [view, setViewState] = useState<'map' | 'globe'>(() => (localStorage.getItem('geoatlas-travel-view') === 'globe' ? 'globe' : 'map'));
+  const setView = (v: 'map' | 'globe') => { setViewState(v); try { localStorage.setItem('geoatlas-travel-view', v); } catch { /* private mode */ } };
+  const facts = useMemo(() => travelFacts(atlas, travelIds(travel, 'been')), [atlas, travel]);
+  const mapBox = useRef<HTMLDivElement>(null);
+  const keyboard = useKeyboardInset();
   const cityList = useMemo(() => visitedCities(cities), [cities]);
   const markers = useMemo<MapMarker[]>(() => (showCities ? cityList.map(([id, c]) => ({ id: `city-${id}`, lng: c.lng, lat: c.lat, kind: 'visit' })) : []), [cityList, showCities]);
   useEffect(() => {
@@ -54,6 +71,13 @@ export default function Travels() {
     for (const id of travelIds(travel, 'been')) f[id] = BEEN_FILL;
     return f;
   }, [travel]);
+  // the globe draws whole countries: a visited part (England, Réunion) colours its country
+  const globeFills = useMemo(() => {
+    const f: Record<string, string> = {};
+    for (const id of countsAs(travelIds(travel, 'wish'))) f[id] = WISH_FILL;
+    for (const id of countsAs(travelIds(travel, 'been'))) f[id] = BEEN_FILL;
+    return f;
+  }, [travel]);
 
   const toggle = (id: string) => {
     if (!pickable.has(id)) return;
@@ -61,6 +85,21 @@ export default function Travels() {
     setTravel(id, cur === mode ? 'none' : mode);
   };
   const add = (id: string, s: TravelState) => setTravel(id, s);
+  /** Brings the map into view (the keyboard may have pushed it away) and zooms to a country or town. */
+  const show = (target: { id: string } | { lat: number; lng: number }) => {
+    (document.activeElement as HTMLElement | null)?.blur?.(); // closes the keyboard
+    if (!full) mapBox.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    // wait for the keyboard to close and the map to get its full size again
+    setTimeout(() => {
+      if (view === 'globe') {
+        if ('id' in target) {
+          const shape = atlas.shapeById.has(target.id) ? target.id : [...countsAs([target.id])].find((x) => atlas.shapeById.has(x));
+          if (shape) void globeRef.current?.flyTo(shape);
+        } else void globeRef.current?.flyToPoint(target.lng, target.lat, 6);
+      } else if ('id' in target) mapRef.current?.flyTo([target.id], { maxZoom: 5 });
+      else mapRef.current?.flyToPoint(target.lng, target.lat, 14);
+    }, 350);
+  };
   const quiz = (s: 'been' | 'wish') => navigate(quizUrl({ mode: 'master', variant: 'default', region: 'custom', customIds: travelQuizIds(travel, s, atlas), count: 10, difficulty: 'medium', gameMode: 'normal' }));
   const share = async () => setShared(await shareText(travelShareText(stats, { title: t('travel.title'), line: t('travel.shareLine', { n: stats.been, pct: Math.round(stats.share * 100), c: stats.continentCount }) })));
 
@@ -81,7 +120,9 @@ export default function Travels() {
     </ul>
   );
 
-  const map = <WorldMap layer="plain" className="travel-map" fills={fills} areas={areas} onCountryClick={(id) => toggle(id)} showLabels markers={markers} />;
+  const map = view === 'globe'
+    ? <Globe ref={globeRef} layer="plain" fast fills={globeFills} markers={markers} onCountryClick={(id) => toggle(id)} ariaLabel={t('travel.title')} />
+    : <WorldMap ref={mapRef} layer="plain" className="travel-map" fills={fills} areas={areas} onCountryClick={(id) => toggle(id)} showLabels markers={markers} />;
   const legend = (
     <>
       <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: BEEN_FILL }} />{t('travel.been')}</span>
@@ -94,50 +135,69 @@ export default function Travels() {
       )}
     </>
   );
-  const search = <CountryInput pool={pool} onPick={(c) => add(c.id, mode)} placeholder={t(mode === 'been' ? 'travel.addBeen' : 'travel.addWish')} />;
+  const search = (
+    <div className="flex items-center gap-2">
+      <Seg value={searchKind} onChange={setSearchKind} options={[{ value: 'country', label: t('travel.searchCountry') }, { value: 'city', label: t('travel.searchCity') }]} />
+      <div className="min-w-0 flex-1">
+        {searchKind === 'country'
+          ? <CountryInput dropUp pool={pool} onPick={(c) => { add(c.id, mode); show({ id: c.id }); }} placeholder={t(mode === 'been' ? 'travel.addBeen' : 'travel.addWish')} />
+          : <CitySearch dropUp onPicked={(p) => show(p)} />}
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
       <PageHeader eyebrow={t('nav.progress')} title={t('travel.title')} subtitle={t('travel.subtitle')} icon={<Plane className="h-6 w-6" />}
         actions={<button className="btn-secondary" onClick={() => setImporting(true)} data-testid="timeline-import"><FileUp className="h-4 w-4" />{t('tl.button')}</button>} />
       <TimelineImport open={importing} onClose={() => setImporting(false)} />
+      <TravelDetails kind={detail} onClose={() => setDetail(null)} onShow={(id) => show({ id })} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard icon={<Plane className="h-5 w-5" />} label={t('travel.countries')} value={stats.been} sub={stats.places ? t('travel.ofWorldPlaces', { pct: Math.round(stats.share * 100), n: stats.places }) : t('travel.ofWorld', { pct: Math.round(stats.share * 100) })} />
-        <StatCard icon={<MapPinned className="h-5 w-5" />} label={t('travel.continents')} value={`${stats.continentCount}/6`} />
-        <StatCard icon={<Heart className="h-5 w-5" />} label={t('travel.wishlist')} value={stats.wish} accent="text-warn" />
-        <StatCard icon={<MapPinned className="h-5 w-5" />} label={t('travel.area')} value={tx.compact(stats.area)} sub="km²" />
+        <StatCard onClick={() => setDetail('been')} testId="travel-tile-been" icon={<Plane className="h-5 w-5" />} label={t('travel.countries')} value={stats.been} sub={stats.places ? t('travel.ofWorldPlaces', { pct: Math.round(stats.share * 100), n: stats.places }) : t('travel.ofWorld', { pct: Math.round(stats.share * 100) })} />
+        <StatCard onClick={() => setDetail('cities')} testId="travel-tile-cities" icon={<Building2 className="h-5 w-5" />} label={t('tl.cityCount')} value={num(cityList.length)} sub={cityList.length ? t('travel.citiesIn', { n: new Set(cityList.map(([, c]) => c.c)).size }) : t('travel.citiesAdd')} />
+        <StatCard onClick={() => setDetail('continents')} icon={<MapPinned className="h-5 w-5" />} label={t('travel.continents')} value={`${stats.continentCount}/6`} sub={t('facts.popShare', { pct: Math.round(facts.popShare * 100) })} />
+        <StatCard onClick={() => setDetail('area')} icon={<Route className="h-5 w-5" />} label={t('facts.farthest')} value={facts.farthest ? `${num(Math.round(facts.farthest.km))} km` : '–'}
+          sub={facts.farthest ? `${name(facts.farthest.a)} ↔ ${name(facts.farthest.b)}` : t('travel.farthestHint')} />
       </div>
 
       <section className="card overflow-hidden" data-testid="travel-map">
         <div className="card-pad flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-muted">{t('travel.tapHint')}</div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Seg value={mode} onChange={setMode} options={[{ value: 'been', label: t('travel.been') }, { value: 'wish', label: t('travel.wish') }]} />
+            <Seg value={view} onChange={setView} options={[{ value: 'map', label: <span className="flex items-center gap-1"><MapIcon className="h-3.5 w-3.5" />{t('travel.viewMap')}</span> }, { value: 'globe', label: <span className="flex items-center gap-1" data-testid="travel-globe"><Globe2 className="h-3.5 w-3.5" />{t('travel.viewGlobe')}</span> }]} />
             <button className="btn-secondary h-9 w-9 p-0" onClick={() => setFull(true)} aria-label={t('travel.fullscreen')} title={t('travel.fullscreen')} data-testid="travel-fullscreen"><Maximize2 className="h-4 w-4" /></button>
           </div>
         </div>
-        <div className="h-72 sm:h-[26rem]">{!full && map}</div>
+        <div ref={mapBox} className="h-72 sm:h-[26rem]">{!full && map}</div>
         <div className="flex flex-wrap items-center gap-4 border-t border-line px-5 py-3 text-xs text-muted">
           {legend}
-          <div className="ml-auto w-full max-w-xs sm:w-72">{search}</div>
+          <div className="ml-auto w-full sm:w-96">{search}</div>
         </div>
       </section>
       {full && createPortal(
         <div className="fixed inset-0 z-[1000] flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label={t('travel.title')} data-testid="travel-fullscreen-view"
-          style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+          style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: keyboard ? 0 : 'env(safe-area-inset-bottom)', bottom: keyboard }}>
           <div className="flex items-center gap-2 border-b border-line px-3 py-2">
             <Seg value={mode} onChange={setMode} options={[{ value: 'been', label: t('travel.been') }, { value: 'wish', label: t('travel.wish') }]} />
-            <span className="min-w-0 truncate text-xs font-semibold tabular-nums sm:text-sm">{t('travel.countShort', { n: stats.been, w: stats.wish })}</span>
+            <Seg value={view} onChange={setView} options={[{ value: 'map', label: <span className="flex items-center gap-1"><MapIcon className="h-3.5 w-3.5" />{t('travel.viewMap')}</span> }, { value: 'globe', label: <span className="flex items-center gap-1" data-testid="travel-globe"><Globe2 className="h-3.5 w-3.5" />{t('travel.viewGlobe')}</span> }]} />
+            <span className="hidden min-w-0 truncate text-xs font-semibold tabular-nums sm:inline sm:text-sm">{t('travel.countShort', { n: stats.been, w: stats.wish })}</span>
             <button className="btn-secondary ml-auto h-9 w-9 shrink-0 p-0" onClick={() => setFull(false)} aria-label={t('travel.exitFullscreen')} title={t('travel.exitFullscreen')}><Minimize2 className="h-4 w-4" /></button>
           </div>
           <div className="relative min-h-0 flex-1">{map}</div>
           <div className="flex flex-wrap items-center gap-3 border-t border-line px-3 py-2 text-xs text-muted">
             {legend}
-            <div className="w-full sm:ml-auto sm:w-72">{search}</div>
+            <div className="w-full sm:ml-auto sm:w-96">{search}</div>
           </div>
         </div>,
         document.body,
       )}
+
+      <TravelFactsCard />
+
+      <TravelTimelineStats />
+
+      <FriendsTravels />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card card-pad space-y-3">
@@ -161,8 +221,6 @@ export default function Travels() {
           <p className="text-xs text-faint">{t('travel.friendsHint')}</p>
         </section>
       </div>
-
-      <TravelTimelineStats />
 
       <section className="card card-pad space-y-3">
         <h2 className="h-display text-xl">{t('travel.beenList', { n: num(been.length) })}</h2>

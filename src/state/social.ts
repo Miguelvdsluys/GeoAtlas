@@ -35,7 +35,7 @@ import { socialDatabase } from '@/state/socialFirebase';
 import { isNative } from '@/lib/native';
 import { loadAtlas } from '@/data/atlas';
 import { sharedLook, type Look } from '@/lib/cosmetics';
-import { socialTravel, type SocialTravel } from '@/lib/travel';
+import { socialCities, socialTravel, type SharedTown, type SocialTravel } from '@/lib/travel';
 import { CHALLENGE_TTL, compareScores, toStored, type Challenge, type ChallengeScore } from '@/lib/challenge';
 
 async function socialServices() {
@@ -83,10 +83,26 @@ async function publishDetail() {
   } catch {
     /* rules not published yet, or offline */
   }
+  await publishTravel();
+}
+/**
+ * Your travel map for friends (countries only, never towns, days or years), unless you turned sharing off in
+ * "Mijn reizen": then the shared copy is deleted.
+ */
+export async function publishTravel() {
   try {
     const { db, uid } = await context();
+    const ref = doc(db, 'socialProfiles', uid, 'stats', 'travel');
+    const towns = doc(db, 'socialProfiles', uid, 'stats', 'cities');
+    const p = progressSnapshot();
+    if (p.travelShare?.on === false) { await deleteDoc(ref); await deleteDoc(towns).catch(() => undefined); return; }
+    const profile = await getDoc(doc(db, 'socialProfiles', uid));
+    if (!profile.exists() || profile.data().active === false) return;
     const atlas = await loadAtlas();
-    await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'travel'), { ...socialTravel(atlas, progressSnapshot().travel), updatedAt: serverTimestamp() });
+    await setDoc(ref, { ...socialTravel(atlas, p.travel), updatedAt: serverTimestamp() });
+    // towns only when you turned that on as well (separate document, refused until its rules are published)
+    if (p.cityShare?.on) await setDoc(towns, { cities: socialCities(p.cities), updatedAt: serverTimestamp() }).catch(() => undefined);
+    else await deleteDoc(towns).catch(() => undefined);
   } catch {
     /* rules not published yet, or offline */
   }
@@ -138,6 +154,7 @@ export async function stopSharing() {
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'daily')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'look')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'travel')).catch(() => undefined);
+  await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'cities')).catch(() => undefined);
 }
 /** Account deletion: removes the friend profile, shared statistics and every friendship of this user. */
 export async function deleteSocialData() {
@@ -153,6 +170,7 @@ export async function deleteSocialData() {
   await Promise.all(challenges.flatMap((q) => q?.docs ?? []).map((d) => deleteDoc(d.ref).catch(() => undefined)));
   await Promise.all(['current', 'detail', 'levels', 'daily', 'look'].map((id) => deleteDoc(doc(db, 'socialProfiles', uid, 'stats', id))));
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'travel')).catch(() => undefined);
+  await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'cities')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid));
 }
 export async function sendFriendRequest(code: string) {
@@ -263,6 +281,8 @@ export interface SocialPerson {
   daily?: SocialDaily['days'];
   look?: Look;
   travel?: SocialTravel;
+  /** Towns, only when the friend chose to share them. */
+  cities?: SharedTown[];
 }
 export function useSocialData(uid?: string) {
   const [revision, setRevision] = useState(0);
@@ -356,6 +376,8 @@ export function useSocialData(uid?: string) {
             let stopLook: (() => void) | null = null;
             let stopTravel: (() => void) | null = null;
             unsubs.push(() => stopTravel?.());
+            let stopTowns: (() => void) | null = null;
+            unsubs.push(() => stopTowns?.());
             unsubs.push(() => stopLevels?.());
             unsubs.push(() => stopDaily?.());
             unsubs.push(() => stopLook?.());
@@ -383,8 +405,10 @@ export function useSocialData(uid?: string) {
                     stopLook = null;
                     stopTravel?.();
                     stopTravel = null;
+                    stopTowns?.();
+                    stopTowns = null;
                     watchingStats = false;
-                    patch(id, { stats: undefined, detail: undefined, levels: undefined, daily: undefined, look: undefined, travel: undefined });
+                    patch(id, { stats: undefined, detail: undefined, levels: undefined, daily: undefined, look: undefined, travel: undefined, cities: undefined });
                   } else if (status === 'accepted' && !watchingStats) {
                     watchingStats = true;
                     stopStats = onSnapshot(
@@ -432,6 +456,11 @@ export function useSocialData(uid?: string) {
                       doc(db, 'socialProfiles', id, 'stats', 'travel'),
                       (stat) => patch(id, { travel: stat.exists() ? (stat.data() as SocialTravel) : undefined }),
                       () => patch(id, { travel: undefined }),
+                    );
+                    stopTowns = onSnapshot(
+                      doc(db, 'socialProfiles', id, 'stats', 'cities'),
+                      (stat) => patch(id, { cities: stat.exists() ? (stat.data() as { cities: SharedTown[] }).cities : undefined }),
+                      () => patch(id, { cities: undefined }),
                     );
                   }
                 },
