@@ -1,3 +1,4 @@
+import { useProgress } from '@/state/progress';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Swords } from 'lucide-react';
@@ -27,6 +28,7 @@ export default function ChallengePicker({ quiz, result }: { quiz: string; result
     try {
       await sendChallenge(id, { from: profile?.name ?? '', to: people[id]?.profile?.name ?? '' }, quiz, result);
       setSent((s) => [...s, id]);
+      useProgress.getState().bumpCounter('challenge:sent');
     } catch {
       setError(true);
     } finally {

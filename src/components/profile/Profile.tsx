@@ -154,7 +154,7 @@ function Tile({ c, progress, selected, look, reqText, onPick }: { c: Cosmetic; p
     : null;
   return (
     <button type="button" disabled={!open} onClick={onPick} aria-pressed={selected}
-      className={`relative flex rounded-2xl border p-3 text-left transition ${c.kind === 'title' ? 'flex-row items-center gap-3' : 'flex-col items-center gap-2 text-center'} ${selected ? 'border-accent bg-accent/5 ring-1 ring-accent' : 'border-line'} ${open ? 'hover:border-accent/60' : 'cursor-default bg-raised/50'}`}>
+      className={`relative flex rounded-2xl border p-3 text-left transition ${c.kind === 'title' ? 'flex-row items-center gap-3' : 'flex-col items-center gap-2 text-center'} ${selected ? 'border-accent bg-accent/5 ring-1 ring-accent' : 'border-line'} ${open ? 'hover:border-accent/60' : 'cursor-default bg-raised/50'} ${open && c.rarity === 'mythic' ? 'shadow-[0_0_20px_-6px_#a77bf3]' : ''}`}>
       {preview && <div className={`grid w-full place-items-center ${open ? '' : 'opacity-55 saturate-50'}`}>{preview}</div>}
       <div className={`min-w-0 ${c.kind === 'title' ? 'flex-1' : 'w-full'}`}>
         <div className={`font-semibold ${c.kind === 'title' ? 'font-display text-base' : 'truncate text-xs'} ${open ? '' : 'text-muted'}`}>{name}</div>
