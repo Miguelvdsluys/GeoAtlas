@@ -8,6 +8,7 @@ import { WorldMap, type CountryMark } from '@/components/map/WorldMap';
 import { Flag } from '@/components/map/Silhouette';
 import { bestMatch } from '@/lib/fuzzy';
 import { regionPool } from '@/lib/quiz/engine';
+import { RegionTag } from './RegionTag';
 import { dayKey } from '@/lib/random';
 import { sfx } from '@/lib/sound';
 import { itemKey } from '@/lib/srs';
@@ -90,6 +91,7 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
         <span className="font-display text-xl font-semibold tabular-nums">{named.length}<span className="text-muted">/{pool.length}</span></span>
         <span className={`flex items-center gap-1 font-bold tabular-nums ${left < 30 && !over ? 'text-bad' : ''}`}><Timer className="h-4 w-4" />{fmt(left)}</span>
       </div>
+      <RegionTag cfg={cfg} className="-mt-1 mb-3" />
       {!over ? (
         <div className="mx-auto mb-4 max-w-md">
           <input ref={inputRef} autoFocus className={`input text-center text-lg transition ${flash === 'ok' ? 'border-good ring-2 ring-good/30' : flash === 'dup' ? 'border-warn' : ''}`} value={val} onChange={(e) => onChange(e.target.value)} placeholder={t('all.placeholder')} aria-label={t('all.placeholder')} autoComplete="off" spellCheck={false} />

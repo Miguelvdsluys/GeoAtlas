@@ -9,6 +9,7 @@ import type { Geometry } from 'geojson';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useAtlas, usePhysical } from '@/data/atlas';
 import { useT } from '@/i18n';
+import { RegionTag } from './RegionTag';
 import { useProgress } from '@/state/progress';
 import { useReducedMotion } from '@/state/settings';
 import { levelQuestions, nextQuestion, priorLevelSubjects, quizPool, type GenContext } from '@/lib/quiz/engine';
@@ -291,6 +292,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         </div>
       </div>
 
+      <RegionTag cfg={cfg} className="-mt-1 mb-3" />
       {boss && <BossHud boss={boss} hp={bossHp} hit={hit} />}
       <AnimatePresence mode="wait">
         <motion.div className="quiz-question" data-kind={current.kind} key={current.id} initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
