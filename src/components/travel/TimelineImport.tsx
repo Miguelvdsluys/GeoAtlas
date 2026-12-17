@@ -13,7 +13,7 @@ import { Flag } from '@/components/map/Silhouette';
 import { travelPlaceById } from '@/lib/overseas';
 import { cityLabel, geoPlaces, loadCities, townCountry } from '@/lib/timeline/places';
 import { Geocoder, type CityRow } from '@/lib/timeline/geocode';
-import { csvPlaces, csvSummary, parseCsv } from '@/lib/csvImport';
+import { csvPlaces, csvSummary, looksLikeCsv, parseCsv } from '@/lib/csvImport';
 import { loadShard, searchPlaces, shardOf, type PlaceRow } from '@/lib/placeSearch';
 import { travelPlaces } from '@/lib/overseas';
 import type { ImportSummary } from '@/lib/timeline/aggregate';
@@ -26,9 +26,24 @@ type Phase =
   | { k: 'review'; summary: ImportSummary & { wish?: string[]; unknown?: number; csv?: boolean } }
   | { k: 'error'; code: string };
 
-const ERRORS: Record<string, 'tl.errorEmpty' | 'tl.errorJson' | 'tl.errorBig' | 'tl.errorZip' | 'tl.errorData' | 'tl.errorTgz' | 'csv.error'> = {
-  tgz: 'tl.errorTgz', csv: 'csv.error', empty: 'tl.errorEmpty', json: 'tl.errorJson', tooBig: 'tl.errorBig', zip: 'tl.errorZip', data: 'tl.errorData',
+const ERRORS: Record<string, 'tl.errorEmpty' | 'tl.errorJson' | 'tl.errorBig' | 'tl.errorZip' | 'tl.errorData' | 'tl.errorTgz' | 'csv.error' | 'csv.empty'> = {
+  tgz: 'tl.errorTgz', csv: 'csv.error', csvEmpty: 'csv.empty', empty: 'tl.errorEmpty', json: 'tl.errorJson', tooBig: 'tl.errorBig', zip: 'tl.errorZip', data: 'tl.errorData',
 };
+
+/**
+ * A CSV (or other plain-text list) rather than a Timeline/Takeout file. Phones often hand over files with another
+ * name or type (text/comma-separated-values, application/octet-stream, no extension), so the start is sniffed too.
+ */
+async function isCsvFile(f: File): Promise<boolean> {
+  if (/\.(csv|tsv|txt)$/i.test(f.name) || /csv|comma-separated|tab-separated|text\/plain/i.test(f.type)) return true;
+  if (/\.(json|zip|tgz|gz)$/i.test(f.name) || f.size > 20_000_000) return false;
+  try {
+    const head = await f.slice(0, 2048).text();
+    return looksLikeCsv(head);
+  } catch {
+    return false;
+  }
+}
 
 export function TimelineImport({ open, onClose }: { open: boolean; onClose: () => void }) {
   const atlas = useAtlas();
@@ -61,7 +76,7 @@ export function TimelineImport({ open, onClose }: { open: boolean; onClose: () =
     setPhase({ k: 'geocoding', points: 0 });
     try {
       const items = (await Promise.all(files.map(async (f) => csvPlaces(parseCsv(await f.text()))))).flat();
-      if (!items.length) { setPhase({ k: 'error', code: 'empty' }); return; }
+      if (!items.length) { setPhase({ k: 'error', code: 'csvEmpty' }); return; }
       const needsPoints = items.some((i) => i.lat != null);
       const geo = needsPoints ? new Geocoder(geoPlaces(atlas), await loadCities()) : null;
       const findTowns = async (n: string): Promise<PlaceRow[]> => {
@@ -74,7 +89,7 @@ export function TimelineImport({ open, onClose }: { open: boolean; onClose: () =
         ...(geo ? { at: (lat: number, lng: number) => { const town = geo.cityAt(lat, lng); return { country: geo.countryAt(lat, lng), town: town as PlaceRow | null }; } } : {}),
       });
       const summary = { ...s, countries: s.countries.filter((c) => places.has(c.id)), wish: s.wish.filter((id) => places.has(id)), csv: true };
-      if (!summary.countries.length && !summary.cities.length && !summary.wish.length) { setPhase({ k: 'error', code: 'empty' }); return; }
+      if (!summary.countries.length && !summary.cities.length && !summary.wish.length) { setPhase({ k: 'error', code: 'csvEmpty' }); return; }
       setPickedCountries(new Set(summary.countries.map((c) => c.id)));
       setPickedCities(new Set(summary.cities.map((c) => c.id)));
       setPhase({ k: 'review', summary });
@@ -86,7 +101,7 @@ export function TimelineImport({ open, onClose }: { open: boolean; onClose: () =
   const start = async (files: File[]) => {
     if (!files.length) return;
     stop();
-    if (files.every((f) => /\.(csv|tsv|txt)$/i.test(f.name) || f.type === 'text/csv')) { await startCsv(files); return; }
+    if ((await Promise.all(files.map(isCsvFile))).every(Boolean)) { await startCsv(files); return; }
     setPhase({ k: 'reading', pct: 0, points: 0 });
     let cities;
     try { cities = await loadCities(); } catch { setPhase({ k: 'error', code: 'data' }); return; }

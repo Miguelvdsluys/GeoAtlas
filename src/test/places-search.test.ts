@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { indexRows, searchPlaces, shardOf, type PlaceRow } from '@/lib/placeSearch';
-import { csvPlaces, csvSummary, parseCsv } from '@/lib/csvImport';
+import { csvPlaces, csvSummary, looksLikeCsv, parseCsv } from '@/lib/csvImport';
 import { townCountry } from '@/lib/timeline/places';
 import type { CityRow } from '@/lib/timeline/geocode';
 import { travelPlaces } from '@/lib/overseas';
@@ -45,6 +45,10 @@ describe('CSV import', () => {
       { country: 'Japan', code: undefined, city: undefined, name: undefined, wish: true },
     ]);
     expect(csvPlaces(parseCsv('Nederland\nBelgium\n')).map((i) => i.country)).toEqual(['Nederland', 'Belgium']);
+    expect(csvPlaces(parseCsv('Country,Visited\nFrance,TRUE\nJapan,FALSE\n')).map((i) => i.country)).toEqual(['France']);
+    expect(looksLikeCsv('\uFEFFcountry;city\nNL;Utrecht')).toBe(true);
+    expect(looksLikeCsv('{"semanticSegments": []}')).toBe(false);
+    expect(looksLikeCsv('PK\u0003\u0004')).toBe(false);
   });
 
   it('turns rows into countries, towns and wishes', async () => {

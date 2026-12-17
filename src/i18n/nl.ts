@@ -1112,6 +1112,7 @@ export const nl = {
   "travel.friendsEmpty": "Je vrienden delen nog geen reiskaart.",
   "travel.friendCount": "{n} landen",
   "csv.how": "CSV-bestand: bijvoorbeeld een export van een reisapp zoals Been, of je eigen lijst. Kolommen met land (naam of code), stad, coördinaten, datum of status (\"wil ik heen\" gaat naar je verlanglijst) worden herkend.",
+  "csv.empty": "In dit bestand staan geen landen of steden die we herkennen. Staat er een kolom met het land (naam of landcode) of de stad in?",
   "csv.error": "Dit CSV-bestand kon niet worden gelezen.",
   "csv.readNote": "{n} regels gelezen, alleen op dit toestel. Vink uit wat je niet wilt toevoegen.",
   "csv.unknown": "{n} regels niet herkend (geen land of stad gevonden).",

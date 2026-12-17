@@ -36,6 +36,13 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
+/** Plain text that is not JSON or a zip: probably a CSV or a list. */
+export function looksLikeCsv(head: string): boolean {
+  const t = head.replace(/^\uFEFF/, '').trimStart();
+  if (!t || t.startsWith('PK') || t[0] === '{' || t[0] === '[' || head.includes('\u0000')) return false;
+  return /[,;\t\n]/.test(t);
+}
+
 type Col = 'country' | 'code' | 'city' | 'lat' | 'lng' | 'date' | 'status' | 'region';
 const HEADERS: Record<Col, string[]> = {
   country: ['country', 'country name', 'countryname', 'land', 'nation', 'pays', 'land naam', 'landnaam'],
@@ -45,7 +52,7 @@ const HEADERS: Record<Col, string[]> = {
   lat: ['lat', 'latitude', 'breedtegraad', 'y'],
   lng: ['lng', 'lon', 'long', 'longitude', 'lengtegraad', 'x'],
   date: ['date', 'datum', 'visited', 'visit date', 'visited on', 'date visited', 'year', 'jaar', 'first visit', 'first visited', 'start', 'start date', 'arrival', 'from', 'van'],
-  status: ['status', 'type', 'list', 'lijst', 'category', 'categorie', 'state of visit', 'visited?', 'been?'],
+  status: ['status', 'type', 'list', 'lijst', 'category', 'categorie', 'state of visit', 'visited?', 'been?', 'been', 'geweest', 'is visited', 'isvisited'],
 };
 const WISH = /want|wish|plan|bucket|verlang|wil|todo|to.?do|to visit|future|dream|droom/i;
 
@@ -70,6 +77,8 @@ export function csvPlaces(rows: string[][]): CsvPlace[] {
     const lat = num(get('lat')), lng = num(get('lng'));
     const year = get('date')?.match(/\b(1[89]\d\d|20\d\d)\b/)?.[1];
     const status = get('status');
+    // a "visited" / "been" column with yes/no values: skip the rows that are marked as not visited
+    if ([get('status'), get('date')].some((v) => v != null && /^(false|no|nee|n|0|onwaar)$/i.test(v))) continue;
     out.push({
       country: get('country'), code: get('code'), city: get('city'), name: get('region'),
       ...(lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0) ? { lat, lng } : {}),
