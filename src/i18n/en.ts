@@ -1102,6 +1102,7 @@ export const en: Dict = {
   "travel.friendsEmpty": "Your friends don't share a travel map yet.",
   "travel.friendCount": "{n} countries",
   "csv.how": "CSV file: for example an export of a travel app like Been, or your own list. Columns with a country (name or code), city, coordinates, date or status (\"want to go\" goes to your wish list) are recognised.",
+  "csv.empty": "This file has no countries or cities we recognise. Does it have a column with the country (name or code) or the city?",
   "csv.error": "This CSV file could not be read.",
   "csv.readNote": "{n} rows read, only on this device. Untick what you don't want to add.",
   "csv.unknown": "{n} rows not recognised (no country or city found).",
