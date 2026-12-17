@@ -68,6 +68,14 @@ export function travelStats(atlas: AtlasData, t: Travel | undefined): TravelStat
   };
 }
 
+/** A town shared with friends (opt-in): GeoNames id, name, country and the town's public centre. */
+export interface SharedTown { i: string; n: string; c: string; la: number; lo: number; p?: number }
+/** Your visited towns for friends: the 500 largest, without days or years. */
+export function socialCities(c: TravelCities | undefined): SharedTown[] {
+  return visitedCities(c).sort((a, b) => (b[1].pop ?? 0) - (a[1].pop ?? 0)).slice(0, 500)
+    .map(([i, e]) => ({ i, n: e.n, c: e.c, la: e.lat, lo: e.lng, ...(e.pop ? { p: e.pop } : {}) }));
+}
+
 /** The travel lists shared with friends (known countries and places, at most 250 each). */
 export interface SocialTravel { been: string[]; wish: string[] }
 export function socialTravel(atlas: AtlasData, t: Travel | undefined): SocialTravel {

@@ -82,3 +82,26 @@ export function travelCompare(mine: Iterable<string>, theirs: Iterable<string>, 
 
 /** Distance between two points ([lng, lat]) in km, for towns. */
 export const kmBetween = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => distanceKm([a.lng, a.lat], [b.lng, b.lat]);
+
+export interface TownPoint { i: string; n: string; c: string; la: number; lo: number; p?: number }
+/** Facts about a list of towns: how many, in how many countries, the extremes and the pair furthest apart. */
+export function townFacts(towns: TownPoint[]) {
+  const pick = (better: (a: TownPoint, b: TownPoint) => boolean) => towns.reduce<TownPoint | undefined>((best, t) => (!best || better(t, best) ? t : best), undefined);
+  const north = pick((a, b) => a.la > b.la), south = pick((a, b) => a.la < b.la);
+  const km = (a?: TownPoint, b?: TownPoint) => (a && b ? distanceKm([a.lo, a.la], [b.lo, b.la]) : 0);
+  const big = [...towns].sort((a, b) => (b.p ?? 0) - (a.p ?? 0)).slice(0, 600);
+  let farthest: { a: TownPoint; b: TownPoint; km: number } | undefined;
+  for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) {
+    const d = km(big[i], big[j]);
+    if (!farthest || d > farthest.km) farthest = { a: big[i], b: big[j], km: d };
+  }
+  return {
+    towns: towns.length,
+    countries: new Set(towns.map((t) => t.c)).size,
+    nsKm: km(north, south),
+    farthest,
+    biggest: pick((a, b) => (a.p ?? 0) > (b.p ?? 0)),
+    /** Inhabitants of all these towns together. */
+    people: towns.reduce((s, t) => s + (t.p ?? 0), 0),
+  };
+}

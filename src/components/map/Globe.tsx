@@ -33,6 +33,8 @@ export interface GlobeProps {
   interactive?: boolean;
   className?: string;
   ariaLabel?: string;
+  /** Quicker fly-to animations (for maps you navigate a lot, like Mijn reizen). */
+  fast?: boolean;
 }
 
 function cssVar(name: string): string {
@@ -45,7 +47,7 @@ const MARK_VAR: Record<CountryMark, string> = {
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, ref) {
-  const { layer = 'political', fills, marks, selected, markers, onCountryClick, autoRotate = false, dayNight = false, interactive = true, className = '', ariaLabel } = props;
+  const { layer = 'political', fills, marks, selected, markers, onCountryClick, autoRotate = false, dayNight = false, interactive = true, className = '', ariaLabel, fast = false } = props;
   const atlas = useAtlas();
   const { name, t } = useT();
   const reduced = useReducedMotion();
@@ -226,6 +228,7 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
 
   const animating = useRef(false);
   const animateTo = useCallback((target: [number, number, number], targetZoom: number, duration: number, extraSpin = 0) => new Promise<void>((resolve) => {
+    if (coast.current != null) { cancelAnimationFrame(coast.current); coast.current = null; }
     if (reduced || duration === 0) { rot.current = target; zoom.current = targetZoom; drawRef.current(); resolve(); return; }
     const from = rot.current.slice() as [number, number, number];
     const z0 = zoom.current;
@@ -256,9 +259,9 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
       const s = atlas.shapeById.get(id);
       if (!s) return Promise.resolve();
       const [lng, lat] = geoCentroid(focusGeometry(s));
-      return animateTo([-lng, -lat, 0], opts.zoom ?? zoomFor(id), opts.duration ?? 1400);
+      return animateTo([-lng, -lat, 0], opts.zoom ?? zoomFor(id), opts.duration ?? (fast ? 650 : 1400));
     },
-    flyToPoint: (lng, lat, z = 2.5) => animateTo([-lng, -lat, 0], z, 1200),
+    flyToPoint: (lng, lat, z = 2.5) => animateTo([-lng, -lat, 0], z, fast ? 600 : 1200),
     spinTo: async (id) => {
       const s = atlas.shapeById.get(id);
       if (!s) return;
@@ -269,7 +272,7 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
     },
     reset: () => { void animateTo([rot.current[0], -25, 0], 1, 700); },
     zoomBy: (f) => { zoom.current = Math.max(0.8, Math.min(12, zoom.current * f)); drawRef.current(); },
-  }), [atlas, animateTo, zoomFor]);
+  }), [atlas, animateTo, zoomFor, fast]);
 
   // hit testing
   const countryAt = useCallback((x: number, y: number): { id: string; ll: [number, number] } | null => {
@@ -296,8 +299,15 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const downAt = useRef<{ x: number; y: number; t: number } | null>(null);
   const pinch = useRef<number | null>(null);
+  // flick: the globe keeps turning after a quick drag and slows down
+  const velocity = useRef<{ vx: number; vy: number; t: number }>({ vx: 0, vy: 0, t: 0 });
+  const coast = useRef<number | null>(null);
+  const stopCoast = () => { if (coast.current != null) cancelAnimationFrame(coast.current); coast.current = null; };
+  useEffect(() => stopCoast, []);
   const onPointerDown = (e: React.PointerEvent) => {
     if (!interactive) return;
+    stopCoast();
+    velocity.current = { vx: 0, vy: 0, t: performance.now() };
     (e.target as Element).setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     downAt.current = { x: e.clientX, y: e.clientY, t: performance.now() };
@@ -314,8 +324,14 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
         if (pinch.current) zoom.current = Math.max(0.8, Math.min(12, zoom.current * (d / pinch.current)));
         pinch.current = d;
       } else {
-        const k = 0.28 / zoom.current;
-        rot.current = [rot.current[0] + (e.clientX - prev.x) * k, Math.max(-89, Math.min(89, rot.current[1] - (e.clientY - prev.y) * k)), 0];
+        // degrees per pixel so the surface follows your finger
+        const r = Math.max(40, (Math.min(size.w, size.h) / 2 - 14) * zoom.current);
+        const k = 57.3 / r;
+        const dx = (e.clientX - prev.x) * k, dy = -(e.clientY - prev.y) * k;
+        rot.current = [rot.current[0] + dx, Math.max(-89, Math.min(89, rot.current[1] + dy)), 0];
+        const now = performance.now(), dt = Math.max(1, now - velocity.current.t);
+        // smoothed speed in degrees per ms
+        velocity.current = { vx: velocity.current.vx * 0.5 + (dx / dt) * 0.5, vy: velocity.current.vy * 0.5 + (dy / dt) * 0.5, t: now };
       }
       busy.current = true;
       schedule();
@@ -329,7 +345,24 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
-    if (pointers.current.size === 0) { dragging.current = false; busy.current = false; schedule(); }
+    if (pointers.current.size === 0) {
+      dragging.current = false;
+      const v = velocity.current;
+      const recent = performance.now() - v.t < 80;
+      if (recent && !reduced && Math.hypot(v.vx, v.vy) > 0.05) {
+        let { vx, vy } = v, last = performance.now();
+        const step = (now: number) => {
+          const dt = Math.min(48, now - last); last = now;
+          rot.current = [rot.current[0] + vx * dt, Math.max(-89, Math.min(89, rot.current[1] + vy * dt)), 0];
+          const f = Math.pow(0.93, dt / 16);
+          vx *= f; vy *= f;
+          drawRef.current();
+          if (Math.hypot(vx, vy) > 0.004) coast.current = requestAnimationFrame(step);
+          else { coast.current = null; busy.current = false; drawRef.current(); }
+        };
+        coast.current = requestAnimationFrame(step);
+      } else { busy.current = false; schedule(); }
+    }
     const d = downAt.current;
     if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6 && onCountryClick) {
       const rect = canvasRef.current!.getBoundingClientRect();

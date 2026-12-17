@@ -4,23 +4,22 @@
  */
 import { useMemo, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
-import { Building2, CalendarDays, ChevronDown, Lock, MapPin, Trash2, X } from 'lucide-react';
+import { ChevronDown, Lock, MapPin, Trash2, X } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
-import { StatCard, toast } from '@/components/ui';
+import { toast } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { travelPlaceById } from '@/lib/overseas';
 import { cityLabel } from '@/lib/timeline/places';
 import { timelineStats, visitedCities, type CityEntry } from '@/lib/travel';
 import { BEEN_FILL, WISH_FILL } from '@/lib/travelColors';
-import type { TravelDetail } from './TravelDetails';
 import { kmBetween } from '@/lib/travelFacts';
 
 const tip = { background: 'rgb(var(--surface))', border: '1px solid rgb(var(--line))', borderRadius: 12, fontSize: 12 };
 const tick = { fontSize: 11, fill: 'rgb(var(--muted))' };
 
-export function TravelTimelineStats({ onTile }: { onTile?: (kind: TravelDetail) => void } = {}) {
+export function TravelTimelineStats() {
   const atlas = useAtlas();
   const tx = useT();
   const { t, name, num, lang } = tx;
@@ -48,7 +47,7 @@ export function TravelTimelineStats({ onTile }: { onTile?: (kind: TravelDetail) 
     for (const e of list) m.set(e[1].c, [...(m.get(e[1].c) ?? []), e]);
     return [...m].sort((a, b) => b[1].length - a[1].length);
   }, [list]);
-  if (!st.cities && !st.days && !st.perYear.length) return null;
+  if (!st.cities && !st.perYear.length) return null;
 
   const country = (id: string) => places.get(id);
   const bar = (label: string, value: number, max: number, flag?: string | null) => (
@@ -78,11 +77,6 @@ export function TravelTimelineStats({ onTile }: { onTile?: (kind: TravelDetail) 
         <h2 className="h-display text-xl">{t('tl.statsTitle')}</h2>
         <span className="flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t('tl.privateNote')}</span>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <StatCard onClick={onTile && (() => onTile('cities'))} testId="travel-tile-cities" icon={<Building2 className="h-5 w-5" />} label={t('tl.cityCount')} value={num(st.cities)} />
-        {st.days > 0 && <StatCard onClick={onTile && (() => onTile('days'))} icon={<CalendarDays className="h-5 w-5" />} label={t('tl.travelDays')} value={num(st.days)} sub={st.years ? t('tl.yearsSpan', { n: st.years }) : undefined} />}
-      </div>
-
       {st.perYear.length > 1 && (
         <div>
           <h3 className="mb-2 font-semibold">{t('tl.perYear')}</h3>
@@ -102,18 +96,6 @@ export function TravelTimelineStats({ onTile }: { onTile?: (kind: TravelDetail) 
       )}
 
       <div className="grid gap-5 lg:grid-cols-2">
-        {st.topCountries.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="font-semibold">{t('tl.topCountries')}</h3>
-            {st.topCountries.map((c) => { const p = country(c.id); return p ? bar(name(p), c.d, st.topCountries[0].d, p.cca2) : null; })}
-          </div>
-        )}
-        {st.topCities.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="font-semibold">{t('tl.topCities')}</h3>
-            {st.topCities.map((c) => { const e = cities?.[c.id]; return bar(e ? cn(e) : c.n, c.d, st.topCities[0].d, country(c.c)?.cca2 ?? null); })}
-          </div>
-        )}
         {st.citiesPerCountry.length > 1 && (
           <div className="space-y-2">
             <h3 className="font-semibold">{t('tl.citiesPerCountry')}</h3>

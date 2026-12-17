@@ -34,6 +34,7 @@ export function TravelFactsCard() {
       <h2 className="h-display text-xl">{t('facts.title')}</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {tile(<Users className="h-3.5 w-3.5" />, t('facts.population'), tx.compact(f.population), t('facts.popShare', { pct: Math.round(f.popShare * 100) }))}
+        {tile(<Ruler className="h-3.5 w-3.5" />, t('travel.area'), `${tx.compact(f.area)} km²`, t('facts.areaShare', { pct: Math.round((f.area / 134_000_000) * 100) }))}
         {tile(<Languages className="h-3.5 w-3.5" />, t('facts.languages'), num(f.languages))}
         {tile(<Coins className="h-3.5 w-3.5" />, t('facts.currencies'), num(f.currencies))}
         {tile(<Clock className="h-3.5 w-3.5" />, t('facts.timezones'), num(f.timezones))}
