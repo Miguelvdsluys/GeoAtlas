@@ -13,6 +13,7 @@ import { TravelTimelineStats } from '@/components/travel/TravelTimelineStats';
 import { CitySearch } from '@/components/travel/CitySearch';
 import { TravelDetails, type TravelDetail } from '@/components/travel/TravelDetails';
 import { FriendsTravels } from '@/components/travel/FriendsTravels';
+import { TravelFactsCard } from '@/components/travel/TravelFactsCard';
 import { useKeyboardInset } from '@/lib/useKeyboardInset';
 import { quizUrl } from '@/lib/quiz/url';
 import { shareText } from '@/lib/share';
@@ -190,6 +191,8 @@ export default function Travels() {
           <p className="text-xs text-faint">{t('travel.friendsHint')}</p>
         </section>
       </div>
+
+      <TravelFactsCard />
 
       <TravelTimelineStats onTile={setDetail} />
 

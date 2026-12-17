@@ -75,3 +75,19 @@ describe('sharing travels with friends', () => {
     expect(mergeProgress(b, a).travelShare).toEqual({ on: false, ts: 20 });
   });
 });
+
+describe('travel facts and comparing', () => {
+  it('counts facts and distances from the countries', async () => {
+    const { travelFacts, travelCompare } = await import('@/lib/travelFacts');
+    const f = travelFacts(atlas, ['NLD', 'AUS', 'BRA', 'JPN']);
+    expect(f.countries).toBe(4);
+    expect(f.continents).toBe(4);
+    expect(f.hemispheres).toEqual({ n: true, s: true, e: true, w: true });
+    expect(f.north?.id).toBe('NLD');
+    expect(f.south?.id).toBe('AUS');
+    expect(f.farthest!.km).toBeGreaterThan(15000);
+    expect(f.popShare).toBeGreaterThan(0.03);
+    const c = travelCompare(['NLD', 'FRA'], ['FRA', 'DEU'], atlas);
+    expect(c).toEqual({ both: ['FRA'], onlyMe: ['NLD'], onlyThem: ['DEU'], match: 1 / 3 });
+  });
+});

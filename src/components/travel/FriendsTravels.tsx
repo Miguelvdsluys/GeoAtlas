@@ -10,7 +10,7 @@ import { useProgress } from '@/state/progress';
 import { useAuth } from '@/state/auth';
 import { publishTravel } from '@/state/social';
 import { useFriendResults } from '@/components/FriendsBoard';
-import { FriendTravel } from '@/components/FriendTravel';
+import { FriendTravelCompare } from './FriendTravelCompare';
 import { Avatar } from '@/components/profile/Look';
 
 export function FriendsTravels() {
@@ -54,9 +54,10 @@ export function FriendsTravels() {
                 <Avatar look={f.look} size={30} />
                 <span className="min-w-0 flex-1 truncate font-semibold">{f.profile?.name}</span>
                 <span className="text-sm tabular-nums text-muted">{t('travel.friendCount', { n: num(f.travel!.been.length) })}</span>
+                <span className="hidden text-xs font-semibold text-accent sm:inline">{t('cmp.open')}</span>
                 <ChevronDown className={`h-4 w-4 text-muted transition ${open === f.uid ? 'rotate-180' : ''}`} />
               </button>
-              {open === f.uid && <div className="px-3 pb-3 [&>section]:mt-0 [&>section]:border-t-0 [&>section]:pt-0"><FriendTravel name={f.profile?.name ?? ''} travel={f.travel} /></div>}
+              {open === f.uid && <div className="border-t border-line px-3 pb-3 pt-3"><FriendTravelCompare name={f.profile?.name ?? ''} travel={f.travel!} /></div>}
             </li>
           ))}
         </ul>
