@@ -140,7 +140,7 @@ export default function Atlas() {
           onMapClick={onMapClick} markers={markers} lines={measure && measure.length === 2 ? [{ from: measure[0], to: measure[1] }] : undefined}
           showLabels={showLabels} showCapitals={showCapitals} highlightFeature={feature} dayNight={dayNight} />
       ) : (
-        <Globe ref={globeRef} layer={layer === 'knowledge' || layer === 'explore' ? 'knowledge' : 'political'} selected={selected} markers={markers} onCountryClick={(id) => { setSelected(id); void globeRef.current?.flyTo(id); }} dayNight={dayNight} />
+        <Globe ref={globeRef} showLabels={showLabels} layer={layer === 'knowledge' || layer === 'explore' ? 'knowledge' : 'political'} selected={selected} markers={markers} onCountryClick={(id) => { setSelected(id); void globeRef.current?.flyTo(id); }} dayNight={dayNight} />
       )}
 
       {/* search */}

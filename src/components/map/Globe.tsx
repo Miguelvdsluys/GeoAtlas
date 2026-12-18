@@ -37,6 +37,8 @@ export interface GlobeProps {
   fast?: boolean;
   /** Draw country names on the visible side (more names as you zoom in). */
   showLabels?: boolean;
+  /** Darker, thicker country borders (like the travel map). */
+  strongBorders?: boolean;
 }
 
 const simplifiedCache = new WeakMap<object, Map<number, CountryShape[]>>();
@@ -73,7 +75,7 @@ const MARK_VAR: Record<CountryMark, string> = {
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, ref) {
-  const { layer = 'political', fills, marks, selected, markers, onCountryClick, autoRotate = false, dayNight = false, interactive = true, className = '', ariaLabel, fast = false, showLabels = false } = props;
+  const { layer = 'political', fills, marks, selected, markers, onCountryClick, autoRotate = false, dayNight = false, interactive = true, className = '', ariaLabel, fast = false, showLabels = false, strongBorders = false } = props;
   const atlas = useAtlas();
   const { name, t } = useT();
   const reduced = useReducedMotion();
@@ -207,7 +209,8 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
       ctx.fillStyle = fillOf(id);
       ctx.fill(p2);
     }
-    ctx.strokeStyle = colors.border; ctx.lineWidth = 0.5;
+    if (strongBorders) { ctx.strokeStyle = colors.dark ? 'rgba(225,235,245,0.75)' : 'rgba(30,45,55,0.8)'; ctx.lineWidth = 0.9; ctx.lineJoin = 'round'; }
+    else { ctx.strokeStyle = colors.border; ctx.lineWidth = 0.5; }
     for (const [, p2] of cached) ctx.stroke(p2);
     const outlined = new Set<string>();
     if (selected) outlined.add(selected);
@@ -278,7 +281,7 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
     }
     // rim
     ctx.beginPath(); path({ type: 'Sphere' }); ctx.strokeStyle = colors.dark ? 'rgba(180,210,230,0.35)' : 'rgba(11,27,43,0.25)'; ctx.lineWidth = 1; ctx.stroke();
-  }, [size, colors, projection, atlas, lowShapes, fillOf, selected, marks, hover, dayNight, markers, showLabels, labelList, tinyShapes, caps]);
+  }, [size, colors, projection, atlas, lowShapes, fillOf, selected, marks, hover, dayNight, markers, showLabels, strongBorders, labelList, tinyShapes, caps]);
 
   const drawRef = useRef(draw);
   drawRef.current = draw;

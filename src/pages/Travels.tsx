@@ -121,7 +121,7 @@ export default function Travels() {
   );
 
   const map = view === 'globe'
-    ? <Globe ref={globeRef} layer="plain" fast showLabels fills={globeFills} markers={markers} onCountryClick={(id) => toggle(id)} ariaLabel={t('travel.title')} />
+    ? <Globe ref={globeRef} layer="plain" fast showLabels strongBorders fills={globeFills} markers={markers} onCountryClick={(id) => toggle(id)} ariaLabel={t('travel.title')} />
     : <WorldMap ref={mapRef} layer="plain" className="travel-map" fills={fills} areas={areas} onCountryClick={(id) => toggle(id)} showLabels markers={markers} />;
   const legend = (
     <>
