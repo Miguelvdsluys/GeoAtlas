@@ -66,23 +66,36 @@ export function isAccepted(input: string, accepted: string[]): boolean {
 }
 
 /**
+ * Light normalisation for autocomplete: only case, accents and punctuation. Unlike `normalize` it keeps words like
+ * "de", "el", "rep" or "st", so a half-typed name ("El S", "Verenigde St", "Saint K") still matches.
+ */
+function loose(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+/**
  * Suggestions for autocomplete: exact names first (so "Congo" or "Guinee" is not taken for "Congo (DRC)" or
  * "Equatoriaal-Guinea" when you press Enter), then names that start with the input (shortest first), then names
- * that contain it.
+ * that contain it. Both the full and the light normalisation are tried, so a country never drops out of the list
+ * while you are still typing its name.
  */
 export function suggest<T>(input: string, items: readonly T[], spellings: (t: T) => string[], limit = 6): T[] {
-  const q = normalize(input);
-  if (!q) return [];
-  const exact: T[] = [], starts: { it: T; len: number }[] = [], contains: T[] = [];
+  const qs = [...new Set([normalize(input), loose(input)])].filter(Boolean);
+  if (!qs.length) return [];
+  const exact: T[] = [], starts: { it: T; q: number; len: number }[] = [], contains: T[] = [];
   for (const it of items) {
-    const ss = spellings(it).map(normalize).filter(Boolean);
-    if (ss.includes(q)) exact.push(it);
+    const ss = [...new Set(spellings(it).flatMap((s) => [normalize(s), loose(s)]))].filter(Boolean);
+    if (qs.some((q) => ss.includes(q))) exact.push(it);
     else {
-      const pre = ss.filter((s) => s.startsWith(q));
-      if (pre.length) starts.push({ it, len: Math.min(...pre.map((s) => s.length)) });
-      else if (q.length >= 3 && ss.some((s) => s.includes(q))) contains.push(it);
+      // The longest query form that matches counts: "Saint K" is "k" after normalize, but "saintk" is what you meant.
+      let best: { q: number; len: number } | null = null;
+      for (const q of qs) for (const s of ss) {
+        if (s.startsWith(q) && (!best || q.length > best.q || (q.length === best.q && s.length < best.len))) best = { q: q.length, len: s.length };
+      }
+      if (best) starts.push({ it, ...best });
+      else if (qs.some((q) => q.length >= 3 && ss.some((s) => s.includes(q)))) contains.push(it);
     }
   }
-  starts.sort((a, b) => a.len - b.len);
+  starts.sort((a, b) => b.q - a.q || a.len - b.len);
   return [...exact, ...starts.map((s) => s.it), ...contains].slice(0, limit);
 }

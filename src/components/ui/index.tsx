@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import { X, Loader2 } from 'lucide-react';
 import { create } from 'zustand';
@@ -163,6 +163,31 @@ export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, cl
   const items = pool ?? atlas.playable;
   const spell = (c: Country) => [c.name.nl, c.name.en, ...c.alt];
   const list = useMemo(() => suggest(q, items.filter((c) => !exclude?.has(c.id)), spell, 6), [q, items, exclude]);
+  // On a phone the keyboard covers the bottom of the screen: open the list on the side with the most room and let it
+  // scroll, so no suggestion is hidden behind the keyboard.
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [place, setPlace] = useState<{ up: boolean; max?: number }>({ up: dropUp });
+  const open = !!q && list.length > 0;
+  useLayoutEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      const el = inputRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const vv = window.visualViewport;
+      const top = vv?.offsetTop ?? 0;
+      const bottom = top + (vv?.height ?? window.innerHeight);
+      const below = bottom - r.bottom - 8, above = r.top - top - 8;
+      const up = dropUp || (below < 220 && above > below);
+      setPlace({ up, max: Math.max(96, Math.floor(up ? above : below)) });
+    };
+    measure();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', measure);
+    vv?.addEventListener('scroll', measure);
+    window.addEventListener('resize', measure);
+    return () => { vv?.removeEventListener('resize', measure); vv?.removeEventListener('scroll', measure); window.removeEventListener('resize', measure); };
+  }, [open, dropUp, list.length]);
   const submit = (c?: Country) => {
     const choice = c ?? list[active] ?? bestMatch(q, items, spell)?.item;
     if (!choice) return;
@@ -173,6 +198,7 @@ export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, cl
   return (
     <div className="relative">
       <input
+        ref={inputRef}
         className="input"
         value={q}
         disabled={disabled}
@@ -187,8 +213,8 @@ export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, cl
           else if (e.key === 'Enter') { e.preventDefault(); submit(); }
         }}
       />
-      {q && list.length > 0 && (
-        <ul className={`absolute z-20 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-lift ${dropUp ? 'bottom-full right-0 mb-1 min-w-[min(20rem,calc(100vw-2.5rem))]' : 'mt-1'}`} role="listbox">
+      {open && (
+        <ul className={`absolute z-20 w-full overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface shadow-lift ${place.up ? 'bottom-full right-0 mb-1 min-w-[min(20rem,calc(100vw-2.5rem))]' : 'mt-1'}`} style={place.max ? { maxHeight: place.max } : undefined} role="listbox">
           {list.map((c, i) => (
             <li key={c.id} role="option" aria-selected={i === active}>
               <button type="button" className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${i === active ? 'bg-raised' : ''}`} onMouseDown={(e) => { e.preventDefault(); submit(c); }}>
