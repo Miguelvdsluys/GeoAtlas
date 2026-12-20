@@ -116,19 +116,43 @@ describe('antipode page', () => {
 });
 
 describe('year in review', () => {
-  it('walks through the slides and shares at the end', async () => {
-    useProgress.setState({ activity: { '2026-03-02': { xp: 300, answers: 20, correct: 15, ms: 60000, quizzes: 2, minutes: 10 } } });
+  it('asks you to guess, reveals the answers and shares at the end', async () => {
+    useProgress.setState({ activity: { '2026-03-02': { xp: 300, answers: 20, correct: 15, ms: 60000, quizzes: 2, minutes: 10 }, '2026-03-03': { xp: 50, answers: 5, correct: 5, ms: 1, quizzes: 1, minutes: 2 } } });
     wrap(<WrappedPage />, '/wrapped?year=2026');
     expect(screen.getByTestId('wrapped-intro')).toHaveTextContent('Jouw 2026 in GeoAtlas');
+    // opening it moves the overview from the dashboard to the profile
+    expect(useProgress.getState().counters['wrapped:seen:2026']).toBe(1);
+    const next = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Volgende' })); });
+    await next();
+    expect(await screen.findByTestId('wrapped-days')).toHaveTextContent('Hoeveel dagen');
+    fireEvent.click(screen.getAllByTestId('wrapped-option').find((b) => b.textContent === '2 dagen')!);
+    expect(screen.getByTestId('wrapped-reveal')).toHaveTextContent('Goed geraden!');
+    await next();
+    await screen.findByTestId('wrapped-time');
+    await next();
+    fireEvent.click(await screen.findByTestId('wrapped-month-3'));
+    expect(screen.getByTestId('wrapped-months')).toHaveTextContent('Ja! Dat was je topmaand.');
     for (let i = 0; i < 12 && !screen.queryByTestId('wrapped-share'); i++) {
-      await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Volgende' })[0]); });
+      if (screen.queryByTestId('wrapped-persona-card')) fireEvent.click(screen.getByTestId('wrapped-persona-card'));
+      await next();
+      await new Promise((r) => setTimeout(r, 450));
     }
-    expect(screen.getByTestId('wrapped-share')).toBeInTheDocument();
+    expect(await screen.findByTestId('wrapped-share')).toBeInTheDocument();
   });
-  it('is always on the profile once you played', () => {
+  it('leaves the dashboard once opened, but stays on the profile', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-21T12:00:00'));
     useProgress.setState({ activity: { '2026-03-02': { xp: 1, answers: 1, correct: 1, ms: 1, quizzes: 0, minutes: 1 } } });
+    wrap(<WrappedBanner />);
+    expect(screen.getByTestId('wrapped-banner')).toBeInTheDocument();
+    cleanup();
+    act(() => useProgress.getState().bumpCounter('wrapped:seen:2026'));
+    wrap(<WrappedBanner />);
+    expect(screen.queryByTestId('wrapped-banner')).toBeNull();
+    cleanup();
     wrap(<WrappedBanner always />);
     expect(screen.getByTestId('wrapped-banner')).toHaveTextContent('Jouw jaaroverzicht 2026');
+    vi.useRealTimers();
   });
 });
 
