@@ -20,7 +20,7 @@ import { flagRound } from '@/lib/flagDraw';
 import { decodeTrail } from '@/lib/ghost';
 
 vi.mock('@/state/auth', () => ({ useAuth: (select: (s: unknown) => unknown) => select({ user: null }) }));
-vi.mock('@/lib/sound', () => ({ sfx: { correct: () => {}, wrong: () => {}, finish: () => {} } }));
+vi.mock('@/lib/sound', () => ({ sfx: { correct: () => {}, wrong: () => {}, finish: () => {}, unlock: () => {} } }));
 // the canvas globe needs a real browser
 vi.mock('@/components/map/Globe', () => ({ Globe: () => <div data-testid="globe" /> }));
 
