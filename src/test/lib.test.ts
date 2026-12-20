@@ -52,6 +52,20 @@ describe('fuzzy answer matching', () => {
     const s = suggest('neder', atlas.playable, spell).map((c) => c.id);
     expect(s[0]).toBe('NLD');
   });
+  it('keeps every country in the list while its name is typed (from 3 letters)', () => {
+    // e.g. "Pakistan", "El S" (El Salvador), "Verenigde St" (VS), "Saint K" (Saint Kitts en Nevis)
+    const plain = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const missing: string[] = [];
+    for (const c of atlas.playable) for (const n of [c.name.nl, c.name.en]) {
+      for (let i = 3; i <= n.length; i++) {
+        const typed = n.slice(0, i);
+        // only when the typed text fits at most 6 countries (not "Republic of", which starts dozens of official names)
+        if (atlas.playable.filter((o) => spell(o).some((x) => plain(x).startsWith(plain(typed)))).length > 6) continue;
+        if (!suggest(typed, atlas.playable, spell).includes(c)) missing.push(`${c.id} "${typed}"`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
 });
 
 describe('spaced repetition & mastery', () => {
