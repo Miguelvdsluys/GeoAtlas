@@ -21,6 +21,14 @@ export interface Wrapped {
   longestRun: number;
   bestDay: { day: string; xp: number } | null;
   bestMonth: { month: number; xp: number } | null;
+  /** XP per month (January first). */
+  months: number[];
+  /** Active days of the year (for the year grid). */
+  activeDays: string[];
+  /** The three quiz types you played most. */
+  topModes: { mode: string; n: number }[];
+  /** Countries you know well (mastery level 3 or more). */
+  knownIds: string[];
   topMode: { mode: string; n: number } | null;
   hardest: { id: string; n: number } | null;
   daily: { n: number; avg: number };
@@ -74,7 +82,8 @@ export function computeWrapped(p: ProgressData, atlas: AtlasData, year: number):
   const yq = p.quizzes.filter((q) => q.day.startsWith(y));
   const modeCount = new Map<string, number>();
   for (const q of yq) if (q.mode !== 'daily' && q.mode !== 'boss') modeCount.set(q.mode, (modeCount.get(q.mode) ?? 0) + 1);
-  const topModeE = [...modeCount].sort((a, b) => b[1] - a[1])[0];
+  const modesSorted = [...modeCount].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const topModeE = modesSorted[0];
   const miss = new Map<string, number>();
   for (const q of yq) for (const m of q.mistakes) { const id = m.key.split(':').slice(1).join(':'); if (atlas.byId.get(id)?.sovereign) miss.set(id, (miss.get(id) ?? 0) + 1); }
   const hardestE = [...miss].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
@@ -89,6 +98,7 @@ export function computeWrapped(p: ProgressData, atlas: AtlasData, year: number):
   const matches = (p.matches ?? []).filter((m) => new Date(m.ts).getFullYear() === year).length;
   const w: Omit<Wrapped, 'persona'> = {
     year, days: days.length, xp, answers, correct, minutes: Math.round(minutes), quizzes, longestRun, bestDay, bestMonth: bm,
+    months, activeDays: days.map(([d]) => d), topModes: modesSorted.slice(0, 3).map(([mode, n]) => ({ mode, n })), knownIds: known.map((c) => c.id),
     topMode: topModeE ? { mode: topModeE[0], n: topModeE[1] } : null, hardest: hardestE ? { id: hardestE[0], n: hardestE[1] } : null,
     daily: { n: dailies.length, avg: dailies.length ? dailies.reduce((a, b) => a + b, 0) / dailies.length : 0 }, hotcold, badges,
     known: known.length, topContinent, travelNew, travelTotal: been.length, matches,
@@ -110,3 +120,40 @@ function personaFor(w: Omit<Wrapped, 'persona'>, p: ProgressData, stamps: number
   void p;
   return 'allround';
 }
+
+/** Three answers for "how many days did you play?": the real number and two others, in order. */
+export function dayOptions(days: number, rng: () => number): number[] {
+  const out = new Set([days]);
+  const spread = Math.max(3, Math.round(days * 0.35));
+  for (let i = 0; out.size < 3 && i < 20; i++) {
+    const v = Math.max(1, Math.min(366, days + Math.round((rng() < 0.5 ? -1 : 1) * spread * (0.6 + rng()))));
+    out.add(v);
+  }
+  for (let v = days + 1; out.size < 3; v++) out.add(v);
+  return [...out].sort((a, b) => a - b);
+}
+
+/** Four countries for "which country did you get wrong most?": the real one and three others you also played. */
+export function hardestOptions(atlas: AtlasData, hardest: string, rng: () => number): string[] {
+  const c = atlas.byId.get(hardest);
+  const same = atlas.playable.filter((x) => x.id !== hardest && x.continent === c?.continent);
+  const pool = same.length >= 3 ? same : atlas.playable.filter((x) => x.id !== hardest);
+  const picks = new Set<string>();
+  while (picks.size < 3) picks.add(pool[Math.floor(rng() * pool.length)].id);
+  const out = [hardest, ...picks];
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+
+/** Playful comparisons for the time you spent. */
+export function timeFacts(minutes: number): { key: 'film' | 'flight' | 'coffee' | 'walk'; n: number }[] {
+  return [
+    { key: 'film' as const, n: Math.round(minutes / 120) },
+    { key: 'flight' as const, n: Math.round((minutes / 60 / 8) * 10) / 10 },
+    { key: 'walk' as const, n: Math.round((minutes / 60) * 5) },
+    { key: 'coffee' as const, n: Math.round(minutes / 5) },
+  ].filter((f) => f.n >= 1);
+}
+
+/** Counter that marks the overview of a year as opened (then it moves from the dashboard to the profile). */
+export const wrappedSeenKey = (year: number) => `wrapped:seen:${year}`;
