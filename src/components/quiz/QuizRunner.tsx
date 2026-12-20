@@ -14,12 +14,13 @@ import { useProgress } from '@/state/progress';
 import { useReducedMotion } from '@/state/settings';
 import { levelQuestions, nextQuestion, priorLevelSubjects, quizPool, type GenContext } from '@/lib/quiz/engine';
 import { MODE_META, type AnswerResult, type Question, type QuizConfig } from '@/lib/quiz/types';
-import { randomRng, seeded, dayKey } from '@/lib/random';
+import { randomRng, seeded, dayKey, mulberry32 } from '@/lib/random';
+import { clearResume, loadResume, resumeKey, saveResume, type ResumeSnapshot } from '@/lib/quiz/resume';
 import { answerXp, quizBonusXp } from '@/lib/xp';
 import { sfx } from '@/lib/sound';
 import { QuestionView } from './Questions';
 import { checkAchievements } from './rewards';
-import { AnimatedNumber, Confetti, ProgressBar, Ring, Spinner } from '@/components/ui';
+import { AnimatedNumber, Confetti, Modal, ProgressBar, Ring, Spinner } from '@/components/ui';
 import { levelById, levelConfig, levelScore, levelsFor, starsFor } from '@/lib/levels';
 import { GuessMap } from './GuessMap';
 import { LevelOutcomePanel, type LevelOutcome } from './LevelOutcome';
@@ -37,8 +38,11 @@ export interface QuizSummary { correct: number; total: number; accuracy: number;
 export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded = false }: {
   cfg: QuizConfig; onExit: () => void; onRestart?: (cfg: QuizConfig) => void; onFinished?: (s: QuizSummary) => void; embedded?: boolean;
 }) {
+  // a quiz left halfway earlier continues where it stopped (lib/quiz/resume)
+  const rKey = useMemo(() => resumeKey(given), [given]);
+  const [saved] = useState<ResumeSnapshot | null>(() => loadResume(rKey));
   // a quiz that a friend could replay gets its own seed, so the same questions can be sent as a challenge
-  const cfg = useMemo(() => (given.seed || !challengeable(given) ? given : { ...given, seed: newSeed() }), [given]);
+  const cfg = useMemo(() => (saved ? saved.cfg : given.seed || !challengeable(given) ? given : { ...given, seed: newSeed() }), [given, saved]);
   const atlas = useAtlas();
   const tx = useT();
   const { t } = tx;
@@ -56,20 +60,22 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
   const ctxRef = useRef<GenContext | null>(null);
   const [current, setCurrent] = useState<Question | null>(null);
   const [answer, setAnswer] = useState<AnswerResult | null>(null);
-  const [done, setDone] = useState<Done[]>([]);
+  const [done, setDone] = useState<Done[]>(() => saved?.done ?? []);
   const boss = bossById(cfg.boss);
   const usesLives = cfg.gameMode === 'survival' || !!boss;
-  const [lives, setLives] = useState(boss ? BOSS_LIVES : 3);
-  const [bossHp, setBossHp] = useState(boss?.hp ?? 0);
+  const [lives, setLives] = useState(() => saved?.lives ?? (boss ? BOSS_LIVES : 3));
+  const [bossHp, setBossHp] = useState(() => saved?.bossHp ?? boss?.hp ?? 0);
   const [hit, setHit] = useState<{ dmg: number; crit: boolean; key: number } | null>(null);
-  const [streak, setStreak] = useState(0);
-  const [bestStreak, setBestStreak] = useState(0);
+  const [streak, setStreak] = useState(() => saved?.streak ?? 0);
+  const [bestStreak, setBestStreak] = useState(() => saved?.bestStreak ?? 0);
   const [finished, setFinished] = useState(false);
   useGameScreen(!finished, current?.id);
   const answerLock = useRef(false);
   const [empty, setEmpty] = useState(false);
   const [offline, setOffline] = useState(false);
-  const [startTs] = useState(() => Date.now());
+  // time already spent before the quiz was left counts on
+  const [startTs] = useState(() => Date.now() - (saved?.elapsedMs ?? 0));
+  const [leaving, setLeaving] = useState(false);
   const qStart = useRef(Date.now());
   const [summary, setSummary] = useState<Summary | null>(null);
   const practice = cfg.gameMode === 'practice';
@@ -82,7 +88,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     return cfg.region === 'europe' && ids.length > 1 ? ids.filter((id) => id !== 'RUS') : ids;
   }, [atlas, cfg]);
 
-  const levelQueue = useRef<Question[] | null>(null);
+  const levelQueue = useRef<Question[] | null>(saved?.levelQueue ?? null);
   const generate = useCallback(() => {
     const ctx = ctxRef.current!;
     // a level has a fixed set of questions (seeded by the level), served in a shuffled order
@@ -107,20 +113,58 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
   useEffect(() => {
     if (!ready || ctxRef.current) return;
     const st = useProgress.getState();
-    ctxRef.current = {
+    ctxRef.current = saved ? {
+      atlas, physGeoms, items: st.items, mistakes: st.mistakes, tx, rng: mulberry32(saved.rng), cfg: saved.genCfg, used: new Set(saved.used), index: saved.index,
+      prior: saved.prior ? new Set(saved.prior) : undefined,
+    } : {
       atlas, physGeoms, items: st.items, mistakes: st.mistakes, tx, rng: cfg.seed ? seeded(cfg.seed) : randomRng(), cfg, used: new Set(), index: 0,
     };
+    if (saved?.current) { setCurrent(saved.current); qStart.current = Date.now(); return; }
+    const last = saved?.done[saved.done.length - 1];
+    if (last && (saved.done.length >= total || (usesLives && saved.lives <= 0) || (boss && saved.bossHp <= 0))) {
+      // the last question was answered before leaving: show its feedback, the next tap shows the results
+      answerLock.current = true;
+      setCurrent(last.q);
+      setAnswer(last.r);
+      return;
+    }
     const q = generate();
     if (!q) setEmpty(true);
     setCurrent(q);
     qStart.current = Date.now();
-  }, [ready, atlas, physGeoms, tx, cfg, generate]);
+  }, [ready, atlas, physGeoms, tx, cfg, generate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // keep the run on the device after every step, so it can be continued when it is left halfway
+  const snapshot = useRef<() => ResumeSnapshot | null>(() => null);
+  snapshot.current = () => {
+    const ctx = ctxRef.current;
+    if (!rKey || !ctx || !current || finished || !ctx.rng.state) return null;
+    return {
+      key: rKey, ts: Date.now(), cfg, genCfg: ctx.cfg, done, current: answer ? null : current, rng: ctx.rng.state(), used: [...ctx.used],
+      prior: ctx.prior ? [...ctx.prior] : undefined, index: ctx.index, levelQueue: levelQueue.current, streak, bestStreak, lives, bossHp,
+      elapsedMs: Date.now() - startTs,
+    };
+  };
+  useEffect(() => {
+    // nothing to keep before the first answer of a fresh run; a continued run stays saved
+    if (!done.length && !saved) return;
+    const s = snapshot.current();
+    if (s) saveResume(s);
+  }, [done, current, answer, saved]);
+  useEffect(() => {
+    const keep = () => { const s = snapshot.current(); if (s && (s.done.length || saved)) saveResume(s); };
+    const onHide = () => { if (document.visibilityState === 'hidden') keep(); };
+    window.addEventListener('pagehide', keep);
+    document.addEventListener('visibilitychange', onHide);
+    return () => { window.removeEventListener('pagehide', keep); document.removeEventListener('visibilitychange', onHide); keep(); };
+  }, [saved]);
 
 
   const finish = useCallback((list: Done[]) => {
     if (finished) return;
     answerLock.current = true;
     setFinished(true);
+    clearResume(rKey);
     const st = useProgress.getState();
     const n = list.length;
     const correct = list.filter((d) => d.r.correct).length;
@@ -180,7 +224,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     sfx.finish();
     setSummary({ xp: xpAnswers, bonus, newRecord: res.newRecord, prev: res.previous, unlocked, level, boss: bossResult });
     onFinished?.({ correct, total: n, accuracy, xp: xpAnswers + bonus, points, newRecord: res.newRecord });
-  }, [finished, cfg, given, startTs, bestStreak, atlas, onFinished, t, boss, bossHp, lives]);
+  }, [finished, cfg, given, startTs, bestStreak, atlas, onFinished, t, boss, bossHp, lives, rKey]);
 
   useEffect(() => { if (offline && done.length && !finished) finish(done); }, [offline, done, finished, finish]);
   // Timers live in their own small components (below) so the question and its map don't re-render every second.
@@ -280,7 +324,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     <div className="quiz-runner mx-auto w-full max-w-5xl">
       {/* top bar */}
       <div className="quiz-toolbar mb-4 flex items-center gap-3">
-        <button className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={() => (done.length ? finish(done) : onExit())} aria-label={t('quiz.stop')}><X className="h-5 w-5" /></button>
+        <button className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={() => (!done.length ? onExit() : rKey ? setLeaving(true) : finish(done))} aria-label={t('quiz.stop')}><X className="h-5 w-5" /></button>
         <div className="flex-1">{boss ? <ProgressBar value={1 - bossHp / boss.hp} color="bg-bad" label={t('boss.health')} /> : cfg.gameMode === 'time-attack' ? <Clock startTs={startTs} limit={timeLimit} onExpire={onExpire} variant="bar" label={t('quiz.progress')} /> : <ProgressBar value={total === Infinity ? 1 : progress} label={t('quiz.progress')} />}</div>
         <div className="flex shrink-0 items-center gap-1.5 text-sm font-bold sm:gap-3">
           {total !== Infinity && <span className="hidden text-muted sm:inline">{Math.min(n, total)}/{total}</span>}
@@ -292,6 +336,16 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         </div>
       </div>
 
+      <Modal open={leaving} onClose={() => setLeaving(false)} title={t('quiz.leaveTitle')}>
+        <p className="text-sm text-muted">{t('quiz.leaveText', { n: done.length, total: cfg.count })}</p>
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+          <button className="btn-primary" onClick={() => { const s = snapshot.current(); if (s) saveResume(s); onExit(); }}>{t('quiz.leaveLater')}</button>
+          <button className="btn-secondary" onClick={() => { setLeaving(false); finish(done); }}>{t('quiz.leaveFinish')}</button>
+        </div>
+      </Modal>
+      {saved && saved.done.length > 0 && done.length === saved.done.length && !answer && (
+        <div className="mb-3 rounded-xl bg-accent/10 px-3 py-2 text-center text-sm font-semibold text-accent" role="status">{t('quiz.resumed', { n: saved.done.length + 1 })}</div>
+      )}
       <RegionTag cfg={cfg} className="-mt-1 mb-3" />
       {boss && <BossHud boss={boss} hp={bossHp} hit={hit} />}
       <AnimatePresence mode="wait">

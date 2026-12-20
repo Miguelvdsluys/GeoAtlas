@@ -270,7 +270,11 @@ export const useProgress = create<ProgressData & ProgressActions>()(
       }),
       clearMistake: (key) => set((s) => ({ mistakes: s.mistakes.filter((m) => m.key !== key) })),
       replace: (data) => set({ ...emptyProgress(), ...OPTIONAL_CLEARED, ...data }),
-      reset: () => set({ ...emptyProgress(), ...OPTIONAL_CLEARED, updatedAt: Date.now() }),
+      reset: () => {
+        // half-played quizzes belong to the progress that is wiped
+        try { localStorage.removeItem('geoatlas-quiz-resume'); } catch { /* ignore */ }
+        set({ ...emptyProgress(), ...OPTIONAL_CLEARED, updatedAt: Date.now() });
+      },
     }),
     { name: 'geoatlas-progress', version: 1 },
   ),

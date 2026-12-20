@@ -257,6 +257,7 @@ export const nl = {
   'quiz.moveUp': 'Omhoog', 'quiz.moveDown': 'Omlaag', 'quiz.mistakesN': '{n} fouten', 'quiz.matchHelp': 'Klik eerst een land en daarna de bijbehorende hoofdstad.',
   'quiz.loadingData': 'Geografische gegevens laden…', 'quiz.emptyTitle': 'Geen vragen beschikbaar', 'quiz.emptyText': 'Voor deze combinatie van regio en moeilijkheid zijn geen geschikte vragen. Kies een bredere regio.',
   'quiz.offlineTitle': 'Foto’s konden niet worden geladen', 'quiz.offlineText': 'De landschapsfoto’s komen live van Wikipedia/Wikimedia Commons. Controleer je internetverbinding en probeer het later opnieuw.',
+  'quiz.leaveTitle': 'Quiz verlaten?', 'quiz.leaveText': 'Je hebt {n} van de {total} vragen beantwoord. Je voortgang blijft bewaard: open deze quiz later opnieuw en je gaat verder waar je was.', 'quiz.leaveLater': 'Later verder', 'quiz.leaveFinish': 'Nu afronden met deze score', 'quiz.resumed': 'Je gaat verder bij vraag {n}',
   'quiz.stop': 'Quiz stoppen', 'quiz.progress': 'Voortgang van de quiz', 'quiz.lives': '{n} levens over', 'quiz.streak': 'Reeks goede antwoorden',
   'quiz.correct': 'Goed!', 'quiz.partial': 'Gedeeltelijk goed ({pct}%)', 'quiz.wrong': 'Helaas, fout', 'quiz.youClicked': 'Jij klikte op {name}', 'quiz.answerWas': 'Juiste antwoord: {answer}', 'quiz.results': 'Resultaten', 'quiz.next': 'Volgende',
   'quiz.accuracy': 'score', 'quiz.newRecord': 'Nieuw persoonlijk record!', 'quiz.bonusXp': 'incl. {n} bonus-XP', 'quiz.correctCount': 'Goed', 'quiz.avgTime': 'Gem. tijd', 'quiz.bestStreak': 'Beste reeks',
@@ -270,7 +271,7 @@ export const nl = {
 
   // daily
   'daily.title': 'Dagelijkse uitdaging', 'daily.subtitle': 'Elke dag een nieuwe, voor iedereen gelijke reeks vragen. Houd je streak vast voor extra XP en prestaties.',
-  'daily.completed': 'Uitdaging voltooid', 'daily.score': '{correct}/{total} goed · {pct}% · +{xp} XP', 'daily.start': 'Start de uitdaging', 'daily.bonus': '+{n} bonus-XP vandaag',
+  'daily.completed': 'Uitdaging voltooid', 'daily.score': '{correct}/{total} goed · {pct}% · +{xp} XP', 'daily.continue': 'Ga verder ({n}/{total})', 'daily.start': 'Start de uitdaging', 'daily.bonus': '+{n} bonus-XP vandaag',
   'daily.streak': 'Uitdagingsstreak', 'daily.streakHelp': 'Opeenvolgende dagen met een voltooide uitdaging.', 'daily.total': 'Voltooid', 'daily.totalHelp': 'Dagelijkse uitdagingen in totaal.', 'daily.avg': 'Gemiddelde score',
   'daily.monthDone': '{n} voltooid', 'daily.pickDay': 'Tik op een dag om je score en die van je vrienden te zien.', 'daily.notPlayed': 'Deze dag heb je niet gespeeld.', 'dailyTheme.mixed': 'Gemengde wereldtour', 'dailyTheme.mixed.desc': 'Van vlaggen tot rivieren: een rondgang langs alle onderwerpen.',
   'dailyTheme.mystery': 'Mysterieuze landen', 'dailyTheme.mystery.desc': 'Ontrafel drie mystery countries met zo min mogelijk aanwijzingen.',

@@ -6,6 +6,7 @@ import { useT } from '@/i18n';
 import { useProgress, liveStreak } from '@/state/progress';
 import { dayKey, addDays } from '@/lib/random';
 import { dailyConfig, dailyTheme } from '@/lib/quiz/daily';
+import { resumeInfo } from '@/lib/quiz/resume';
 import { QuizRunner } from '@/components/quiz/QuizRunner';
 import { PageHeader } from '@/components/ui';
 import { Icon } from '@/components/Icon';
@@ -28,6 +29,7 @@ export default function Daily() {
   const result = daily[today];
   const cfg = useMemo(() => dailyConfig(today), [today]);
   const cur = liveStreak(streak);
+  const resume = playing || result ? null : resumeInfo(cfg);
   const toFreeze = daysToFreeze(streak, today);
 
   // consecutive daily-challenge days ending today/yesterday
@@ -70,7 +72,7 @@ export default function Daily() {
                   <Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}
                 </button>
               ) : (
-                <button className="btn-primary px-6 py-3 text-base" onClick={() => setPlaying(true)}><Play className="h-5 w-5" />{t('daily.start')}</button>
+                <button className="btn-primary px-6 py-3 text-base" onClick={() => setPlaying(true)}><Play className="h-5 w-5" />{resume ? t('daily.continue', { n: resume.answered, total: resume.total }) : t('daily.start')}</button>
               )}
               <div className="flex items-center gap-2 text-sm text-white/70"><Gift className="h-4 w-4 text-sand" />{t('daily.bonus', { n: 50 + Math.min(10, cur) * 5 })}</div>
             </div>
