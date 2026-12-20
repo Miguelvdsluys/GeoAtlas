@@ -29,6 +29,8 @@ export interface QuizConfig {
   event?: string;
   /** boss fight (lib/bosses): the boss's id */
   boss?: string;
+  /** Spookrace: uid of the friend whose best attempt at this level you race (lib/ghost). */
+  ghost?: string;
   /** Only the N best-known countries of the region (used by levels to grow from easy to hard). */
   poolSize?: number;
   /** preset item ids for "practise these" flows */

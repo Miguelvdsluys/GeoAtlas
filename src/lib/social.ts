@@ -1,3 +1,4 @@
+import { MAX_SHARED_GHOSTS, ghostKey } from './ghost';
 import { leagueState, mondayOf } from './league';
 import { addDays, dayKey } from '@/lib/random';
 import { liveStreak, type ProgressData } from '@/state/progress';
@@ -110,10 +111,14 @@ export function socialDaily(p: ProgressData, today = dayKey()): SocialDaily {
   return { days };
 }
 /** Best score (0-100) per played quiz level, shared with friends so they can compare a level after playing it. */
-export interface SocialLevels { levels: Record<string, number> }
+export interface SocialLevels { levels: Record<string, number | string> }
 export function socialLevels(p: ProgressData): SocialLevels {
-  const levels: Record<string, number> = {};
-  for (const [id, r] of Object.entries(p.levels ?? {})) if (r.plays > 0) levels[id] = Math.round(r.best * 100);
+  const levels: Record<string, number | string> = {};
+  const played = Object.entries(p.levels ?? {}).filter(([, r]) => r.plays > 0);
+  for (const [id, r] of played) levels[id] = Math.round(r.best * 100);
+  // ghosts of the most recently played levels, under their own keys (lib/ghost); the document holds at most 250 entries
+  const room = Math.min(MAX_SHARED_GHOSTS, 245 - played.length);
+  played.filter(([, r]) => r.ghost).sort((a, b) => b[1].ts - a[1].ts).slice(0, Math.max(0, room)).forEach(([id, r]) => { levels[ghostKey(id)] = r.ghost!; });
   return { levels };
 }
 export function rankingValue(

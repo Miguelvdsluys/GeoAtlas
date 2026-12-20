@@ -20,6 +20,7 @@ export function configFromParams(p: URLSearchParams): QuizConfig | null {
     event: p.get('event') ?? undefined,
     challenge: p.get('challenge') ?? undefined,
     boss: p.get('boss') ?? undefined,
+    ghost: p.get('level') ? p.get('ghost') ?? undefined : undefined,
     poolSize: Number(p.get('pool')) || undefined,
   };
 }
@@ -40,6 +41,7 @@ export function quizUrl(cfg: Partial<QuizConfig> & { mode: QuizModeId }, start =
   else if (cfg.seed && !cfg.daily) p.set('seed', cfg.seed);
   if (cfg.poolSize) p.set('pool', String(cfg.poolSize));
   if (cfg.boss) p.set('boss', cfg.boss);
+  if (cfg.ghost && cfg.level) p.set('ghost', cfg.ghost);
   if (cfg.timeLimit) p.set('time', String(cfg.timeLimit));
   if (start) p.set('start', '1');
   return `/quizzes?${p.toString()}`;

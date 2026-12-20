@@ -32,6 +32,13 @@ const Puzzle = lazy(() => import('@/pages/Puzzle'));
 const Party = lazy(() => import('@/pages/Party'));
 const Detective = lazy(() => import('@/pages/Detective'));
 const Travels = lazy(() => import('@/pages/Travels'));
+const Hop = lazy(() => import('@/pages/Hop'));
+const FlagDraw = lazy(() => import('@/pages/FlagDraw'));
+const Lines = lazy(() => import('@/pages/Lines'));
+const GhostRace = lazy(() => import('@/pages/GhostRace'));
+const Clock = lazy(() => import('@/pages/Clock'));
+const Antipode = lazy(() => import('@/pages/Antipode'));
+const Wrapped = lazy(() => import('@/pages/Wrapped'));
 
 function useThemeSync() {
   const theme = useSettings((s) => s.theme);
@@ -159,6 +166,13 @@ export default function App() {
               <Route path="/party" element={<Party />} />
               <Route path="/detective" element={<Detective />} />
               <Route path="/travels" element={<Travels />} />
+              <Route path="/hop" element={<Hop />} />
+              <Route path="/flag-draw" element={<FlagDraw />} />
+              <Route path="/lines" element={<Lines />} />
+              <Route path="/ghost" element={<GhostRace />} />
+              <Route path="/clock" element={<Clock />} />
+              <Route path="/antipode" element={<Antipode />} />
+              <Route path="/wrapped" element={<Wrapped />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
