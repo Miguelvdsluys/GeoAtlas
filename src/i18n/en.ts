@@ -255,6 +255,7 @@ export const en: Dict = {
   'quiz.moveUp': 'Move up', 'quiz.moveDown': 'Move down', 'quiz.mistakesN': '{n} mistakes', 'quiz.matchHelp': 'Click a country first, then its capital.',
   'quiz.loadingData': 'Loading geographic data…', 'quiz.emptyTitle': 'No questions available', 'quiz.emptyText': 'There are no suitable questions for this region and difficulty. Choose a wider region.',
   'quiz.offlineTitle': 'Photos could not be loaded', 'quiz.offlineText': 'Landscape photos are loaded live from Wikipedia/Wikimedia Commons. Check your internet connection and try again later.',
+  'quiz.leaveTitle': 'Leave the quiz?', 'quiz.leaveText': 'You answered {n} of {total} questions. Your progress is kept: open this quiz again later to continue where you left off.', 'quiz.leaveLater': 'Continue later', 'quiz.leaveFinish': 'Finish now with this score', 'quiz.resumed': 'Continuing at question {n}',
   'quiz.stop': 'Stop quiz', 'quiz.progress': 'Quiz progress', 'quiz.lives': '{n} lives left', 'quiz.streak': 'Correct-answer streak',
   'quiz.correct': 'Correct!', 'quiz.partial': 'Partly correct ({pct}%)', 'quiz.wrong': 'Not quite', 'quiz.youClicked': 'You clicked {name}', 'quiz.answerWas': 'Correct answer: {answer}', 'quiz.results': 'Results', 'quiz.next': 'Next',
   'quiz.accuracy': 'score', 'quiz.newRecord': 'New personal record!', 'quiz.bonusXp': 'incl. {n} bonus XP', 'quiz.correctCount': 'Correct', 'quiz.avgTime': 'Avg. time', 'quiz.bestStreak': 'Best streak',
@@ -267,7 +268,7 @@ export const en: Dict = {
   'img.unavailable': 'Image unavailable (offline?)', 'img.credit': 'Photo: Wikimedia Commons',
 
   'daily.title': 'Daily challenge', 'daily.subtitle': 'A new set of questions every day – the same for everyone. Keep your streak for bonus XP and achievements.',
-  'daily.completed': 'Challenge completed', 'daily.score': '{correct}/{total} correct · {pct}% · +{xp} XP', 'daily.start': 'Start the challenge', 'daily.bonus': '+{n} bonus XP today',
+  'daily.completed': 'Challenge completed', 'daily.score': '{correct}/{total} correct · {pct}% · +{xp} XP', 'daily.continue': 'Continue ({n}/{total})', 'daily.start': 'Start the challenge', 'daily.bonus': '+{n} bonus XP today',
   'daily.streak': 'Challenge streak', 'daily.streakHelp': 'Consecutive days with a completed challenge.', 'daily.total': 'Completed', 'daily.totalHelp': 'Daily challenges in total.', 'daily.avg': 'Average score',
   'daily.monthDone': '{n} completed', 'daily.pickDay': 'Tap a day to see your score and your friends\' scores.', 'daily.notPlayed': 'You did not play this day.', 'dailyTheme.mixed': 'Mixed world tour', 'dailyTheme.mixed.desc': 'From flags to rivers: a tour of every topic.',
   'dailyTheme.mystery': 'Mystery countries', 'dailyTheme.mystery.desc': 'Unravel three mystery countries with as few clues as possible.',
