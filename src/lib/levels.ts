@@ -5,6 +5,7 @@
  */
 import { MODE_META, type QuizConfig, type QuizModeId, type RegionId } from './quiz/types';
 import type { Difficulty } from './xp';
+import { betterTrail, decodeTrail } from './ghost';
 
 export type LevelMode = Exclude<QuizModeId, 'learn' | 'all-countries'>;
 export type Tier = 'beginner' | 'medium' | 'advanced' | 'expert';
@@ -24,7 +25,11 @@ export interface LevelDef {
 }
 
 /** `best` is the best share of correct answers; `ms` the fastest time of a passed attempt (a statistic only). */
-export interface LevelResult { best: number; stars: number; plays: number; ts: number; ms?: number }
+export interface LevelResult {
+  best: number; stars: number; plays: number; ts: number; ms?: number;
+  /** Trail of the best attempt (lib/ghost), raced by friends as a ghost. */
+  ghost?: string;
+}
 
 export const LEVEL_COUNT = 10;
 export const PASS = 0.6;
@@ -99,12 +104,19 @@ export function modeStars(levels: Record<string, LevelResult>, mode: LevelMode):
 }
 
 /** Best result of a level after a new attempt. */
-export function nextLevelResult(cur: LevelResult | undefined, score: number, ts = Date.now(), ms?: number): LevelResult {
+export function nextLevelResult(cur: LevelResult | undefined, score: number, ts = Date.now(), ms?: number, trail?: string): LevelResult {
   const best = Math.max(cur?.best ?? 0, score);
   const r: LevelResult = { best, stars: Math.max(cur?.stars ?? 0, starsFor(score)), plays: (cur?.plays ?? 0) + 1, ts };
   const fastest = minMs(cur?.ms, ms && score >= PASS ? ms : undefined);
   if (fastest) r.ms = fastest;
+  const ghost = pickGhost(cur?.ghost, trail);
+  if (ghost) r.ghost = ghost;
   return r;
+}
+/** The better of two ghost trails. */
+function pickGhost(a?: string, b?: string): string | undefined {
+  if (!a || !b) return a || b || undefined;
+  return betterTrail(decodeTrail(b), decodeTrail(a)) ? b : a;
 }
 const minMs = (a?: number, b?: number) => (a && b ? Math.min(a, b) : a || b || undefined);
 
@@ -124,6 +136,8 @@ export function mergeLevels(a: Record<string, LevelResult> = {}, b: Record<strin
     const m: LevelResult = { best: Math.max(c.best, v.best), stars: Math.max(c.stars, v.stars), plays: Math.max(c.plays, v.plays), ts: Math.max(c.ts, v.ts) };
     const ms = minMs(c.ms, v.ms);
     if (ms) m.ms = ms;
+    const ghost = pickGhost(c.ghost, v.ghost);
+    if (ghost) m.ghost = ghost;
     out[k] = m;
   }
   return out;

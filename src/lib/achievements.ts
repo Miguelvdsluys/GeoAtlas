@@ -167,6 +167,14 @@ const MORE: Achievement[] = [
     { id: 'puzzle-speed', icon: 'Timer', tier: 'gold', check: puzzleTime(puzzleRecordKey('europe', false), 180_000) },
     { id: 'puzzle-master', icon: 'Gem', tier: 'platinum', check: (p) => ratio(puzzleShapeStars(p), PUZZLE_REGIONS.length) },
     { id: 'puzzle-lightning', icon: 'Zap', tier: 'mythic', secret: true, check: puzzleTime(puzzleRecordKey('africa', false), 240_000) },
+    { id: 'hop-first', icon: 'Route', tier: 'bronze', check: counter('hop:solved', 1) },
+    { id: 'hop-25', icon: 'Route', tier: 'silver', check: counter('hop:solved', 25) },
+    { id: 'hop-perfect-10', icon: 'Crosshair', tier: 'gold', check: counter('hop:perfect', 10) },
+    { id: 'flag-artist', icon: 'Flag', tier: 'silver', check: counter('flagdraw:perfect', 10) },
+    { id: 'flag-painter-50', icon: 'Flag', tier: 'gold', check: counter('flagdraw:perfect', 50) },
+    { id: 'line-walker', icon: 'Globe2', tier: 'silver', check: counter('lines:perfect', 1) },
+    { id: 'line-all', icon: 'Earth', tier: 'gold', check: (p) => ratio(['equator', 'prime', 'cancer', 'capricorn', 'arctic'].filter((l) => (p.records[`lines:${l}`]?.value ?? 0) >= 100).length, 5) },
+    { id: 'clock-perfect', icon: 'Sunrise', tier: 'silver', check: counter('clock:perfect', 1) },
   ]),
   ...group('detective', [
     { id: 'detective-10', icon: 'Fingerprint', tier: 'bronze', check: counter('detective:stops', 10) },
@@ -189,6 +197,8 @@ const MORE: Achievement[] = [
     { id: 'mp-podium-50', icon: 'Award', tier: 'platinum', check: counter('mp:podium', 50) },
     { id: 'challenge-sent', icon: 'Swords', tier: 'bronze', check: counter('challenge:sent', 1) },
     { id: 'challenge-won-10', icon: 'Swords', tier: 'gold', check: counter('challenge:won', 10) },
+    { id: 'ghost-first', icon: 'Ghost', tier: 'bronze', check: counter('ghost:won', 1) },
+    { id: 'ghost-25', icon: 'Ghost', tier: 'gold', check: counter('ghost:won', 25) },
   ]),
   ...group('travel', [
     { id: 'travel-10', icon: 'Plane', tier: 'bronze', check: (p, a) => ratio(travelStats(a, p.travel).been, 10) },

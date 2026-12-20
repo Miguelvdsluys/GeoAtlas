@@ -43,6 +43,7 @@ import { FriendTravel } from '@/components/FriendTravel';
 import type { SocialTravel } from '@/lib/travel';
 import { Avatar } from '@/components/profile/Look';
 import { ProfileStrip } from '@/components/profile/Profile';
+import { TournamentBracket } from '@/components/Tournament';
 import { resolveLook, type Look } from '@/lib/cosmetics';
 import { ChallengeList } from '@/components/challenge/ChallengeList';
 
@@ -404,6 +405,7 @@ export default function Friends() {
           </div>
         </section>
       )}
+      <TournamentBracket />
       <section className="card overflow-hidden">
         <div className="card-pad space-y-4">
           <div className="flex items-center gap-2">

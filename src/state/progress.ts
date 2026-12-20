@@ -66,6 +66,8 @@ export interface ProgressData {
   cityShare?: { on: boolean; ts: number };
   /** Detective cases per week (Monday), see lib/detective. */
   cases?: Record<string, CaseProgress>;
+  /** Guesses (country ids) in the daily border-hop puzzle, per day (lib/hop). */
+  hops?: Record<string, string[]>;
   session: LearnSession | null;
   counters: Record<string, number>;
   updatedAt: number;
@@ -84,13 +86,15 @@ export interface ProgressActions {
   completeGoal: (id: string, day: string) => void;
   setJourney: (stage: string, score: number, passed: boolean) => void;
   /** Stores an attempt at a level; returns the stored result. */
-  setLevel: (id: string, score: number, ms?: number) => LevelResult;
+  setLevel: (id: string, score: number, ms?: number, trail?: string) => LevelResult;
   setLook: (patch: Look) => void;
   /** Stores a finished multiplayer match once (by room code) and updates the multiplayer counters. */
   addMatch: (r: MatchResult) => void;
   setSession: (s: LearnSession | null) => void;
   /** Adds a guess to the daily hot/cold puzzle; `xp` > 0 when it solved the puzzle. */
   addPuzzleGuess: (day: string, id: string, xp: number) => void;
+  /** Adds a guess to the daily border-hop puzzle; `xp` > 0 when it connected start and end. */
+  addHopGuess: (day: string, id: string, xp: number, counters?: Record<string, number>) => void;
   /** XP and counters from a game outside the quizzes (world puzzle); counts as activity for the streak. */
   addGameResult: (xp: number, counters?: Record<string, number>) => void;
   setTravel: (id: string, s: TravelState) => void;
@@ -121,7 +125,7 @@ export const emptyProgress = (): ProgressData => ({
 
 /** Optional parts that `replace` and `reset` must clear too (zustand merges state, so a missing key would survive,
  * and the next account on the device would see the previous one's travels). */
-const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, travelShare: undefined, cityShare: undefined, cases: undefined };
+const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, travelShare: undefined, cityShare: undefined, cases: undefined, hops: undefined };
 
 const emptyDay = (): DayActivity => ({ xp: 0, answers: 0, correct: 0, ms: 0, quizzes: 0, minutes: 0 });
 
@@ -184,8 +188,8 @@ export const useProgress = create<ProgressData & ProgressActions>()(
       addGoal: (g) => set((s) => ({ goals: [...s.goals, g], updatedAt: Date.now() })),
       removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id), updatedAt: Date.now() })),
       completeGoal: (id, day) => set((s) => ({ goals: s.goals.map((g) => (g.id === id ? { ...g, completedDay: day } : g)), updatedAt: Date.now() })),
-      setLevel: (id, score, ms) => {
-        const result = nextLevelResult(get().levels?.[id], score, Date.now(), ms);
+      setLevel: (id, score, ms, trail) => {
+        const result = nextLevelResult(get().levels?.[id], score, Date.now(), ms, trail);
         set((s) => ({ levels: { ...(s.levels ?? {}), [id]: result }, updatedAt: Date.now() }));
         return result;
       },
@@ -226,6 +230,17 @@ export const useProgress = create<ProgressData & ProgressActions>()(
           },
           updatedAt: Date.now(),
         };
+      }),
+      addHopGuess: (day, id, xp, counters = {}) => set((s) => {
+        const cur = s.hops?.[day] ?? [];
+        if (cur.includes(id)) return {};
+        const hops = Object.fromEntries(Object.entries({ ...(s.hops ?? {}), [day]: [...cur, id] }).sort(([a], [b]) => b.localeCompare(a)).slice(0, 60));
+        if (!xp) return { hops, updatedAt: Date.now() };
+        const d = { ...(s.activity[day] || emptyDay()) };
+        d.xp += xp;
+        const c = { ...s.counters };
+        for (const [k, v] of Object.entries(counters)) c[k] = (c[k] || 0) + v;
+        return { hops, xp: s.xp + xp, activity: { ...s.activity, [day]: d }, streak: touchStreak(s.streak, day), counters: c, updatedAt: Date.now() };
       }),
       addGameResult: (xp, counters = {}) => set((s) => {
         const today = dayKey();
@@ -282,11 +297,11 @@ export const useProgress = create<ProgressData & ProgressActions>()(
 
 export function progressSnapshot(): ProgressData {
   const s = useProgress.getState();
-  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, matches, puzzles, travel, cities, travelShare, cityShare, cases, session, counters, updatedAt } = s;
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, matches, puzzles, travel, cities, travelShare, cityShare, cases, hops, session, counters, updatedAt } = s;
   return {
     version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(look ? { look } : {}),
     ...(matches?.length ? { matches } : {}), ...(puzzles && Object.keys(puzzles).length ? { puzzles } : {}),
-    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(travelShare ? { travelShare } : {}), ...(cityShare ? { cityShare } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), session, counters, updatedAt,
+    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(travelShare ? { travelShare } : {}), ...(cityShare ? { cityShare } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), ...(hops && Object.keys(hops).length ? { hops } : {}), session, counters, updatedAt,
   };
 }
 
@@ -336,6 +351,7 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     ...(a.travelShare || b.travelShare ? { travelShare: (a.travelShare?.ts ?? 0) >= (b.travelShare?.ts ?? 0) ? a.travelShare : b.travelShare } : {}),
     ...(a.cityShare || b.cityShare ? { cityShare: (a.cityShare?.ts ?? 0) >= (b.cityShare?.ts ?? 0) ? a.cityShare : b.cityShare } : {}),
     ...(a.cases || b.cases ? { cases: mergeCases(a.cases, b.cases) } : {}),
+    ...(a.hops || b.hops ? { hops: mergePuzzles(a.hops ?? {}, b.hops ?? {}) } : {}),
     session: a.session ?? b.session,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };

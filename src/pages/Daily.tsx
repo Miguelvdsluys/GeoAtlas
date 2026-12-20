@@ -14,6 +14,7 @@ import { MODE_META } from '@/lib/quiz/types';
 import { FriendsDaily } from '@/components/FriendsBoard';
 import { HotCold } from '@/components/HotCold';
 import { DetectiveCard } from '@/components/GamesRow';
+import { HopCard } from '@/pages/Hop';
 
 export default function Daily() {
   const tx = useT();
@@ -87,6 +88,7 @@ export default function Daily() {
       </div>
 
       <div className="mt-6"><HotCold day={today} /></div>
+      <div className="mt-6"><HopCard /></div>
       <div className="mt-6"><DetectiveCard /></div>
 
       {result && <div className="card mt-6 p-5 sm:p-6"><FriendsDaily day={today} /></div>}

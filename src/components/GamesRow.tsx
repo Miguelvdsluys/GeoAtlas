@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, PartyPopper, Plane, Puzzle, Search, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ArrowRight, Brush, Clock3, Footprints, Ghost, PartyPopper, Plane, Puzzle, Route, Search, type LucideIcon } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT, type TKey } from '@/i18n';
 import { useProgress } from '@/state/progress';
@@ -23,11 +23,20 @@ export function GamesRow() {
   const c = useCaseStatus();
   const been = useProgress((s) => travelIds(s.travel, 'been').length);
   const puzzles = useProgress((s) => s.counters['puzzle:done'] || 0);
+  const flags = useProgress((s) => s.records['flagdraw:best']?.value);
+  const lines = useProgress((s) => s.counters['lines:done'] || 0);
+  const ghosts = useProgress((s) => s.counters['ghost:won'] || 0);
   const cards: { to: string; icon: LucideIcon; title: TKey; text: string; tone: string }[] = [
     { to: '/puzzle', icon: Puzzle, title: 'puzzle.title', text: puzzles ? t('games.puzzleDone', { n: puzzles }) : t('games.puzzle'), tone: 'bg-accent/15 text-accent' },
     { to: '/detective', icon: Search, title: 'detective.title', text: c.stop >= STOPS ? t('games.caseDone', { n: c.score }) : t('games.case', { n: c.number, stop: c.stop + 1 }), tone: 'bg-sand/20 text-sand' },
     { to: '/party', icon: PartyPopper, title: 'party.title', text: t('games.party'), tone: 'bg-warn/15 text-warn' },
     { to: '/travels', icon: Plane, title: 'travel.title', text: been ? t('games.travelN', { n: been }) : t('games.travel'), tone: 'bg-ocean/15 text-ocean' },
+    { to: '/flag-draw', icon: Brush, title: 'flagdraw.title', text: flags !== undefined ? t('games.flagBest', { pct: flags }) : t('games.flag'), tone: 'bg-bad/15 text-bad' },
+    { to: '/lines', icon: Route, title: 'lines.title', text: lines ? t('games.linesDone', { n: lines }) : t('games.lines'), tone: 'bg-good/15 text-good' },
+    { to: '/ghost', icon: Ghost, title: 'ghost.title', text: ghosts ? t('games.ghostWon', { n: ghosts }) : t('games.ghost'), tone: 'bg-sky-400/15 text-sky-500' },
+    { to: '/hop', icon: Footprints, title: 'hop.title', text: t('games.hop'), tone: 'bg-accent/15 text-accent' },
+    { to: '/clock', icon: Clock3, title: 'clock.title', text: t('games.clock'), tone: 'bg-warn/15 text-warn' },
+    { to: '/antipode', icon: ArrowDownUp, title: 'antipode.title', text: t('games.antipode'), tone: 'bg-ocean/15 text-ocean' },
   ];
   return (
     <section className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4" aria-label={t('games.title')} data-testid="games-row">

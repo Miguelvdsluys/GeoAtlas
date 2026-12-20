@@ -3,6 +3,7 @@ import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { Icon } from '@/components/Icon';
 import { FriendsLevel } from '@/components/FriendsBoard';
+import { GhostPicker } from '@/pages/GhostRace';
 import { fmtDuration } from './LevelOutcome';
 import { levelConfig, levelNeeds, type LevelDef } from '@/lib/levels';
 import { MODE_META, type QuizConfig } from '@/lib/quiz/types';
@@ -40,7 +41,10 @@ export function LevelIntro({ def, onStart, onBack }: { def: LevelDef; onStart: (
           <button type="button" className="btn-primary" onClick={() => onStart(levelConfig(def))}><Play className="h-4 w-4" />{t('levels.start')}</button>
         </div>
       </div>
-      <FriendsLevel id={def.id} />
+      <div>
+        <FriendsLevel id={def.id} />
+        <GhostPicker def={def} onStart={onStart} />
+      </div>
     </div>
   );
 }

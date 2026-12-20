@@ -14,6 +14,7 @@ import { CitySearch } from '@/components/travel/CitySearch';
 import { TravelDetails, type TravelDetail } from '@/components/travel/TravelDetails';
 import { FriendsTravels } from '@/components/travel/FriendsTravels';
 import { TravelFactsCard } from '@/components/travel/TravelFactsCard';
+import { AntipodeTravelCard } from '@/pages/Antipode';
 import { Globe, type GlobeHandle } from '@/components/map/Globe';
 import { countsAs } from '@/lib/overseas';
 import { travelFacts } from '@/lib/travelFacts';
@@ -194,6 +195,7 @@ export default function Travels() {
       )}
 
       <TravelFactsCard />
+      <AntipodeTravelCard />
 
       <TravelTimelineStats />
 

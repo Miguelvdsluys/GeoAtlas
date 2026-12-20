@@ -90,7 +90,7 @@ export function FriendsLevel({ id }: { id: string }) {
   if (state !== 'ready') return <Hint state={state} />;
   const rows: Row[] = [
     { uid: me.uid, name: me.name, me: true, score: mine ? Math.round(mine.best * 100) : null, look: myLook },
-    ...friends.map((f) => ({ uid: f.uid, name: f.profile?.name ?? '', me: false, look: f.look, score: f.levels?.[id] ?? null })),
+    ...friends.map((f) => ({ uid: f.uid, name: f.profile?.name ?? '', me: false, look: f.look, score: typeof f.levels?.[id] === 'number' ? (f.levels[id] as number) : null })),
   ];
   return <Board title={t('friendsBoard.levelTitle')} rows={rows} empty={t('friendsBoard.noFriends')} stars />;
 }

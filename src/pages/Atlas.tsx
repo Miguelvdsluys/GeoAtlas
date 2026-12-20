@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search, Layers, Globe2, Map as MapIcon, Maximize2, Minimize2, Plus, Minus, LocateFixed, Ruler, Clock, Sun, Type, Landmark, X, MapPin, Shuffle,
@@ -374,6 +374,10 @@ function WorldClock({ onClose, onPick }: { onClose: () => void; onPick: (id: str
         })}
       </ul>
       <p className="mt-2 text-[10px] text-faint">{tx.t('atlas.clockNote')}</p>
+      <div className="mt-3 grid gap-1.5">
+        <Link to="/clock" className="btn-secondary w-full justify-center text-sm" data-testid="atlas-to-clock">{tx.t('clock.open')}</Link>
+        <Link to="/antipode" className="btn-ghost w-full justify-center text-sm" data-testid="atlas-to-antipode">{tx.t('antipode.title')}</Link>
+      </div>
     </motion.div>
   );
 }
