@@ -28,6 +28,10 @@ describe('quiz page layout', () => {
     // the basics come first, the mixed challenges last
     expect(QUIZ_GROUPS[0].modes).toContain('find-country');
     expect(QUIZ_GROUPS.at(-1)!.modes).toEqual(expect.arrayContaining(['blitz', 'master', 'all-countries']));
+    // Miguel's choice: the quizzes come first, then the bosses, then the special games
+    const order = ['quiz-group-basics', 'boss-list', 'games-row'].map((id) => screen.getByTestId(id));
+    expect(order[0].compareDocumentPosition(order[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(order[1].compareDocumentPosition(order[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('greys out regions without questions instead of starting an empty quiz', () => {

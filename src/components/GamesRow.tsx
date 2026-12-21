@@ -47,7 +47,8 @@ export function GamesRow() {
     { id: 'explore', cards: [card.clock, card.antipode, card.travel] },
   ];
   return (
-    <section className="mb-6" aria-label={t('games.title')} data-testid="games-row">
+    <section className="mb-6" aria-labelledby="games-title" data-testid="games-row">
+      <h2 id="games-title" className="h-display mb-3 text-xl">{t('games.title')}</h2>
       {groups.map((g) => (
         <div key={g.id} className="mb-4">
           <h2 className="label mb-2">{t(`games.group.${g.id}` as never)}</h2>
