@@ -5,7 +5,7 @@ import { FriendsLevel, FriendsDaily, rankRows } from '@/components/FriendsBoard'
 import { mergeLevels, nextLevelResult } from '@/lib/levels';
 import { socialDaily, socialLevels } from '@/lib/social';
 import { encodeTrail } from '@/lib/ghost';
-import { emptyProgress, useProgress } from '@/state/progress';
+import { emptyProgress, useProgress, type QuizRecord } from '@/state/progress';
 
 vi.mock('@/state/auth', () => ({ useAuth: (select: (s: unknown) => unknown) => select({ user: { uid: 'me' } }) }));
 vi.mock('@/state/social', () => ({
@@ -77,7 +77,7 @@ describe('time of the best attempt', () => {
     const p = { ...emptyProgress(), levels: { 'flags:1': { best: 0.5, stars: 0, plays: 1, ts: 1, ghost }, 'flags:2': { best: 1, stars: 3, plays: 1, ts: 2, bestMs: 12_345 } } };
     expect(socialLevels(p).times).toEqual({ 'flags:1': 9000, 'flags:2': 12_300 });
     const q = { ...emptyProgress(), daily: { '2026-12-20': { score: 0.6, correct: 6, total: 10, xp: 1, ts: 1000 } },
-      quizzes: [{ id: 'x', mode: 'daily', region: 'world', difficulty: 'easy' as const, gameMode: 'classic', ts: 1200, day: '2026-12-20', questions: 10, correct: 6, score: 0.6, points: 600, xp: 1, durationMs: 41_000, mistakes: [], daily: true }] };
+      quizzes: [{ id: 'x', mode: 'daily', region: 'world', difficulty: 'medium' as QuizRecord['difficulty'], gameMode: 'classic', ts: 1200, day: '2026-12-20', questions: 10, correct: 6, score: 0.6, points: 600, xp: 1, durationMs: 41_000, mistakes: [], daily: true }] };
     expect(socialDaily(q, '2026-12-21').times).toEqual({ '2026-12-20': 41_000 });
   });
 });
