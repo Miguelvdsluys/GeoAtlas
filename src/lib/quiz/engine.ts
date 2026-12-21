@@ -5,9 +5,10 @@ import { countryMastery, itemKey, priority, type ItemStat } from '@/lib/srs';
 import { pick, randomRng, sample, seeded, shuffle, weightedPick, type RNG } from '@/lib/random';
 import { shortestBorderPath, mainClimateGroup, distanceKm, distanceToGeometry } from '@/lib/geo';
 import { dailyTheme } from './daily';
+import { HOP_LEVELS, hopDistances, hopGraphOf, hopRoute } from '@/lib/hop';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
 import type {
-  BorderQ, ChoiceQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, Option, OrderQ, Question, QuizConfig, QuizModeId, TypeQ,
+  BorderQ, ChoiceQ, HopQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, Option, OrderQ, Question, QuizConfig, QuizModeId, TypeQ,
 } from './types';
 import { CULTURE, type CultureCat } from '@/data/culture';
 import { SKYLINES, type SkylineCity } from '@/data/skylines';
@@ -788,7 +789,43 @@ const skylines: Gen = (ctx, pool) => {
   return q;
 };
 
+/**
+ * Grenshoppen as a quiz: a start and an end country from the quiz pool, a shortest route of the level's length, and
+ * a guess budget of that route plus the level's spare guesses. The route itself may pass countries outside the pool.
+ */
+const hop: Gen = (ctx, pool) => {
+  const { atlas, tx, cfg, rng } = ctx;
+  const g = hopGraphOf(atlas);
+  const rule = HOP_LEVELS[cfg.difficulty];
+  const linked = (list: Country[]) => list.filter((c) => (g.get(c.id)?.length ?? 0) > 0);
+  const starts = linked(pool);
+  // small pools (the 20 best-known countries) don't always hold an end at the right distance: then any country of
+  // the region (or the world) may be the end
+  const region = cfg.region !== 'world' && cfg.region !== 'custom' && cfg.region !== 'weak' ? cfg.region : null;
+  const wide = linked(atlas.playable.filter((c) => !region || c.continent === region));
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const start = chooseCountry(ctx, starts, 'nb');
+    if (!start) return null;
+    const dist = hopDistances(g, start.id);
+    const fits = (c: Country) => { const d = dist.get(c.id); return d !== undefined && d >= rule.min && d <= rule.max; };
+    const ends = starts.filter(fits);
+    const end = ends.length ? pick(ends, rng) : pick(wide.filter(fits), rng);
+    if (!end) continue;
+    const route = hopRoute(g, start.id, end.id)!;
+    const names = [start, ...route.map((id) => atlas.byId.get(id)!), end].map((c) => tx.name(c)).join(' → ');
+    const q: HopQ = {
+      id: nid('hop'), kind: 'hop', skill: 'nb', items: [itemKey('nb', start.id), itemKey('nb', end.id)], start: start.id, end: end.id,
+      steps: route.length + 1, route, maxGuesses: route.length + rule.spare, focus: [start.id, ...route, end.id],
+      title: tx.t('q.hop', { from: tx.name(start), to: tx.name(end) }),
+      explain: tx.t('hop.shortest', { route: names }),
+    };
+    return q;
+  }
+  return null;
+};
+
 export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
+  hop,
   'hot-cold': (ctx, pool) => {
     const c = chooseCountry(ctx, pool, 'loc');
     if (!c) return null;
