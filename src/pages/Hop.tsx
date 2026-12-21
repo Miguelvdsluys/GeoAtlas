@@ -74,7 +74,7 @@ export default function HopPage() {
             <span className="chip ml-auto tabular-nums" data-testid="hop-left">{t('hop.left', { n: st.left })}</span>
           </div>
           <div className="h-72 sm:h-[26rem]">
-            <WorldMap layer="plain" marks={marks} onCountryClick={(id) => guess(id)} focusIds={[p.start.id, p.end.id, ...p.route, ...guesses]} focusMaxZoom={5} showLabels={st.done}
+            <WorldMap layer="plain" quiz={!st.done} marks={marks} focusIds={[p.start.id, p.end.id, ...p.route, ...guesses]} focusMaxZoom={5} showLabels={st.done}
               ariaLabel={t('hop.title')} />
           </div>
         </div>

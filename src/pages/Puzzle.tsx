@@ -12,6 +12,7 @@ import { focusGeometry, politicalColoring } from '@/lib/mapUtil';
 import { randomRng } from '@/lib/random';
 import { sfx } from '@/lib/sound';
 import { shareText } from '@/lib/share';
+import { useBackHandler } from '@/hooks/useBackHandler';
 import {
   PUZZLE_ASPECT, PUZZLE_REGIONS, isSnap, pieceAnchor, pieceOrder, puzzlePieces, puzzleProjection, puzzleRecordKey, puzzleStars, puzzleXp, snapTolerance,
   type PuzzleRegion,
@@ -27,6 +28,7 @@ export default function PuzzlePage() {
   const [region, setRegion] = useState<PuzzleRegion | null>(null);
   const [names, setNames] = useState(true);
   const [run, setRun] = useState(0);
+  useBackHandler(!!region && (() => setRegion(null)));
   if (region) return <PuzzleGame key={`${region}-${names}-${run}`} region={region} names={names} onExit={() => setRegion(null)} onRestart={() => setRun((n) => n + 1)} />;
   return (
     <div>

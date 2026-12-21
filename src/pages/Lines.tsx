@@ -4,18 +4,20 @@ import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { useGameScreen } from '@/hooks/useGameScreen';
-import { Confetti, PageHeader, ProgressBar } from '@/components/ui';
+import { Confetti, CountryInput, PageHeader, ProgressBar } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { WorldMap, type CountryMark } from '@/components/map/WorldMap';
 import { GEO_LINES, lineCountries, lineRecordKey, lineScore, lineSegments, lineXp, type LineId } from '@/lib/lines';
 import { sfx } from '@/lib/sound';
 import { checkAchievements } from '@/components/quiz/rewards';
+import { useBackHandler } from '@/hooks/useBackHandler';
 
 export default function LinesPage() {
   const { t } = useT();
   const [line, setLine] = useState<LineId | null>(null);
   const [run, setRun] = useState(0);
   const records = useProgress((s) => s.records);
+  useBackHandler(!!line && (() => setLine(null)));
   if (line) return <LineGame key={`${line}-${run}`} id={line} onExit={() => setLine(null)} onRestart={() => setRun((n) => n + 1)} />;
   return (
     <div>
@@ -62,7 +64,7 @@ function LineGame({ id, onExit, onRestart }: { id: LineId; onExit: () => void; o
     checkAchievements(atlas);
   };
   const tap = (cid: string) => {
-    if (done || found.includes(cid) || wrong.includes(cid) || !atlas.byId.get(cid)?.sovereign) return;
+    if (done || found.includes(cid) || wrong.includes(cid)) return;
     if (answer.has(cid)) {
       const f = [...found, cid];
       setFound(f);
@@ -84,6 +86,7 @@ function LineGame({ id, onExit, onRestart }: { id: LineId; onExit: () => void; o
     return m;
   }, [answer, found, wrong, done]);
   const r = { found: found.length, total: answer.size, wrong: wrong.length };
+  const tried = useMemo(() => new Set([...found, ...wrong]), [found, wrong]);
 
   return (
     <div>
@@ -97,9 +100,14 @@ function LineGame({ id, onExit, onRestart }: { id: LineId; onExit: () => void; o
         <span className="chip tabular-nums" data-testid="lines-count">{found.length}/{answer.size}</span>
       </div>
       <div className="card overflow-hidden">
-        <div className="h-[60vh] min-h-[320px]">
-          <WorldMap layer="plain" marks={marks} lines={segments} onCountryClick={(c) => tap(c)} showLabels={done} ariaLabel={t(`lines.${id}` as never)} />
+        <div className="h-[52vh] min-h-[300px]">
+          <WorldMap layer="plain" quiz={!done} marks={marks} lines={segments} showLabels={done} ariaLabel={t(`lines.${id}` as never)} />
         </div>
+        {!done && (
+          <div className="border-t border-line p-3 sm:p-4">
+            <CountryInput onPick={(c) => tap(c.id)} exclude={tried} placeholder={t('lines.placeholder')} ariaLabel={t('lines.placeholder')} />
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3 border-t border-line p-3 sm:p-4">
           {done ? (
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3" role="status" data-testid="lines-result">

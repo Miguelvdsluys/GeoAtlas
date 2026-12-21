@@ -11,6 +11,7 @@ import { useT, translate } from '@/i18n';
 import Dashboard from '@/pages/Dashboard';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { initNative, setStatusBar } from '@/lib/native';
+import { runBackHandlers } from '@/hooks/useBackHandler';
 import { onReminderTap, syncDailyReminders } from '@/lib/reminders';
 import { useProgress } from '@/state/progress';
 import { dayKey } from '@/lib/random';
@@ -66,16 +67,22 @@ function NativeBridge() {
   const loc = useLocation();
   const locRef = useRef(loc);
   locRef.current = loc;
+  // useNavigate() changes on every page change: keep the latest in a ref and register the native listeners only
+  // once. (Registering them again per page stacked up back-button listeners, so one press went back many pages.)
+  const navRef = useRef(navigate);
+  navRef.current = navigate;
   useEffect(() => {
     void initNative(() => {
       if (document.querySelector('[role="dialog"]')) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return true; }
+      if (runBackHandlers()) return true;
       const l = locRef.current;
       if (l.pathname === '/' && !l.search) return false;
-      if (window.history.length > 1) navigate(-1); else navigate('/');
+      // 'default' = the first page the app opened on: there is nothing to go back to inside the app
+      if (l.key !== 'default' && window.history.length > 1) navRef.current(-1); else navRef.current('/');
       return true;
     });
-    void onReminderTap((route) => navigate(route));
-  }, [navigate]);
+    void onReminderTap((route) => navRef.current(route));
+  }, []);
   // Daily-challenge reminder: re-plan on start, when the challenge is done, on settings changes and on resume.
   const reminder = useSettings((s) => s.dailyReminder);
   const lang = useSettings((s) => s.lang);

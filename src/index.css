@@ -212,7 +212,8 @@ body {
 .worldmap .pin-head { fill: rgb(var(--accent)); stroke: #fff; stroke-width: 1.5; }
 .worldmap .marker-guess .pin-head { fill: #2b6f99; }
 .worldmap .pin-dot { fill: rgba(0, 0, 0, 0.25); }
-.worldmap .target-ring { fill: none; stroke: #d9843a; stroke-width: 2.5; animation: ring 1.6s ease-out infinite; transform-origin: center; }
+/* pulses around its own point (fill-box): without it the ring scaled from the middle of the map and flew across the screen */
+.worldmap .target-ring { fill: none; stroke: #d9843a; stroke-width: 2.5; animation: ring 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 .worldmap .target-dot { fill: #d9843a; stroke: #fff; stroke-width: 1.5; }
 .worldmap .dot { stroke: #fff; stroke-width: 1.4; fill: rgb(var(--ocean)); }
 .worldmap .dot-capital { fill: #0b1b2b; }

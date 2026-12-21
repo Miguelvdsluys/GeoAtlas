@@ -62,8 +62,10 @@ async function sync({ enabled, doneToday, lang, ask }: { enabled: boolean; doneT
 }
 
 /** Opens the daily challenge when a reminder is tapped. */
+let tapListening = false;
 export async function onReminderTap(go: (route: string) => void) {
-  if (!isNative) return;
+  if (!isNative || tapListening) return;
+  tapListening = true;
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
     await LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
