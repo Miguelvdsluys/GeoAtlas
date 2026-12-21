@@ -10,12 +10,13 @@ import { Silhouette, Flag } from '@/components/map/Silhouette';
 import { CountryInput } from '@/components/ui';
 import { WikiImage } from './WikiImage';
 import { HotColdQuestion } from './HotColdQuestion';
+import { HopQuestion } from './HopQuestion';
 import { bestMatch, isAccepted } from '@/lib/fuzzy';
 import { distanceKm, nearestPointToGeometry } from '@/lib/geo';
 import { pinpointScore, type Difficulty } from '@/lib/xp';
 import { fmtMetric, mysteryScore, neighborScore, orderScore, routeScore } from '@/lib/quiz/engine';
 import type {
-  AnswerResult, BorderQ, ChoiceQ, HotColdQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, OrderQ, Prompt, Question, TypeQ,
+  AnswerResult, BorderQ, ChoiceQ, HopQ, HotColdQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, OrderQ, Prompt, Question, TypeQ,
 } from '@/lib/quiz/types';
 
 export interface QProps<Q extends Question> {
@@ -571,6 +572,7 @@ export function QuestionView(props: QProps<Question>) {
   const { q } = props;
   switch (q.kind) {
     case 'hot-cold': return <HotColdQuestion key={q.id} {...(props as QProps<HotColdQ>)} />;
+    case 'hop': return <HopQuestion key={q.id} {...(props as QProps<HopQ>)} />;
     case 'choice': return <ChoiceQuestion {...(props as QProps<ChoiceQ>)} />;
     case 'type': return <TypeQuestion {...(props as QProps<TypeQ>)} />;
     case 'map-click': return <MapClickQuestion {...(props as QProps<MapClickQ>)} />;

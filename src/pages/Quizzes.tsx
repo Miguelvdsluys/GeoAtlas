@@ -33,7 +33,7 @@ type Mode = Exclude<QuizModeId, 'learn'>;
  */
 export const QUIZ_GROUPS: { id: 'basics' | 'map' | 'facts' | 'photos' | 'challenges'; modes: Mode[] }[] = [
   { id: 'basics', modes: ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors'] },
-  { id: 'map', modes: ['pinpoint', 'physical', 'border'] },
+  { id: 'map', modes: ['pinpoint', 'physical', 'border', 'hop'] },
   { id: 'facts', modes: ['trivia', 'higher-lower', 'ranking'] },
   { id: 'photos', modes: ['culture', 'skylines', 'landscape'] },
   { id: 'challenges', modes: ['mystery', 'hot-cold', 'blitz', 'master', 'all-countries'] },
@@ -47,7 +47,8 @@ export default function Quizzes() {
   const records = useProgress((s) => s.records);
   const counters = useProgress((s) => s.counters);
   const levels = useProgress((s) => s.levels) ?? {};
-  const [setup, setSetup] = useState<Mode | null>(null);
+  // ?levels=<mode> opens that quiz type's levels straight away (e.g. from the daily Grenshoppen page)
+  const [setup, setSetup] = useState<Mode | null>(() => { const m = params.get('levels') as Mode | null; return m && ORDER.includes(m) ? m : null; });
   const [runKey, setRunKey] = useState(0);
   const running = params.get('start') === '1' ? configFromParams(params) : null;
 
@@ -107,7 +108,7 @@ export default function Quizzes() {
       ))}
       <BossList onStart={start} />
       <GamesRow />
-      {setup && <QuizSetup mode={setup} onClose={() => setSetup(null)} onStart={start} />}
+      {setup && <QuizSetup mode={setup} onClose={() => { setSetup(null); if (params.has('levels')) setParams({}, { replace: true }); }} onStart={start} />}
     </div>
   );
 }

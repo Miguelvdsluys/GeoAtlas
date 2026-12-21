@@ -25,6 +25,26 @@ export function hopGraph(atlas: AtlasData): Map<string, string[]> {
   return g;
 }
 
+const graphs = new WeakMap<AtlasData, Map<string, string[]>>();
+/** The border graph, built once per atlas (the quiz asks for it on every question). */
+export function hopGraphOf(atlas: AtlasData): Map<string, string[]> {
+  let g = graphs.get(atlas);
+  if (!g) { g = hopGraph(atlas); graphs.set(atlas, g); }
+  return g;
+}
+
+/**
+ * Quiz levels: how far apart start and end lie (borders crossed) and how many spare guesses you get on top of the
+ * countries a shortest route needs. Easy levels are short hops with room for mistakes, expert routes are long and tight.
+ */
+export const HOP_LEVELS: Record<'beginner' | 'medium' | 'advanced' | 'expert' | 'adaptive', { min: number; max: number; spare: number }> = {
+  beginner: { min: 2, max: 3, spare: 5 },
+  medium: { min: 3, max: 4, spare: 4 },
+  advanced: { min: 3, max: 5, spare: 3 },
+  expert: { min: 4, max: 6, spare: 2 },
+  adaptive: { min: 3, max: 5, spare: 4 },
+};
+
 /** Distance in borders crossed from `from` to every reachable country. */
 export function hopDistances(g: Map<string, string[]>, from: string): Map<string, number> {
   const d = new Map<string, number>([[from, 0]]);
@@ -93,6 +113,7 @@ export function hopSolution(g: Map<string, string[]>, p: HopPuzzle, guesses: str
 }
 
 export interface HopState { solved: boolean; done: boolean; route: string[] | null; left: number }
+/** `p.max` may be Infinity (practice: unlimited guesses). */
 export function hopState(g: Map<string, string[]>, p: HopPuzzle, guesses: string[]): HopState {
   const route = hopSolution(g, p, guesses);
   const solved = !!route;

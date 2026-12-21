@@ -8,13 +8,14 @@ import { CountryInput, PageHeader } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { WorldMap, type CountryMark } from '@/components/map/WorldMap';
 import { dayKey } from '@/lib/random';
-import { hopColor, hopDistances, hopEmoji, hopGraph, hopPuzzle, hopState, hopXp, type HopColor } from '@/lib/hop';
+import { hopColor, hopDistances, hopEmoji, hopGraph, hopPuzzle, hopState, hopXp } from '@/lib/hop';
 import { shareText } from '@/lib/share';
 import { sfx } from '@/lib/sound';
 import { checkAchievements } from '@/components/quiz/rewards';
+import { HOP_MARK, HOP_TONE } from '@/components/quiz/HopQuestion';
 
-const TONE: Record<HopColor, string> = { best: 'bg-good text-white', close: 'bg-warn text-white', off: 'bg-bad text-white' };
-const MARK: Record<HopColor, CountryMark> = { best: 'correct', close: 'hint', off: 'wrong' };
+const TONE = HOP_TONE;
+const MARK = HOP_MARK;
 
 /** Today's border-hop puzzle and its state, shared by the page and the card on the daily page. */
 export function useHop(day = dayKey()) {
@@ -100,6 +101,7 @@ export default function HopPage() {
                 <button className="btn-secondary mt-3" onClick={share}><Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}</button>
               </div>
             )}
+            <Link to="/quizzes?levels=hop" className="btn-ghost mt-3 text-sm" data-testid="hop-levels"><Footprints className="h-4 w-4" />{t('hop.more')}</Link>
           </div>
           {guesses.length > 0 && (
             <ol className="card space-y-1.5 p-4" aria-label={t('hop.guesses')}>
