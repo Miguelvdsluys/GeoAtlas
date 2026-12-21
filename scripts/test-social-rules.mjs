@@ -313,6 +313,8 @@ test('level scores: owner writes a small map, only accepted friends read it', as
   await assertSucceeds(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'levels'), levels()));
   await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'levels'), levels(300)));
   await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'levels'), { ...levels(), email: 'x' }));
+  await assertSucceeds(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'levels'), { ...levels(), times: { 'flags:1': 42300 } }));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'levels'), { ...levels(), times: 'fast' }));
   await assertFails(setDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'levels'), levels()));
   await assertSucceeds(getDoc(doc(b, 'socialProfiles', 'alice', 'stats', 'levels')));
   await assertFails(getDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'levels')));
@@ -325,6 +327,8 @@ test('daily history: owner writes a map of recent days, only accepted friends re
   await assertSucceeds(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'daily'), daily()));
   await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'daily'), { days: Object.fromEntries(Array.from({ length: 121 }, (_, i) => [`d${i}`, 1])), updatedAt: serverTimestamp() }));
   await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'daily'), { ...daily(), email: 'x' }));
+  await assertSucceeds(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'daily'), { ...daily(), times: { '2026-01-01': 61000 } }));
+  await assertFails(setDoc(doc(a, 'socialProfiles', 'alice', 'stats', 'daily'), { ...daily(), times: Object.fromEntries(Array.from({ length: 121 }, (_, i) => [`d${i}`, 1])) }));
   await assertFails(setDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'daily'), daily()));
   await assertSucceeds(getDoc(doc(b, 'socialProfiles', 'alice', 'stats', 'daily')));
   await assertFails(getDoc(doc(e, 'socialProfiles', 'alice', 'stats', 'daily')));

@@ -14,6 +14,7 @@ import {
   getDocs,
   where,
   writeBatch,
+  type DocumentReference,
 } from 'firebase/firestore';
 import { firebaseServices, useAuth } from '@/state/auth';
 import { progressSnapshot } from '@/state/progress';
@@ -111,15 +112,25 @@ export async function publishTravel() {
 async function publishLevels() {
   try {
     const { db, uid } = await context();
-    await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'levels'), { ...socialLevels(progressSnapshot()), updatedAt: serverTimestamp() });
+    await withTimes(doc(db, 'socialProfiles', uid, 'stats', 'levels'), socialLevels(progressSnapshot()));
   } catch {
     /* rules not published yet, or offline */
   }
   try {
     const { db, uid } = await context();
-    await setDoc(doc(db, 'socialProfiles', uid, 'stats', 'daily'), { ...socialDaily(progressSnapshot()), updatedAt: serverTimestamp() });
+    await withTimes(doc(db, 'socialProfiles', uid, 'stats', 'daily'), socialDaily(progressSnapshot()));
   } catch {
     /* rules not published yet, or offline */
+  }
+}
+/** Writes a levels or daily document with its times; until the rules that allow `times` are published, without them. */
+async function withTimes(ref: DocumentReference, data: { times?: Record<string, number> }) {
+  try {
+    await setDoc(ref, { ...data, updatedAt: serverTimestamp() });
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'permission-denied' || !data.times) throw e;
+    const { times: _times, ...rest } = data;
+    await setDoc(ref, { ...rest, updatedAt: serverTimestamp() });
   }
 }
 export async function saveSocialProfile(name: string) {
@@ -278,7 +289,10 @@ export interface SocialPerson {
   stats?: SocialStats;
   detail?: SocialDetail;
   levels?: SocialLevels['levels'];
+  /** Time (ms) of the best attempt per level, missing on older app versions. */
+  levelTimes?: SocialLevels['times'];
   daily?: SocialDaily['days'];
+  dailyTimes?: SocialDaily['times'];
   look?: Look;
   travel?: SocialTravel;
   /** Towns, only when the friend chose to share them. */
@@ -408,7 +422,7 @@ export function useSocialData(uid?: string) {
                     stopTowns?.();
                     stopTowns = null;
                     watchingStats = false;
-                    patch(id, { stats: undefined, detail: undefined, levels: undefined, daily: undefined, look: undefined, travel: undefined, cities: undefined });
+                    patch(id, { stats: undefined, detail: undefined, levels: undefined, levelTimes: undefined, daily: undefined, dailyTimes: undefined, look: undefined, travel: undefined, cities: undefined });
                   } else if (status === 'accepted' && !watchingStats) {
                     watchingStats = true;
                     stopStats = onSnapshot(
@@ -439,13 +453,13 @@ export function useSocialData(uid?: string) {
                     );
                     stopLevels = onSnapshot(
                       doc(db, 'socialProfiles', id, 'stats', 'levels'),
-                      (stat) => patch(id, { levels: stat.exists() ? (stat.data() as SocialLevels).levels : undefined }),
-                      () => patch(id, { levels: undefined }),
+                      (stat) => patch(id, { levels: stat.exists() ? (stat.data() as SocialLevels).levels : undefined, levelTimes: stat.exists() ? (stat.data() as SocialLevels).times : undefined }),
+                      () => patch(id, { levels: undefined, levelTimes: undefined }),
                     );
                     stopDaily = onSnapshot(
                       doc(db, 'socialProfiles', id, 'stats', 'daily'),
-                      (stat) => patch(id, { daily: stat.exists() ? (stat.data() as SocialDaily).days : undefined }),
-                      () => patch(id, { daily: undefined }),
+                      (stat) => patch(id, { daily: stat.exists() ? (stat.data() as SocialDaily).days : undefined, dailyTimes: stat.exists() ? (stat.data() as SocialDaily).times : undefined }),
+                      () => patch(id, { daily: undefined, dailyTimes: undefined }),
                     );
                     stopLook = onSnapshot(
                       doc(db, 'socialProfiles', id, 'stats', 'look'),

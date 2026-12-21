@@ -1,7 +1,8 @@
-import { MAX_SHARED_GHOSTS, ghostKey } from './ghost';
+import { MAX_SHARED_GHOSTS, decodeTrail, ghostKey, trailCorrect, trailTime } from './ghost';
 import { leagueState, mondayOf } from './league';
 import { addDays, dayKey } from '@/lib/random';
-import { liveStreak, type ProgressData } from '@/state/progress';
+import { liveStreak, type DailyResult, type ProgressData, type QuizRecord } from '@/state/progress';
+import type { LevelResult } from './levels';
 import type { AtlasData } from '@/data/types';
 import { computeStats, lastDays } from '@/lib/stats';
 
@@ -102,24 +103,50 @@ export function socialStats(p: ProgressData, today = dayKey()): SocialStats {
   };
 }
 /** Daily-challenge score (0-100) per day for the last DAILY_DAYS days, so friends can compare earlier days too. */
-export interface SocialDaily { days: Record<string, number> }
+/** `times` (milliseconds per day) lets friends see who was faster when the score is the same. */
+export interface SocialDaily { days: Record<string, number>; times?: Record<string, number> }
 export const DAILY_DAYS = 120;
+/** Times are rounded to tenths of a second and capped at a day; nothing else about the run is shared. */
+const shareMs = (ms: number | undefined) => (ms && ms > 0 && Number.isFinite(ms) ? Math.min(86_400_000, Math.round(ms / 100) * 100) : undefined);
 export function socialDaily(p: ProgressData, today = dayKey()): SocialDaily {
   const from = addDays(today, -(DAILY_DAYS - 1));
   const days: Record<string, number> = {};
-  for (const [d, r] of Object.entries(p.daily)) if (d >= from && d <= today) days[d] = Math.max(0, Math.min(100, Math.round(r.score * 100)));
-  return { days };
+  const times: Record<string, number> = {};
+  for (const [d, r] of Object.entries(p.daily)) {
+    if (d < from || d > today) continue;
+    days[d] = Math.max(0, Math.min(100, Math.round(r.score * 100)));
+    const ms = dailyMs(r, p.quizzes);
+    if (ms) times[d] = ms;
+  }
+  return Object.keys(times).length ? { days, times } : { days };
 }
 /** Best score (0-100) per played quiz level, shared with friends so they can compare a level after playing it. */
-export interface SocialLevels { levels: Record<string, number | string> }
+export interface SocialLevels { levels: Record<string, number | string>; times?: Record<string, number> }
 export function socialLevels(p: ProgressData): SocialLevels {
   const levels: Record<string, number | string> = {};
+  const times: Record<string, number> = {};
   const played = Object.entries(p.levels ?? {}).filter(([, r]) => r.plays > 0);
-  for (const [id, r] of played) levels[id] = Math.round(r.best * 100);
+  for (const [id, r] of played) {
+    levels[id] = Math.round(r.best * 100);
+    const ms = levelMs(r);
+    if (ms) times[id] = ms;
+  }
   // ghosts of the most recently played levels, under their own keys (lib/ghost); the document holds at most 250 entries
   const room = Math.min(MAX_SHARED_GHOSTS, 245 - played.length);
   played.filter(([, r]) => r.ghost).sort((a, b) => b[1].ts - a[1].ts).slice(0, Math.max(0, room)).forEach(([id, r]) => { levels[ghostKey(id)] = r.ghost!; });
-  return { levels };
+  return Object.keys(times).length ? { levels, times } : { levels };
+}
+/** Time of a daily run; runs from before the time was kept with the result take it from the quiz history (saved at the same moment). */
+export function dailyMs(r: DailyResult, quizzes: QuizRecord[]): number | undefined {
+  return shareMs(r.ms ?? quizzes.find((q) => q.daily && q.durationMs > 0 && Math.abs(q.ts - r.ts) < 5000)?.durationMs);
+}
+/** Time of the best attempt of a level. */
+export const levelMs = (r: LevelResult) => shareMs(r.bestMs ?? ghostMs(r.ghost, r.best));
+/** Levels played before `bestMs` was kept: the ghost trail is the best attempt, so its time counts when its score matches. */
+function ghostMs(ghost: string | undefined, best: number): number | undefined {
+  const trail = decodeTrail(ghost);
+  if (!trail.length || Math.round((trailCorrect(trail) / trail.length) * 100) !== Math.round(best * 100)) return undefined;
+  return trailTime(trail);
 }
 export function rankingValue(
   stats: SocialStats,
