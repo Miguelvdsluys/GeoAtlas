@@ -74,8 +74,6 @@ export default function Quizzes() {
   return (
     <div>
       <PageHeader eyebrow={t('nav.quizzes')} title={t('quizzes.title')} subtitle={t('quizzes.subtitle')} />
-      <GamesRow />
-      <BossList onStart={start} />
       {QUIZ_GROUPS.map((g) => (
       <section key={g.id} className="mb-6" aria-labelledby={`quiz-group-${g.id}`} data-testid={`quiz-group-${g.id}`}>
       <h2 id={`quiz-group-${g.id}`} className="h-display mb-1 text-xl">{t(`quizzes.group.${g.id}` as never)}</h2>
@@ -107,6 +105,8 @@ export default function Quizzes() {
       </div>
       </section>
       ))}
+      <BossList onStart={start} />
+      <GamesRow />
       {setup && <QuizSetup mode={setup} onClose={() => setSetup(null)} onStart={start} />}
     </div>
   );
