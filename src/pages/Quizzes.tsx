@@ -14,6 +14,8 @@ import { QuizRunner } from '@/components/quiz/QuizRunner';
 import { AllCountries } from '@/components/quiz/AllCountries';
 import { MODE_META, type GameMode, type InputMode, type QuizConfig, type QuizModeId, type RegionId } from '@/lib/quiz/types';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
+import { nextQuestion } from '@/lib/quiz/engine';
+import { randomRng } from '@/lib/random';
 export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
 import { levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds } from '@/lib/levels';
@@ -24,7 +26,19 @@ export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-
 const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adaptive'];
 const GAMEMODES: GameMode[] = ['normal', 'untimed', 'time-attack', 'survival', 'marathon', 'practice', 'record', 'mistakes'];
 type Mode = Exclude<QuizModeId, 'learn'>;
-const ORDER: Mode[] = ['blitz', 'hot-cold', 'find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'trivia', 'culture', 'skylines', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master', 'all-countries'];
+/**
+ * The quiz types in groups, from the basics everyone starts with to the mixed challenges at the end. Tegen de klok and
+ * Wereldmeester mix every subject, so they come after the subjects themselves; Warmer of kouder is a guessing puzzle
+ * like Mystery Country, not a basic quiz.
+ */
+export const QUIZ_GROUPS: { id: 'basics' | 'map' | 'facts' | 'photos' | 'challenges'; modes: Mode[] }[] = [
+  { id: 'basics', modes: ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors'] },
+  { id: 'map', modes: ['pinpoint', 'physical', 'border'] },
+  { id: 'facts', modes: ['trivia', 'higher-lower', 'ranking'] },
+  { id: 'photos', modes: ['culture', 'skylines', 'landscape'] },
+  { id: 'challenges', modes: ['mystery', 'hot-cold', 'blitz', 'master', 'all-countries'] },
+];
+export const ORDER: Mode[] = QUIZ_GROUPS.flatMap((g) => g.modes);
 
 export default function Quizzes() {
   const [params, setParams] = useSearchParams();
@@ -62,8 +76,12 @@ export default function Quizzes() {
       <PageHeader eyebrow={t('nav.quizzes')} title={t('quizzes.title')} subtitle={t('quizzes.subtitle')} />
       <GamesRow />
       <BossList onStart={start} />
+      {QUIZ_GROUPS.map((g) => (
+      <section key={g.id} className="mb-6" aria-labelledby={`quiz-group-${g.id}`} data-testid={`quiz-group-${g.id}`}>
+      <h2 id={`quiz-group-${g.id}`} className="h-display mb-1 text-xl">{t(`quizzes.group.${g.id}` as never)}</h2>
+      <p className="mb-3 text-sm text-muted">{t(`quizzes.group.${g.id}.text` as never)}</p>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
-        {ORDER.map((m, i) => {
+        {g.modes.map((m, i) => {
           const best = Object.entries(records).filter(([k]) => k.startsWith(`quiz:${m}:`) || (m === 'all-countries' && k.startsWith('all:'))).reduce((a, [, v]) => Math.max(a, v.value), 0);
           const plays = counters[`mode:${m}`] || 0;
           const st = m !== 'all-countries' ? modeStars(levels, m as LevelMode) : null;
@@ -87,6 +105,8 @@ export default function Quizzes() {
           );
         })}
       </div>
+      </section>
+      ))}
       {setup && <QuizSetup mode={setup} onClose={() => setSetup(null)} onStart={start} />}
     </div>
   );
@@ -112,7 +132,22 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
   const recKey = recordKey(mode, cfg.region, cfg.difficulty, cfg.gameMode);
   const record = isAll ? records[`all:${cfg.region}:${cfg.timeLimit}`]?.value : records[recKey]?.value;
   const customList = useMemo(() => atlas.playable.filter((c) => !search || tx.name(c).toLowerCase().includes(search.toLowerCase())).sort((a, b) => tx.name(a).localeCompare(tx.name(b))), [atlas, search, tx]);
-  const canStart = cfg.region !== 'custom' || (cfg.customIds?.length ?? 0) >= 3;
+  const items = useProgress((s) => s.items);
+  // Regions where this quiz (with the chosen variant and difficulty) has no questions at all, such as Border Challenge
+  // in Oceania (no land borders) or euro questions outside Europe: greyed out instead of starting an empty quiz.
+  // Pinpoint needs the physical map shapes to judge this, so it is left out (every region has places to pin).
+  const emptyRegions = useMemo(() => {
+    const out = new Set<RegionId>();
+    if (mode === 'pinpoint' || mode === 'all-countries') return out;
+    for (const region of REGIONS) {
+      if (region === 'weak' || region === 'custom') continue;
+      const test: QuizConfig = { ...cfg, region, gameMode: 'normal', level: undefined, seed: undefined, daily: undefined };
+      if (!nextQuestion({ atlas, physGeoms: null, items, mistakes: [], tx, rng: randomRng(), cfg: test, used: new Set(), index: 0 })) out.add(region);
+    }
+    return out;
+  }, [atlas, items, tx, mode, cfg.variant, cfg.difficulty]); // eslint-disable-line react-hooks/exhaustive-deps
+  const regionEmpty = emptyRegions.has(cfg.region);
+  const canStart = !regionEmpty && (cfg.region !== 'custom' || (cfg.customIds?.length ?? 0) >= 3);
   return (
     <Modal open onClose={() => (picked && tab === 'levels' ? setPicked(null) : onClose())} title={t(`mode.${mode}.name` as never)} wide>
       <p className="-mt-2 mb-5 text-sm text-muted">{t(`mode.${mode}.desc` as never)}</p>
@@ -129,7 +164,8 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
           </Field>
         )}
         <Field label={t('setup.region')}>
-          <Seg value={cfg.region} onChange={(v) => set({ region: v })} options={REGIONS.filter((r) => !isAll || (r !== 'weak')).map((r) => ({ value: r, label: t(`region.${r}` as never) }))} />
+          <Seg value={cfg.region} onChange={(v) => set({ region: v })} options={REGIONS.filter((r) => !isAll || (r !== 'weak')).map((r) => ({ value: r, label: t(`region.${r}` as never), disabled: emptyRegions.has(r) && r !== cfg.region, title: emptyRegions.has(r) ? t('setup.noQuestions') : undefined }))} />
+          {regionEmpty && <p className="mt-2 text-xs text-warn" data-testid="region-empty">{t('setup.noQuestions')}</p>}
           {cfg.region === 'custom' && (
             <div className="mt-3 rounded-xl border border-line p-3">
               <div className="mb-2 flex items-center gap-2">

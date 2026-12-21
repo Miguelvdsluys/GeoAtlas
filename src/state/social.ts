@@ -86,8 +86,8 @@ async function publishDetail() {
   await publishTravel();
 }
 /**
- * Your travel map for friends (countries only, never towns, days or years), unless you turned sharing off in
- * "Mijn reizen": then the shared copy is deleted.
+ * Your travel map for friends (countries and wish list; towns only with the separate "share my towns" switch; never
+ * days or years), unless you turned sharing off in "Mijn reizen": then the shared copies are deleted.
  */
 export async function publishTravel() {
   try {

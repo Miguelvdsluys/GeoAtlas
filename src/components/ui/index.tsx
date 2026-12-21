@@ -229,10 +229,10 @@ export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, cl
   );
 }
 
-export function Seg<T extends string>({ value, onChange, options, ariaLabel }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; ariaLabel?: string }) {
+export function Seg<T extends string>({ value, onChange, options, ariaLabel }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; disabled?: boolean; title?: string }[]; ariaLabel?: string }) {
   return (
     <div className="seg flex-wrap" role="group" aria-label={ariaLabel}>
-      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}
+      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} disabled={o.disabled} title={o.title} className={o.disabled ? 'cursor-not-allowed opacity-40' : undefined} onClick={() => onChange(o.value)}>{o.label}</button>)}
     </div>
   );
 }

@@ -60,7 +60,7 @@ function ClockOverview({ onQuiz }: { onQuiz: () => void }) {
   const markers: MapMarker[] = useMemo(() => featured.map((p) => ({ lng: p.lng, lat: p.lat, kind: 'capital', color: sunPhase(p.lat, p.lng, slow) === 'day' ? '#f0b84d' : '#5b8def' })), [featured, slow]);
   return (
     <div>
-      <PageHeader eyebrow={t('nav.atlas')} title={t('clock.title')} subtitle={t('clock.subtitle')} icon={<Clock3 className="h-6 w-6" />}
+      <PageHeader eyebrow={t('nav.quizzes')} title={t('clock.title')} subtitle={t('clock.subtitle')} icon={<Clock3 className="h-6 w-6" />}
         actions={<button className="btn-primary" onClick={onQuiz} data-testid="clock-quiz"><Play className="h-4 w-4" />{t('clock.quiz')}</button>} />
       <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
         <div className="card overflow-hidden">

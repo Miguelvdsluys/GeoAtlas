@@ -304,11 +304,16 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
     const svg = svgRef.current;
     if (!svg || !w || !h) return;
     const z = d3zoom<SVGSVGElement, unknown>()
+      // a fixed extent: d3 otherwise measures the svg at every transition, and a map that is briefly 0 px wide
+      // (a question sliding out) turned the zoom into NaN, leaving the map blank until it was opened again
+      .extent([[0, 0], [w, h]])
       .scaleExtent([1, 80])
       .translateExtent([[-w * 0.25, -h * 0.25], [w * 1.25, h * 1.25]])
       .clickDistance(5)
       .filter((ev: Event & { button?: number; ctrlKey?: boolean; type: string }) => interactive && (!ev.ctrlKey || ev.type === 'wheel') && !ev.button)
       .on('zoom', (ev) => {
+        const tf = ev.transform;
+        if (!Number.isFinite(tf.k) || !Number.isFinite(tf.x) || !Number.isFinite(tf.y)) return;
         transformRef.current = ev.transform;
         gRef.current?.setAttribute('transform', ev.transform.toString());
         setK((prev) => (Math.abs(prev - ev.transform.k) / prev > 0.04 ? ev.transform.k : prev));
