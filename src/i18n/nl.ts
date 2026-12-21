@@ -271,7 +271,7 @@ export const nl = {
   'quiz.correct': 'Goed!', 'quiz.partial': 'Gedeeltelijk goed ({pct}%)', 'quiz.wrong': 'Helaas, fout', 'quiz.youClicked': 'Jij klikte op {name}', 'quiz.answerWas': 'Juiste antwoord: {answer}', 'quiz.results': 'Resultaten', 'quiz.next': 'Volgende',
   'quiz.accuracy': 'score', 'quiz.newRecord': 'Nieuw persoonlijk record!', 'quiz.bonusXp': 'incl. {n} bonus-XP', 'quiz.correctCount': 'Goed', 'quiz.avgTime': 'Gem. tijd', 'quiz.bestStreak': 'Beste reeks',
   'quiz.duration': 'Duur', 'quiz.improve': 'Persoonlijke verbeterpunten', 'quiz.backToLibrary': 'Naar bibliotheek', 'quiz.playAgain': 'Opnieuw spelen', 'quiz.practiceMistakes': 'Oefen {n} gemiste landen', 'quiz.review': 'Overzicht van je antwoorden',
-  'result.excellent': 'Uitstekend – bijna foutloos!', 'result.good': 'Goed gedaan!', 'result.ok': 'Op de goede weg', 'result.practice': 'Blijven oefenen loont',
+  'result.perfect': 'Foutloos!', 'result.excellent': 'Uitstekend – bijna foutloos!', 'result.good': 'Goed gedaan!', 'result.ok': 'Op de goede weg', 'result.practice': 'Blijven oefenen loont',
 
   'all.placeholder': 'Typ een land…', 'all.help': 'Goede namen worden automatisch herkend, ook zonder accenten.', 'all.duplicate': 'Dat land had je al!', 'all.stop': 'Ik stop',
   'all.result': '{n} van de {total} landen', 'all.practiceMissing': 'Oefen de vergeten landen', 'all.named': 'Genoemd', 'all.forgotten': 'Vergeten',

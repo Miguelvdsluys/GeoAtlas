@@ -269,7 +269,7 @@ export const en: Dict = {
   'quiz.correct': 'Correct!', 'quiz.partial': 'Partly correct ({pct}%)', 'quiz.wrong': 'Not quite', 'quiz.youClicked': 'You clicked {name}', 'quiz.answerWas': 'Correct answer: {answer}', 'quiz.results': 'Results', 'quiz.next': 'Next',
   'quiz.accuracy': 'score', 'quiz.newRecord': 'New personal record!', 'quiz.bonusXp': 'incl. {n} bonus XP', 'quiz.correctCount': 'Correct', 'quiz.avgTime': 'Avg. time', 'quiz.bestStreak': 'Best streak',
   'quiz.duration': 'Duration', 'quiz.improve': 'Personal points to improve', 'quiz.backToLibrary': 'Back to library', 'quiz.playAgain': 'Play again', 'quiz.practiceMistakes': 'Practise {n} missed countries', 'quiz.review': 'Review your answers',
-  'result.excellent': 'Excellent – nearly flawless!', 'result.good': 'Well done!', 'result.ok': 'On the right track', 'result.practice': 'Practice pays off',
+  'result.perfect': 'Flawless!', 'result.excellent': 'Excellent – nearly flawless!', 'result.good': 'Well done!', 'result.ok': 'On the right track', 'result.practice': 'Practice pays off',
 
   'all.placeholder': 'Type a country…', 'all.help': 'Correct names are recognised automatically, even without accents.', 'all.duplicate': 'You already named that one!', 'all.stop': 'I’m done',
   'all.result': '{n} of {total} countries', 'all.practiceMissing': 'Practise the forgotten countries', 'all.named': 'Named', 'all.forgotten': 'Forgotten',

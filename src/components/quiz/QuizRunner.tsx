@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords, Share2 } from 'lucide-react';
 import { resultText, shareText } from '@/lib/share';
+import { resultGrade } from '@/lib/quiz/grade';
 import { hotColdCounters } from '@/lib/quiz/hotcold';
 import { challengeable, challengeQuiz, newSeed } from '@/lib/challenge';
 import { EVENT_PASS, eventCounter } from '@/lib/events';
@@ -424,7 +425,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
     const stars = summary.level ? '⭐'.repeat(summary.level.stars) || undefined : undefined;
     setShared(await shareText(resultText({ title, scores: done.map((d) => d.r.score), correct, total: n, accuracy: acc, extra: stars })));
   };
-  const grade = acc >= 0.95 ? 'excellent' : acc >= 0.75 ? 'good' : acc >= 0.5 ? 'ok' : 'practice';
+  const grade = resultGrade(acc, correct, n);
   return (
     <div className="mx-auto max-w-4xl">
       <Confetti show={summary.newRecord || acc >= 0.999} />
