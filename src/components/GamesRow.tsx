@@ -26,28 +26,43 @@ export function GamesRow() {
   const flags = useProgress((s) => s.records['flagdraw:best']?.value);
   const lines = useProgress((s) => s.counters['lines:done'] || 0);
   const ghosts = useProgress((s) => s.counters['ghost:won'] || 0);
-  const cards: { to: string; icon: LucideIcon; title: TKey; text: string; tone: string }[] = [
-    { to: '/puzzle', icon: Puzzle, title: 'puzzle.title', text: puzzles ? t('games.puzzleDone', { n: puzzles }) : t('games.puzzle'), tone: 'bg-accent/15 text-accent' },
-    { to: '/detective', icon: Search, title: 'detective.title', text: c.stop >= STOPS ? t('games.caseDone', { n: c.score }) : t('games.case', { n: c.number, stop: c.stop + 1 }), tone: 'bg-sand/20 text-sand' },
-    { to: '/party', icon: PartyPopper, title: 'party.title', text: t('games.party'), tone: 'bg-warn/15 text-warn' },
-    { to: '/travels', icon: Plane, title: 'travel.title', text: been ? t('games.travelN', { n: been }) : t('games.travel'), tone: 'bg-ocean/15 text-ocean' },
-    { to: '/flag-draw', icon: Brush, title: 'flagdraw.title', text: flags !== undefined ? t('games.flagBest', { pct: flags }) : t('games.flag'), tone: 'bg-bad/15 text-bad' },
-    { to: '/lines', icon: Route, title: 'lines.title', text: lines ? t('games.linesDone', { n: lines }) : t('games.lines'), tone: 'bg-good/15 text-good' },
-    { to: '/ghost', icon: Ghost, title: 'ghost.title', text: ghosts ? t('games.ghostWon', { n: ghosts }) : t('games.ghost'), tone: 'bg-sky-400/15 text-sky-500' },
-    { to: '/hop', icon: Footprints, title: 'hop.title', text: t('games.hop'), tone: 'bg-accent/15 text-accent' },
-    { to: '/clock', icon: Clock3, title: 'clock.title', text: t('games.clock'), tone: 'bg-warn/15 text-warn' },
-    { to: '/antipode', icon: ArrowDownUp, title: 'antipode.title', text: t('games.antipode'), tone: 'bg-ocean/15 text-ocean' },
+  type Card = { to: string; icon: LucideIcon; title: TKey; text: string; tone: string };
+  const card = {
+    puzzle: { to: '/puzzle', icon: Puzzle, title: 'puzzle.title', text: puzzles ? t('games.puzzleDone', { n: puzzles }) : t('games.puzzle'), tone: 'bg-accent/15 text-accent' },
+    detective: { to: '/detective', icon: Search, title: 'detective.title', text: c.stop >= STOPS ? t('games.caseDone', { n: c.score }) : t('games.case', { n: c.number, stop: c.stop + 1 }), tone: 'bg-sand/20 text-sand' },
+    party: { to: '/party', icon: PartyPopper, title: 'party.title', text: t('games.party'), tone: 'bg-warn/15 text-warn' },
+    travel: { to: '/travels', icon: Plane, title: 'travel.title', text: been ? t('games.travelN', { n: been }) : t('games.travel'), tone: 'bg-ocean/15 text-ocean' },
+    flag: { to: '/flag-draw', icon: Brush, title: 'flagdraw.title', text: flags !== undefined ? t('games.flagBest', { pct: flags }) : t('games.flag'), tone: 'bg-bad/15 text-bad' },
+    lines: { to: '/lines', icon: Route, title: 'lines.title', text: lines ? t('games.linesDone', { n: lines }) : t('games.lines'), tone: 'bg-good/15 text-good' },
+    ghost: { to: '/ghost', icon: Ghost, title: 'ghost.title', text: ghosts ? t('games.ghostWon', { n: ghosts }) : t('games.ghost'), tone: 'bg-sky-400/15 text-sky-500' },
+    hop: { to: '/hop', icon: Footprints, title: 'hop.title', text: t('games.hop'), tone: 'bg-accent/15 text-accent' },
+    clock: { to: '/clock', icon: Clock3, title: 'clock.title', text: t('games.clock'), tone: 'bg-warn/15 text-warn' },
+    antipode: { to: '/antipode', icon: ArrowDownUp, title: 'antipode.title', text: t('games.antipode'), tone: 'bg-ocean/15 text-ocean' },
+  } satisfies Record<string, Card>;
+  // Grouped by how you play them: games you can always play, puzzles that change every day or week, and the
+  // places to look around (world clock, antipodes, your own travels).
+  const groups: { id: 'play' | 'daily' | 'explore'; cards: Card[] }[] = [
+    { id: 'play', cards: [card.puzzle, card.flag, card.lines, card.ghost, card.party] },
+    { id: 'daily', cards: [card.hop, card.detective] },
+    { id: 'explore', cards: [card.clock, card.antipode, card.travel] },
   ];
   return (
-    <section className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4" aria-label={t('games.title')} data-testid="games-row">
-      {cards.map((c) => (
-        <Link key={c.to} to={c.to} className="card group flex items-center gap-3 p-3 transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift sm:p-4">
-          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${c.tone}`}><c.icon className="h-5 w-5" /></span>
-          <span className="min-w-0">
-            <span className="block font-display text-[15px] font-semibold leading-tight">{t(c.title)}</span>
-            <span className="block truncate text-xs text-muted">{c.text}</span>
-          </span>
-        </Link>
+    <section className="mb-6" aria-label={t('games.title')} data-testid="games-row">
+      {groups.map((g) => (
+        <div key={g.id} className="mb-4">
+          <h2 className="label mb-2">{t(`games.group.${g.id}` as never)}</h2>
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+            {g.cards.map((c) => (
+              <Link key={c.to} to={c.to} className="card group flex items-center gap-3 p-3 transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift sm:p-4">
+                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${c.tone}`}><c.icon className="h-5 w-5" /></span>
+                <span className="min-w-0">
+                  <span className="block font-display text-[15px] font-semibold leading-tight">{t(c.title)}</span>
+                  <span className="block truncate text-xs text-muted">{c.text}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
       ))}
     </section>
   );

@@ -58,27 +58,32 @@ Leer de wereld kennen met GeoAtlas: een interactieve wereldatlas met quizzen die
 
 WERELDATLAS
 • Zoom en verken alle 197 landen, met hoofdsteden, vlaggen, bevolking, oppervlakte en buren
-• Bekijk de wereld als kaart of als draaiende globe
-• Vergelijk twee landen naast elkaar
+• Bekijk de wereld als kaart of als draaiende wereldbol, met kaartlagen voor klimaat, tijdzones en meer
+• Vergelijk tot vier landen naast elkaar, ook op ware grootte
 
 QUIZZEN
-• Zeventien spelvormen: landen aanwijzen op de kaart, hoofdsteden, vlaggen, silhouetten, buurlanden, grensroutes, plaatsbepaling, hoger-lager, tegen de klok en meer
+• Twintig quizvormen: landen aanwijzen op de kaart, hoofdsteden, vlaggen, silhouetten, buurlanden, grensroutes, plaatsen prikken, groter of kleiner, cultuur, skylines, landschappen en meer
 • Elke quiz heeft tien levels, van beginner tot expert: verdien sterren en speel het volgende level vrij
+• Versla de eindbaas van elk werelddeel
 • Kies een werelddeel en moeilijkheid, of speel de hele wereld
-• Elke dag een nieuwe dagelijkse uitdaging, met een herinnering in de middag
+
+SPELLEN
+• Wereldpuzzel: leg de landen als puzzelstukjes op hun plek
+• Vlag tekenen, Volg de lijn, Spookrace tegen je vrienden en Partymodus voor 2 tot 6 spelers op één telefoon
+• Elke dag een nieuwe dagelijkse uitdaging, Warmer of kouder en Grenshoppen, en elke week een nieuwe detectivezaak
 
 SLIM LEREN
 • De leermodus herhaalt precies wat je nog lastig vindt (gespreide herhaling)
 • Je fouten worden bewaard zodat je ze gericht kunt oefenen
 
-VOORTGANG EN STATISTIEKEN
+VOORTGANG
 • Zie per land, werelddeel en vaardigheid hoe goed je het kent
-• Grafieken met je beste dagen, reeksen, speeltijden en ontwikkeling over tijd
-• Verdien XP, levels en prestaties
+• Verdien XP, levels, badges en titels, houd je streak vast en klim in de weekcompetitie
+• Houd in Mijn reizen bij welke landen en steden je hebt bezocht
 
 SAMEN SPELEN
-• Voeg vrienden toe, vergelijk je statistieken en zie hoe zij een level of de dagelijkse uitdaging deden
-• Speel live multiplayer tegen elkaar
+• Voeg vrienden toe, vergelijk je statistieken en daag ze uit voor dezelfde quiz
+• Speel live multiplayer tegen of samen met elkaar
 
 Geen reclame. Werkt zonder account; met een gratis account wordt je voortgang op al je apparaten bewaard.
 ```
@@ -97,27 +102,32 @@ Get to know the world with GeoAtlas: an interactive world atlas with quizzes tha
 
 WORLD ATLAS
 • Zoom in and explore all 197 countries, with capitals, flags, population, area and neighbours
-• View the world as a map or as a spinning globe
-• Compare two countries side by side
+• View the world as a map or as a spinning globe, with layers for climate, time zones and more
+• Compare up to four countries side by side, including their true size
 
 QUIZZES
-• Seventeen game modes: find countries on the map, capitals, flags, silhouettes, neighbours, border routes, pinpointing, higher-lower, against the clock and more
+• Twenty quiz types: find countries on the map, capitals, flags, silhouettes, neighbours, border routes, pinpointing places, higher or lower, culture, skylines, landscapes and more
 • Every quiz has ten levels, from beginner to expert: earn stars and unlock the next level
+• Beat the boss of every continent
 • Pick a continent and difficulty, or play the whole world
-• A new daily challenge every day, with an afternoon reminder
+
+GAMES
+• World puzzle: put the countries in place like puzzle pieces
+• Draw the flag, Follow the line, Ghost race against your friends and Party mode for 2 to 6 players on one phone
+• A new daily challenge, Warmer or colder and Border hop every day, and a new detective case every week
 
 SMART LEARNING
 • Learn mode repeats exactly what you still find hard (spaced repetition)
 • Your mistakes are saved so you can practise them
 
-PROGRESS AND STATISTICS
+PROGRESS
 • See how well you know each country, continent and skill
-• Charts with your best days, streaks, play times and progress over time
-• Earn XP, levels and achievements
+• Earn XP, levels, badges and titles, keep your streak and climb the weekly league
+• Keep track of the countries and cities you have visited in My travels
 
 PLAY TOGETHER
-• Add friends, compare your statistics and see how they did on a level or the daily challenge
-• Play live multiplayer against each other
+• Add friends, compare your statistics and challenge them to the same quiz
+• Play live multiplayer against or together with each other
 
 No ads. Works without an account; a free account keeps your progress on all your devices.
 ```
@@ -137,7 +147,7 @@ Geweld, angst, seksualiteit, gokken, drugs, grof taalgebruik: nee. Gebruikers ku
 **ja, beperkt** (zelfgekozen naam en scores zichtbaar voor vrienden en medespelers; er is geen chat). Deelt
 locatie: nee. Digitale aankopen: nee.
 
-**Doelgroep**: kies **13 jaar en ouder**. (Kiest je jonger dan 13, dan gelden de extra eisen van het
+**Doelgroep**: kies **13 jaar en ouder**. (Kies je jonger dan 13, dan gelden de extra eisen van het
 Gezinsbeleid, onder andere voor inloggen met Google.) "Kan de app onbedoeld kinderen aanspreken?": nee.
 
 **Nieuws-app**: nee · **Gezondheidsapp**: nee · **Financiële functies**: geen · **Overheidsapp**: nee.
@@ -155,7 +165,8 @@ Gezinsbeleid, onder andere voor inloggen met Google.) "Kan de app onbedoeld kind
   - Foto's en video's → **Foto's** (alleen de profielfoto van Google): of laat dit weg, de foto wordt niet
     opgeslagen, alleen getoond. Kies weglaten.
   - App-activiteit → **App-interacties** (quizresultaten en voortgang)
-  - App-activiteit → **Andere door gebruikers gegenereerde content**: nee
+  - App-activiteit → **Andere door gebruikers gegenereerde content**: **ja** (bezochte landen en steden in Mijn reizen,
+    zelf ingevuld; geen apparaatlocatie)
 - Locatie, contacten, financiële gegevens, gezondheid, berichten, audio, bestanden, agenda, apparaat-ID's,
   crashlogs, diagnostiek: **niet verzameld**.
 

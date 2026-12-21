@@ -54,7 +54,7 @@ export default function AntipodePage() {
   }, [view, from]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div>
-      <PageHeader eyebrow={t('nav.atlas')} title={t('antipode.title')} subtitle={t('antipode.subtitle')} icon={<ArrowDownUp className="h-6 w-6" />} />
+      <PageHeader eyebrow={t('nav.quizzes')} title={t('antipode.title')} subtitle={t('antipode.subtitle')} icon={<ArrowDownUp className="h-6 w-6" />} />
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 border-b border-line p-2.5">
