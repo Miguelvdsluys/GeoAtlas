@@ -11,6 +11,7 @@ import { newlyUnlocked } from '@/lib/achievements';
 import { addDays, dayKey } from '@/lib/random';
 import { LEVEL_MODES, levelConfig, levelsFor } from '@/lib/levels';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
+import { resultGrade } from '@/lib/quiz/grade';
 
 const atlas = loadTestAtlas();
 const physGeoms = loadPhysGeoms();
@@ -294,5 +295,18 @@ describe('level question sets', () => {
   it('keeps the level seed when a level is started from its URL', () => {
     const cfg = levelConfig(levelsFor('flags')[0]);
     expect(configFromParams(new URL(`http://x${quizUrl(cfg)}`).searchParams)?.seed).toBe('level:flags:1');
+  });
+});
+
+describe('result headline', () => {
+  it('says flawless when every answer was right, also with a score just under 100%', () => {
+    expect(resultGrade(1, 10, 10)).toBe('perfect');
+    expect(resultGrade(0.96, 10, 10)).toBe('perfect');
+  });
+  it('says nearly flawless only when something was wrong', () => {
+    expect(resultGrade(0.95, 19, 20)).toBe('excellent');
+  });
+  it('keeps the other headlines and handles an empty quiz', () => {
+    expect([resultGrade(0.8, 8, 10), resultGrade(0.5, 5, 10), resultGrade(0.2, 2, 10), resultGrade(0, 0, 0)]).toEqual(['good', 'ok', 'practice', 'practice']);
   });
 });
