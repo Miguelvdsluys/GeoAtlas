@@ -27,6 +27,8 @@ export interface LevelDef {
 /** `best` is the best share of correct answers; `ms` the fastest time of a passed attempt (a statistic only). */
 export interface LevelResult {
   best: number; stars: number; plays: number; ts: number; ms?: number;
+  /** Fastest time of an attempt with the best score: breaks ties between friends with the same score. */
+  bestMs?: number;
   /** Trail of the best attempt (lib/ghost), raced by friends as a ghost. */
   ghost?: string;
 }
@@ -109,6 +111,8 @@ export function nextLevelResult(cur: LevelResult | undefined, score: number, ts 
   const r: LevelResult = { best, stars: Math.max(cur?.stars ?? 0, starsFor(score)), plays: (cur?.plays ?? 0) + 1, ts };
   const fastest = minMs(cur?.ms, ms && score >= PASS ? ms : undefined);
   if (fastest) r.ms = fastest;
+  const bestMs = score > (cur?.best ?? -1) ? ms : score === cur?.best ? minMs(cur.bestMs, ms) : cur?.bestMs;
+  if (bestMs) r.bestMs = bestMs;
   const ghost = pickGhost(cur?.ghost, trail);
   if (ghost) r.ghost = ghost;
   return r;
@@ -136,6 +140,8 @@ export function mergeLevels(a: Record<string, LevelResult> = {}, b: Record<strin
     const m: LevelResult = { best: Math.max(c.best, v.best), stars: Math.max(c.stars, v.stars), plays: Math.max(c.plays, v.plays), ts: Math.max(c.ts, v.ts) };
     const ms = minMs(c.ms, v.ms);
     if (ms) m.ms = ms;
+    const bestMs = c.best === v.best ? minMs(c.bestMs, v.bestMs) : c.best > v.best ? c.bestMs : v.bestMs;
+    if (bestMs) m.bestMs = bestMs;
     const ghost = pickGhost(c.ghost, v.ghost);
     if (ghost) m.ghost = ghost;
     out[k] = m;

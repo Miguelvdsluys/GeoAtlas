@@ -58,11 +58,12 @@ service cloud.firestore {
           && request.resource.data.lastDay is string && request.resource.data.lastDay.size() <= 10
           && request.resource.data.updatedAt == request.time;
         }
-        // Best score (0-100) per quiz level, keyed by level id.
+        // Best score (0-100) per quiz level, keyed by level id; optionally the time (ms) of that best attempt per level.
         function validLevels() {
           let d = request.resource.data;
-          return d.keys().hasOnly(['levels', 'updatedAt'])
+          return d.keys().hasOnly(['levels', 'times', 'updatedAt'])
             && d.levels is map && d.levels.size() <= 250
+            && (!('times' in d) || (d.times is map && d.times.size() <= 250))
             && d.updatedAt == request.time;
         }
         // Chosen profile look: ids of an avatar, frame, banner and title, and up to three badge ids.
@@ -92,11 +93,12 @@ service cloud.firestore {
             && d.cities is list && d.cities.size() <= 500
             && d.updatedAt == request.time;
         }
-        // Daily-challenge score (0-100) per day, for the last 120 days.
+        // Daily-challenge score (0-100) per day, for the last 120 days; optionally how long each run took (ms).
         function validDaily() {
           let d = request.resource.data;
-          return d.keys().hasOnly(['days', 'updatedAt'])
+          return d.keys().hasOnly(['days', 'times', 'updatedAt'])
             && d.days is map && d.days.size() <= 120
+            && (!('times' in d) || (d.times is map && d.times.size() <= 120))
             && d.updatedAt == request.time;
         }
         // Extra numbers for comparing with friends: counts, percentages and three short lists, nothing private.

@@ -32,7 +32,8 @@ export interface MatchResult { code: string; ts: number; mode: string; rank: num
 export interface DayActivity { xp: number; answers: number; correct: number; ms: number; quizzes: number; minutes: number }
 export interface RecordEntry { value: number; ts: number }
 export interface Goal { id: string; skill: 'cap' | 'flag' | 'loc' | 'shape'; region: string; createdDay: string; deadline: string; completedDay?: string }
-export interface DailyResult { score: number; correct: number; total: number; xp: number; ts: number }
+/** `ms` is how long the run took (shared with friends to break ties on the same score). */
+export interface DailyResult { score: number; correct: number; total: number; xp: number; ts: number; ms?: number }
 export interface LearnSession { id: string; minutes: number; startedAt: number; elapsedMs: number; answered: number; correct: number; region: string }
 
 export interface ProgressData {

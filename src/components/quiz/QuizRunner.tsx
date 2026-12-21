@@ -196,7 +196,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
       });
       st.addXp(xpAnswers + bonus);
       if (bestStreak > 0) st.setRecord('answers:streak', bestStreak);
-      if (cfg.daily) st.setDaily(cfg.daily, { score: accuracy, correct, total: n, xp: xpAnswers + bonus, ts: Date.now() });
+      if (cfg.daily) st.setDaily(cfg.daily, { score: accuracy, correct, total: n, xp: xpAnswers + bonus, ts: Date.now(), ms: Date.now() - startTs });
       if (cfg.level) {
         const prevStars = st.levels?.[cfg.level]?.stars ?? 0;
         // a level is passed with enough correct answers; the time is only kept as a statistic
