@@ -18,6 +18,7 @@ import { dayKey } from '@/lib/random';
 import { hopPuzzle } from '@/lib/hop';
 import { flagRound } from '@/lib/flagDraw';
 import { decodeTrail } from '@/lib/ghost';
+import { GEO_LINES, lineCountries } from '@/lib/lines';
 
 vi.mock('@/state/auth', () => ({ useAuth: (select: (s: unknown) => unknown) => select({ user: null }) }));
 vi.mock('@/lib/sound', () => ({ sfx: { correct: () => {}, wrong: () => {}, finish: () => {}, unlock: () => {} } }));
@@ -88,6 +89,19 @@ describe('follow the line page', () => {
     expect(useProgress.getState().records['lines:prime']?.value).toBe(0);
     expect(useProgress.getState().counters['lines:done']).toBe(1);
   });
+  it('makes you type the countries (a wrong one counts as a miss)', () => {
+    wrap(<LinesPage />);
+    fireEvent.click(screen.getByTestId('line-prime'));
+    type('Typ een land op de lijn…', 'Ghana');
+    expect(screen.getByTestId('lines-count')).toHaveTextContent('1/8');
+    type('Typ een land op de lijn…', 'Japan');
+    expect(screen.getByTestId('lines-count')).toHaveTextContent('1/8');
+    expect(screen.getByText(/1 fout/)).toBeInTheDocument();
+  });
+  it('has every line country in the typing list', () => {
+    const playable = new Set(atlas.playable.map((c) => c.id));
+    for (const l of GEO_LINES) for (const id of lineCountries(l.id)) expect(playable.has(id), `${l.id}: ${id}`).toBe(true);
+  });
 });
 
 describe('world clock page', () => {
@@ -112,6 +126,13 @@ describe('antipode page', () => {
     expect(screen.getByTestId('antipode-info')).toHaveTextContent('Nieuw-Zeeland');
     fireEvent.click(screen.getByRole('button', { name: 'Madrid' }));
     expect(within(screen.getByTestId('antipode-info')).getAllByText('Nieuw-Zeeland').length).toBeGreaterThan(0);
+  });
+  it('switches to a globe and remembers it', () => {
+    wrap(<AntipodePage />);
+    fireEvent.click(screen.getByTestId('antipode-globe'));
+    expect(screen.getByTestId('globe')).toBeInTheDocument();
+    expect(screen.getByTestId('antipode-flip')).toHaveTextContent('Naar de andere kant');
+    expect(localStorage.getItem('geoatlas-antipode-view')).toBe('globe');
   });
 });
 

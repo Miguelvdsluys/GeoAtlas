@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useBackHandler } from '@/hooks/useBackHandler';
 import { Timer, X, Check, Target, ChevronLeft, Trophy } from 'lucide-react';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useAtlas } from '@/data/atlas';
@@ -80,6 +81,7 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
   const restrict = useMemo(() => new Set(pool.map((c) => c.id)), [pool]);
   const focus = useMemo(() => (cfg.region === 'world' ? null : pool.map((c) => c.id)), [cfg.region, pool]);
   const missing = pool.filter((c) => !named.includes(c.id)).sort((a, b) => tx.name(a).localeCompare(tx.name(b)));
+  useBackHandler(!over && (() => end()));
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   return (

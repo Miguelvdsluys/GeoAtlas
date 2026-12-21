@@ -28,6 +28,8 @@ export interface GlobeProps {
   selected?: string | null;
   markers?: MapMarker[];
   onCountryClick?: (id: string, lngLat: [number, number]) => void;
+  /** A tap on the globe (sea included), with the point that was tapped. */
+  onMapClick?: (lngLat: [number, number]) => void;
   autoRotate?: boolean;
   dayNight?: boolean;
   interactive?: boolean;
@@ -75,7 +77,7 @@ const MARK_VAR: Record<CountryMark, string> = {
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, ref) {
-  const { layer = 'political', fills, marks, selected, markers, onCountryClick, autoRotate = false, dayNight = false, interactive = true, className = '', ariaLabel, fast = false, showLabels = false, strongBorders = false } = props;
+  const { layer = 'political', fills, marks, selected, markers, onCountryClick, onMapClick, autoRotate = false, dayNight = false, interactive = true, className = '', ariaLabel, fast = false, showLabels = false, strongBorders = false } = props;
   const atlas = useAtlas();
   const { name, t } = useT();
   const reduced = useReducedMotion();
@@ -247,6 +249,11 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
         if (center && geoDistanceDeg(center, [m.lng, m.lat]) > 89) continue;
         const p = projection([m.lng, m.lat]);
         if (!p) continue;
+        if (m.kind === 'target' || m.kind === 'pin') {
+          // a ring around the point, so a chosen spot stands out from ordinary dots
+          ctx.beginPath(); ctx.arc(p[0], p[1], 10, 0, Math.PI * 2);
+          ctx.strokeStyle = m.color || colors.accent; ctx.lineWidth = 2.5; ctx.stroke();
+        }
         ctx.beginPath(); ctx.arc(p[0], p[1], 5, 0, Math.PI * 2);
         ctx.fillStyle = m.color || colors.accent; ctx.fill();
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -455,10 +462,16 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
       } else { busy.current = false; schedule(); }
     }
     const d = downAt.current;
-    if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6 && onCountryClick) {
+    if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6 && (onCountryClick || onMapClick)) {
       const rect = canvasRef.current!.getBoundingClientRect();
-      const hit = countryAt(e.clientX - rect.left, e.clientY - rect.top);
-      if (hit) onCountryClick(hit.id, hit.ll);
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      const hit = onCountryClick ? countryAt(x, y) : null;
+      if (hit) onCountryClick!(hit.id, hit.ll);
+      else if (onMapClick) {
+        const ll = projection.invert?.([x, y]) as [number, number] | undefined;
+        const center = projection.invert?.([size.w / 2, size.h / 2]) as [number, number] | undefined;
+        if (ll && center && Number.isFinite(ll[0]) && geoDistanceDeg(center, ll) <= 90) onMapClick(ll);
+      }
     }
     downAt.current = null;
   };

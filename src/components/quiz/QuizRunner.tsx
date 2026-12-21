@@ -29,6 +29,7 @@ import { BOSS_LIVES, PHASE_DIFFICULTY, bossById, bossDamage, bossDefeated, bossH
 import { BossHud, BossOutcome, type BossResult } from './Boss';
 import { GhostBar, GhostOutcome, useGhost } from './Ghost';
 import { encodeTrail } from '@/lib/ghost';
+import { useBackHandler } from '@/hooks/useBackHandler';
 
 /** `at`: time since the start of the quiz when the answer was given (for the ghost trail of a level). */
 interface Done { q: Question; r: AnswerResult; xp: number; at?: number }
@@ -305,6 +306,13 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [answer, finished, next]);
+
+  // phone back button: during a quiz it works like the close button (offers "continue later"); on the results of a
+  // quiz inside another page it goes back to that page
+  useBackHandler(() => {
+    if (finished) { if (!embedded) return false; onExit(); return; }
+    if (!done.length) onExit(); else if (rKey) setLeaving(true); else finish(done);
+  });
 
   if (!ready) return <div className="grid min-h-[50vh] place-items-center"><Spinner label={t('quiz.loadingData')} /></div>;
   if (empty || (offline && !done.length)) {

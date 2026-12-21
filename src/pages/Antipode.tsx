@@ -1,17 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownUp, ArrowRight, MapPin, Waves } from 'lucide-react';
+import { ArrowDownUp, ArrowRight, Globe2, Map as MapIcon, MapPin, Waves } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import type { AtlasData } from '@/data/types';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
-import { PageHeader } from '@/components/ui';
+import { PageHeader, Seg } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { WorldMap, type MapMarker } from '@/components/map/WorldMap';
+import { Globe, type GlobeHandle } from '@/components/map/Globe';
 import { antipodeInfo, type AntipodeInfo, type LngLat } from '@/lib/antipode';
 import { visitedCities } from '@/lib/travel';
 
 const START: LngLat = [4.9, 52.37]; // Amsterdam
+const HERE = '#2f6fd6';
+const THERE = '#d9843a';
+const VIEW_KEY = 'geoatlas-antipode-view';
+type View = 'map' | 'globe';
 /** Places with a famous antipode (Madrid ↔ Wellington, Shanghai ↔ Buenos Aires, ...). */
 const PRESETS: { key: string; p: LngLat }[] = [
   { key: 'amsterdam', p: [4.9, 52.37] }, { key: 'madrid', p: [-3.7, 40.42] }, { key: 'shanghai', p: [121.47, 31.23] },
@@ -28,32 +33,69 @@ export default function AntipodePage() {
 
   const mine = useMemo(() => visitedCities(cities).slice(0, 8), [cities]);
   const markers: MapMarker[] = [
-    { lng: info.from[0], lat: info.from[1], kind: 'pin', label: t('antipode.here') },
-    { lng: info.to[0], lat: info.to[1], kind: 'target', label: t('antipode.there') },
+    { lng: info.from[0], lat: info.from[1], kind: 'pin', label: t('antipode.here'), color: HERE },
+    { lng: info.to[0], lat: info.to[1], kind: 'target', label: t('antipode.there'), color: THERE },
   ];
+  const [view, setViewState] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === 'globe' ? 'globe' : 'map'));
+  const setView = (v: View) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
+  // on the globe you can only see one side of the earth: turn it to the start point or straight through to the other side
+  const globeRef = useRef<GlobeHandle>(null);
+  const [side, setSide] = useState<'here' | 'there'>('here');
+  const look = (s: 'here' | 'there', p = s === 'here' ? info.from : info.to) => { setSide(s); void globeRef.current?.flyToPoint(p[0], p[1], 1.2); };
+  const pick = (p: LngLat) => { setFrom(p); if (view === 'globe') setSide('here'); };
+  const shown = useRef<LngLat | null>(null);
+  useEffect(() => {
+    if (view !== 'globe') { shown.current = null; return; }
+    // opening the globe shows the start point; a new start point then spins the earth round to its antipode
+    const s = shown.current && shown.current !== from ? 'there' : 'here';
+    shown.current = from;
+    const id = setTimeout(() => look(s), s === 'there' ? 450 : 0);
+    return () => clearTimeout(id);
+  }, [view, from]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div>
       <PageHeader eyebrow={t('nav.atlas')} title={t('antipode.title')} subtitle={t('antipode.subtitle')} icon={<ArrowDownUp className="h-6 w-6" />} />
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="card overflow-hidden">
-          {/* the whole world in view, so both sides of the earth are visible */}
-          <div className="aspect-[2/1] w-full lg:aspect-auto lg:h-[55vh]">
-            <WorldMap layer="plain" markers={markers} showLabels={false} onMapClick={(p) => setFrom(p)} onCountryClick={(_, p) => setFrom(p)} ariaLabel={t('antipode.title')} />
+          <div className="flex flex-wrap items-center gap-2 border-b border-line p-2.5">
+            <Seg value={view} onChange={setView} ariaLabel={t('antipode.view')} options={[
+              { value: 'map', label: <span className="flex items-center gap-1"><MapIcon className="h-3.5 w-3.5" />{t('travel.viewMap')}</span> },
+              { value: 'globe', label: <span className="flex items-center gap-1" data-testid="antipode-globe"><Globe2 className="h-3.5 w-3.5" />{t('travel.viewGlobe')}</span> },
+            ]} />
+            {view === 'globe' && (
+              <button type="button" className="btn-secondary ml-auto py-1.5 text-sm" onClick={() => look(side === 'here' ? 'there' : 'here')} data-testid="antipode-flip">
+                <ArrowDownUp className="h-4 w-4" />{side === 'here' ? t('antipode.toThere') : t('antipode.toHere')}
+              </button>
+            )}
           </div>
-          <p className="border-t border-line p-3 text-sm text-muted">{t('antipode.tap')}</p>
+          {view === 'globe' ? (
+            <div className="aspect-square max-h-[560px] w-full">
+              <Globe ref={globeRef} layer="plain" fast markers={markers} onMapClick={pick} onCountryClick={(_, p) => pick(p)} ariaLabel={t('antipode.title')} />
+            </div>
+          ) : (
+            /* the whole world in view, so both sides of the earth are visible */
+            <div className="aspect-[2/1] w-full lg:aspect-auto lg:h-[55vh]">
+              <WorldMap layer="plain" markers={markers} showLabels={false} onMapClick={pick} onCountryClick={(_, p) => pick(p)} ariaLabel={t('antipode.title')} />
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line p-3 text-sm text-muted">
+            <span>{t(view === 'globe' ? 'antipode.tapGlobe' : 'antipode.tap')}</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: HERE }} />{t('antipode.here')}</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: THERE }} />{t('antipode.there')}</span>
+          </div>
         </div>
         <div className="space-y-4">
           <AntipodeCardBody atlas={atlas} info={info} />
           <div className="card p-4">
             <div className="label mb-2">{t('antipode.try')}</div>
             <div className="flex flex-wrap gap-2">
-              {PRESETS.map((x) => <button key={x.key} type="button" className="chip hover:border-accent/50" onClick={() => setFrom(x.p)}>{t(`antipode.p.${x.key}` as never)}</button>)}
+              {PRESETS.map((x) => <button key={x.key} type="button" className="chip hover:border-accent/50" onClick={() => pick(x.p)}>{t(`antipode.p.${x.key}` as never)}</button>)}
             </div>
             {mine.length > 0 && (
               <>
                 <div className="label mb-2 mt-4">{t('antipode.yourTowns')}</div>
                 <div className="flex flex-wrap gap-2">
-                  {mine.map(([id, e]) => <button key={id} type="button" className="chip hover:border-accent/50" onClick={() => setFrom([e.lng, e.lat])}>{e.n}</button>)}
+                  {mine.map(([id, e]) => <button key={id} type="button" className="chip hover:border-accent/50" onClick={() => pick([e.lng, e.lat])}>{e.n}</button>)}
                 </div>
               </>
             )}

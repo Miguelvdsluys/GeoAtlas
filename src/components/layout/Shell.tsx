@@ -30,6 +30,10 @@ export const NAV: { to: string; key: TKey; icon: LucideIcon }[] = [
   { to: '/settings', key: 'nav.settings', icon: Settings },
 ];
 const MOBILE_MAIN = ['/', '/atlas', '/quizzes', '/learn'];
+/** Games you open from the Quizzen page: the Quizzen tab stays lit while you play them. */
+export const QUIZ_ROUTES = ['/puzzle', '/party', '/detective', '/hop', '/flag-draw', '/lines', '/ghost', '/clock', '/antipode'];
+/** The nav entry a path belongs to (a game counts as Quizzen). */
+export const navOwner = (path: string) => (QUIZ_ROUTES.includes(path) ? '/quizzes' : path);
 
 function Logo({ collapsed }: { collapsed?: boolean }) {
   return (
@@ -100,6 +104,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const [more, setMore] = useState(false);
   useEffect(() => { setMore(false); window.scrollTo({ top: 0 }); }, [loc.pathname]);
   const fullBleed = loc.pathname.startsWith('/atlas');
+  const owner = navOwner(loc.pathname);
+  const lit = (to: string, isActive: boolean) => isActive || to === owner;
 
   return (
     <div className="min-h-full lg:flex">
@@ -115,14 +121,14 @@ export function Shell({ children }: { children: ReactNode }) {
             <nav className="thin-scroll -mx-1 flex-1 space-y-0.5 overflow-y-auto px-1">
               {NAV.map(({ to, key, icon: I }) => (
                 <NavLink key={to} to={to} end={to === '/'} title={collapsed ? t(key) : undefined}
-                  className={({ isActive }) => `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${collapsed ? 'justify-center' : ''} ${isActive ? 'bg-white/[0.08] text-white' : 'text-white/60 hover:bg-white/[0.04] hover:text-white'}`}>
-                  {({ isActive }) => (
+                  className={({ isActive: a }) => `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${collapsed ? 'justify-center' : ''} ${lit(to, a) ? 'bg-white/[0.08] text-white' : 'text-white/60 hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive: a }) => { const isActive = lit(to, a); return (
                     <>
                       {isActive && <motion.span layoutId="nav-active" className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-accent" transition={reduced ? { duration: 0 } : undefined} />}
                       <I className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-accent' : ''}`} />
                       {!collapsed && <span>{t(key)}</span>}
                     </>
-                  )}
+                  ); }}
                 </NavLink>
               ))}
             </nav>
@@ -167,11 +173,11 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-navy/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('nav.main')}>
         <div className="grid grid-cols-5">
           {NAV.filter((n) => MOBILE_MAIN.includes(n.to)).map(({ to, key, icon: I }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-[10px] font-bold ${isActive ? 'text-accent' : 'text-white/55'}`}>
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-[10px] font-bold ${lit(to, isActive) ? 'text-accent' : 'text-white/55'}`}>
               <I className="h-5 w-5" />{t(key)}
             </NavLink>
           ))}
-          <button type="button" onClick={() => setMore(true)} className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-bold ${!MOBILE_MAIN.includes(loc.pathname) ? 'text-accent' : 'text-white/55'}`}>
+          <button type="button" onClick={() => setMore(true)} className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-bold ${!MOBILE_MAIN.includes(owner) ? 'text-accent' : 'text-white/55'}`}>
             <MoreHorizontal className="h-5 w-5" />{t('nav.more')}
           </button>
         </div>

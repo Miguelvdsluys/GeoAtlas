@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Play, Trophy, Search, Star, Lock } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
@@ -37,8 +37,11 @@ export default function Quizzes() {
   const [runKey, setRunKey] = useState(0);
   const running = params.get('start') === '1' ? configFromParams(params) : null;
 
-  const start = (cfg: QuizConfig) => { setSetup(null); setRunKey((k) => k + 1); navigate(quizUrl(cfg), { replace: !!running }); };
-  const exit = () => setParams({});
+  const loc = useLocation();
+  const start = (cfg: QuizConfig) => { setSetup(null); setRunKey((k) => k + 1); navigate(quizUrl(cfg), { replace: !!running, state: { fromApp: true } }); };
+  // a quiz started from within the app goes back one step (to the page it came from), so the quiz is not
+  // still waiting behind it in the history; a quiz opened from a link goes to the quiz list
+  const exit = () => { if ((loc.state as { fromApp?: boolean } | null)?.fromApp) navigate(-1); else setParams({}); };
   // leaving a level (its close button or the phone's back button) returns to that quiz type's level overview,
   // not to the list of all quiz types
   const lastLevel = useRef<Mode | null>(null);

@@ -11,6 +11,7 @@ import { Flag } from '@/components/map/Silhouette';
 import type { MatchMode, MatchQuestion, MatchRound } from '@/lib/multiplayer';
 import { MAX_PARTY, MIN_PLAYERS, PARTY_MODES, PARTY_SECONDS, PER_TURN, addAnswer, partyNames, partyPoints, partyQuestions, partyScores, type PartyPlayer } from '@/lib/party';
 import { sfx } from '@/lib/sound';
+import { useBackHandler } from '@/hooks/useBackHandler';
 
 const NAMES_KEY = 'geoatlas-party-names';
 type Phase = 'handoff' | 'question' | 'turnEnd' | 'final';
@@ -38,6 +39,7 @@ export default function Party() {
     });
   };
 
+  useBackHandler(!!game && (() => setGame(null)));
   if (game) return <PartyGame game={game} onExit={() => setGame(null)} onAgain={start} />;
   return (
     <div className="space-y-5">

@@ -6,8 +6,10 @@ import { Capacitor } from '@capacitor/core';
 export const isNative = Capacitor.isNativePlatform();
 export const platform = Capacitor.getPlatform(); // 'web' | 'android' | 'ios'
 
+let started = false;
 export async function initNative(navigateBack: () => boolean) {
-  if (!isNative) return;
+  if (!isNative || started) return;
+  started = true;
   document.documentElement.classList.add('native', `native-${platform}`);
   const [{ App }, { SplashScreen }] = await Promise.all([import('@capacitor/app'), import('@capacitor/splash-screen')]);
   // Android hardware back button: go back in the app, exit on the start screen.

@@ -13,20 +13,29 @@ import { randomRng } from '@/lib/random';
 import { zoneOffsetMinutes } from '@/lib/geo';
 import { sfx } from '@/lib/sound';
 import { checkAchievements } from '@/components/quiz/rewards';
+import { useBackHandler } from '@/hooks/useBackHandler';
 
 const FEATURED = ['NLD', 'GBR', 'USA', 'MEX', 'BRA', 'ZAF', 'EGY', 'ARE', 'IND', 'CHN', 'JPN', 'AUS', 'NZL'];
 
-function useNow(ms = 15000) {
+/** The current time, ticking every second (aligned to the full second). */
+function useNow() {
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const id = setInterval(() => setNow(new Date()), ms); return () => clearInterval(id); }, [ms]);
+  useEffect(() => {
+    let id: ReturnType<typeof setTimeout>;
+    const tick = () => { const d = new Date(); setNow(d); id = setTimeout(tick, 1000 - d.getMilliseconds() + 5); };
+    id = setTimeout(tick, 1000 - new Date().getMilliseconds() + 5);
+    return () => clearTimeout(id);
+  }, []);
   return now;
 }
+const pad2 = (n: number) => String(n).padStart(2, '0');
 
 const PhaseIcon = ({ p, className = 'h-4 w-4' }: { p: SunPhase; className?: string }) =>
   p === 'day' ? <Sun className={`${className} text-warn`} /> : p === 'twilight' ? <Sunset className={`${className} text-orange-400`} /> : <Moon className={`${className} text-sky-400`} />;
 
 export default function ClockPage() {
   const [quiz, setQuiz] = useState(0);
+  useBackHandler(!!quiz && (() => setQuiz(0)));
   if (quiz) return <ClockQuiz key={quiz} onExit={() => setQuiz(0)} onRestart={() => setQuiz((n) => n + 1)} />;
   return <ClockOverview onQuiz={() => setQuiz(1)} />;
 }
@@ -36,15 +45,19 @@ function ClockOverview({ onQuiz }: { onQuiz: () => void }) {
   const tx = useT();
   const { t, name, capital } = tx;
   const now = useNow();
+  // the sun moves slowly: sunrise/sunset lists and the globe follow the minute, the clocks the second
+  const minuteKey = Math.floor(now.getTime() / 60000);
+  const slow = useMemo(() => new Date(minuteKey * 60000), [minuteKey]);
+  const secs = pad2(now.getSeconds());
   const places = useMemo(() => clockPlaces(atlas), [atlas]);
   const featured = useMemo(() => FEATURED.map((id) => places.find((p) => p.c.id === id)).filter(Boolean) as ClockPlace[], [places]);
   const myOffset = -now.getTimezoneOffset();
   // capitals where the sun is just coming up or going down (within ~4° of the horizon)
-  const edge = useMemo(() => places.slice(0, 150).map((p) => ({ p, alt: sunAltitude(p.lat, p.lng, now) })).filter((x) => Math.abs(x.alt + 0.833) < 4), [places, now]);
-  const sunrise = edge.filter((x) => sunRising(x.p.lat, x.p.lng, now)).slice(0, 6);
-  const sunset = edge.filter((x) => !sunRising(x.p.lat, x.p.lng, now)).slice(0, 6);
-  const dayShare = useMemo(() => Math.round((places.filter((p) => sunPhase(p.lat, p.lng, now) === 'day').length / places.length) * 100), [places, now]);
-  const markers: MapMarker[] = featured.map((p) => ({ lng: p.lng, lat: p.lat, kind: 'capital', color: sunPhase(p.lat, p.lng, now) === 'day' ? '#f0b84d' : '#5b8def' }));
+  const edge = useMemo(() => places.slice(0, 150).map((p) => ({ p, alt: sunAltitude(p.lat, p.lng, slow) })).filter((x) => Math.abs(x.alt + 0.833) < 4), [places, slow]);
+  const sunrise = useMemo(() => edge.filter((x) => sunRising(x.p.lat, x.p.lng, slow)).slice(0, 6), [edge, slow]);
+  const sunset = useMemo(() => edge.filter((x) => !sunRising(x.p.lat, x.p.lng, slow)).slice(0, 6), [edge, slow]);
+  const dayShare = useMemo(() => Math.round((places.filter((p) => sunPhase(p.lat, p.lng, slow) === 'day').length / places.length) * 100), [places, slow]);
+  const markers: MapMarker[] = useMemo(() => featured.map((p) => ({ lng: p.lng, lat: p.lat, kind: 'capital', color: sunPhase(p.lat, p.lng, slow) === 'day' ? '#f0b84d' : '#5b8def' })), [featured, slow]);
   return (
     <div>
       <PageHeader eyebrow={t('nav.atlas')} title={t('clock.title')} subtitle={t('clock.subtitle')} icon={<Clock3 className="h-6 w-6" />}
@@ -62,13 +75,13 @@ function ClockOverview({ onQuiz }: { onQuiz: () => void }) {
                 const lm = localMinutes(p.zone, now);
                 const off = zoneOffsetMinutes(p.zone, now);
                 const diff = off == null ? 0 : Math.round((off - myOffset) / 30) / 2;
-                const ph = sunPhase(p.lat, p.lng, now);
+                const ph = sunPhase(p.lat, p.lng, slow);
                 return (
                   <li key={p.c.id} className="flex items-center gap-2.5 py-2">
                     <Flag code={p.c.cca2} className="h-3.5 w-5 shrink-0" />
                     <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{capital(p.c.capitals[0])}</span><span className="text-[11px] text-muted">{name(p.c)}{diff ? ` · ${diff > 0 ? '+' : ''}${tx.num1(diff)} ${t('clock.hours')}` : ` · ${t('clock.sameTime')}`}</span></span>
                     <PhaseIcon p={ph} />
-                    <span className="w-14 text-right font-mono text-sm font-semibold tabular-nums">{lm ? fmtClock(lm.min) : '—'}</span>
+                    <span className="w-[4.5rem] text-right font-mono text-sm font-semibold tabular-nums" data-testid="clock-time">{lm ? <>{fmtClock(lm.min)}<span className="text-muted">:{secs}</span></> : '—'}</span>
                   </li>
                 );
               })}
