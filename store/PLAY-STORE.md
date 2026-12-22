@@ -42,7 +42,7 @@ Alles wat nodig is om GeoAtlas in de Play Store te zetten. De afbeeldingen in de
 (verplicht, wordt openbaar getoond) · **Privacybeleid**: https://geoatlas-game.web.app/privacy.html
 
 **Afbeeldingen**: `icon-512.png`, `feature-graphic-nl.png` / `feature-graphic-en.png`, en de screenshots in
-`screenshots/nl` en `screenshots/en` (1080 × 1920, 8 stuks: dashboard, quizzen, kaartquiz, vlaggen, atlas, wereldpuzzel, dagelijkse uitdaging,
+`screenshots/nl` en `screenshots/en` (1440 × 2560, 8 stuks: dashboard, quizzen, kaartquiz, vlaggen, atlas, wereldpuzzel, dagelijkse uitdaging,
 voortgang). Ze tonen voorbeeldvoortgang op 10 maart, zodat er geen seizoensbanners op staan.
 
 ### Nederlands

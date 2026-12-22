@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Generates the Google Play store graphics in store/: the 512×512 app icon, the 1024×500 feature graphic and
- * phone screenshots (1080×1920) of the app with sample progress.
+ * phone screenshots (1440×2560) of the app with sample progress. The icon and feature graphic are drawn at 2× and
+ * scaled down (supersampling), so edges and text come out sharper than a 1× render.
  * Usage: npm run build && npx vite preview --port 4173 & node scripts/store-assets.mjs [nl|en]
  */
 import { createRequire } from 'node:module';
@@ -10,6 +11,7 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+const sharp = require('sharp');
 const BASE = process.env.STORE_BASE_URL || 'http://localhost:4173';
 const lang = process.argv[2] || 'nl';
 const out = path.resolve('store');
@@ -51,11 +53,15 @@ async function sampleProgress() {
 
 const browser = await chromium.launch();
 
+// Supersampling for the fixed-size graphics: render at SS× and scale down with Lanczos.
+const SS = 2;
+const downscale = (buf, w, h, file) => sharp(buf).resize(w, h, { kernel: 'lanczos3' }).png({ compressionLevel: 9 }).toFile(file);
+
 // App icon: full square (Google Play rounds the corners itself).
 {
-  const p = await browser.newPage({ viewport: { width: 512, height: 512 } });
+  const p = await browser.newPage({ viewport: { width: 512, height: 512 }, deviceScaleFactor: SS });
   await p.setContent(`<body style="margin:0;background:${NAVY};height:512px;overflow:hidden">${globe(512)}</body>`);
-  await p.screenshot({ path: path.join(out, 'icon-512.png'), omitBackground: false });
+  await downscale(await p.screenshot(), 512, 512, path.join(out, 'icon-512.png'));
   await p.close();
 }
 
@@ -63,7 +69,7 @@ const browser = await chromium.launch();
 {
   const title = lang === 'nl' ? 'Leer de wereld kennen' : 'Get to know the world';
   const sub = lang === 'nl' ? 'Landen, hoofdsteden, vlaggen en meer — met kaarten, quizzen en vrienden' : 'Countries, capitals, flags and more — with maps, quizzes and friends';
-  const p = await browser.newPage({ viewport: { width: 1024, height: 500 } });
+  const p = await browser.newPage({ viewport: { width: 1024, height: 500 }, deviceScaleFactor: SS });
   await p.setContent(`<!doctype html><html><head><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@500&display=swap" rel="stylesheet"></head>
   <body style="margin:0;width:1024px;height:500px;overflow:hidden;background:radial-gradient(circle at 78% 50%,#14405e 0,#0b1b2b 62%);font-family:Inter,system-ui,sans-serif;color:#fff;position:relative">
     <div style="position:absolute;left:64px;top:0;bottom:0;width:520px;display:flex;flex-direction:column;justify-content:center;gap:18px">
@@ -74,11 +80,11 @@ const browser = await chromium.launch();
     <div style="position:absolute;right:40px;top:30px">${globe(440)}</div>
   </body></html>`, { waitUntil: 'networkidle' }).catch(() => {});
   await p.waitForTimeout(800);
-  await p.screenshot({ path: path.join(out, `feature-graphic-${lang}.png`) });
+  await downscale(await p.screenshot(), 1024, 500, path.join(out, `feature-graphic-${lang}.png`));
   await p.close();
 }
 
-// Phone screenshots: 360×640 CSS pixels at 3× = 1080×1920.
+// Phone screenshots: 360×640 CSS pixels at 4× = 1440×2560 (Google Play allows up to 3840 px per side).
 const state = JSON.stringify(await sampleProgress());
 const shots = [
   ['1-dashboard', '/'],
@@ -91,7 +97,7 @@ const shots = [
   ['8-progress', '/progress'],
 ];
 async function makeContext() {
-  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, locale: lang === 'nl' ? 'nl-NL' : 'en-GB' });
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 4, locale: lang === 'nl' ? 'nl-NL' : 'en-GB' });
   await ctx.addInitScript(([s, l]) => {
     try {
       localStorage.setItem('geoatlas-progress', s);
