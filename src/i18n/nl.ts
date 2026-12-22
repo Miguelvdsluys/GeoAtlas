@@ -182,7 +182,7 @@ export const nl = {
   'rec.skill': 'Je {skill} blijven achter. Deze adaptieve quiz richt zich op je zwakste landen.', 'rec.continent': '{continent} is je zwakste continent. Tijd om het in kaart te brengen!',
 
   // quizzes
-  'quizzes.title': 'Quizbibliotheek', 'quizzes.subtitle': 'Twintig spelvormen, van warmer of kouder en vlaggen tot grensroutes en plaatsbepaling. Kies een quiz en stel hem af op jouw niveau.',
+  'quizzes.title': 'Quizbibliotheek', 'quizzes.subtitle': 'Meer dan twintig quizvormen, van warmer of kouder en vlaggen tot grensroutes en plaatsbepaling. Kies een quiz en stel hem af op jouw niveau.',
   'quizzes.group.basics': 'De basis', 'quizzes.group.basics.text': 'Landen, hoofdsteden en vlaggen: hier begint iedereen.', 'quizzes.group.map': 'Kaart en natuur', 'quizzes.group.map.text': 'Plaatsen prikken, rivieren, bergen en routes over land.', 'quizzes.group.facts': 'Feiten en cijfers', 'quizzes.group.facts.text': 'Weetjes, inwoners, oppervlakte en wie er groter is.', 'quizzes.group.photos': "Foto's en cultuur", 'quizzes.group.photos.text': 'Eten, feesten, steden en landschappen herkennen.', 'quizzes.group.challenges': 'Puzzels en uitdagingen', 'quizzes.group.challenges.text': 'Raad met hints, tegen de klok of alles door elkaar.', 
   'quizzes.played': '{n}× gespeeld', 'quizzes.best': 'Record {n}',
   'mode.find-country.name': 'Vind het land', 'mode.find-country.desc': 'Je krijgt een landsnaam en klikt het juiste land aan op de wereldkaart.',

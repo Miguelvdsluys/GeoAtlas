@@ -25,7 +25,7 @@ async function sampleProgress() {
   const data = JSON.parse(fs.readFileSync('public/data/countries.json', 'utf8'));
   const ids = data.countries.filter((c) => c.sovereign).map((c) => c.id);
   const items = {};
-  const now = Date.now();
+  const now = new Date('2027-03-10T11:00:00').getTime();
   ids.slice(0, 150).forEach((id, i) => ['loc', 'cap', 'flag', 'shape', 'nb'].forEach((s, j) => {
     if ((i + j) % 4 === 0) return;
     const n = 3 + ((i * 7 + j) % 6);
@@ -82,30 +82,42 @@ const browser = await chromium.launch();
 const state = JSON.stringify(await sampleProgress());
 const shots = [
   ['1-dashboard', '/'],
-  ['2-quiz-map', '/quizzes?mode=find-country&region=europe&start=1'],
-  ['3-flags', '/quizzes?mode=flags&region=world&start=1'],
-  ['4-atlas', '/atlas'],
-  ['5-progress', '/progress'],
-  ['6-insights', '/progress#insights'],
-  ['7-quizzes', '/quizzes'],
+  ['2-quizzes', '/quizzes'],
+  ['3-quiz-map', '/quizzes?mode=find-country&region=europe&start=1'],
+  ['4-flags', '/quizzes?mode=flags&region=world&start=1'],
+  ['5-atlas', '/atlas'],
+  ['6-puzzle', '/puzzle'],
+  ['7-daily', '/daily'],
+  ['8-progress', '/progress'],
 ];
-const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, locale: lang === 'nl' ? 'nl-NL' : 'en-GB' });
-await ctx.addInitScript(([s, l]) => {
-  try {
-    localStorage.setItem('geoatlas-progress', s);
-    const cur = JSON.parse(localStorage.getItem('geoatlas-settings') || '{"state":{},"version":0}');
-    cur.state = { ...cur.state, lang: l, theme: 'light' };
-    localStorage.setItem('geoatlas-settings', JSON.stringify(cur));
-  } catch { /* ignore */ }
-}, [state, lang]);
+async function makeContext() {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, locale: lang === 'nl' ? 'nl-NL' : 'en-GB' });
+  await ctx.addInitScript(([s, l]) => {
+    try {
+      localStorage.setItem('geoatlas-progress', s);
+      const cur = JSON.parse(localStorage.getItem('geoatlas-settings') || '{"state":{},"version":1}');
+      cur.state = { ...cur.state, lang: l, theme: 'light' };
+      localStorage.setItem('geoatlas-settings', JSON.stringify(cur));
+    } catch { /* ignore */ }
+  }, [state, lang]);
+  return ctx;
+}
+// A date outside December/January and outside theme events, so seasonal banners (year review, winter event) stay
+// out of the store screenshots, which are shown all year.
+const SHOT_DATE = new Date('2027-03-10T11:00:00');
 for (const [name, url] of shots) {
+  // a fresh context per screenshot: the fixed clock belongs to the context, and a running quiz needs a moving one
+  const ctx = await makeContext();
+  if (!url.includes('start=1')) await ctx.clock.setFixedTime(SHOT_DATE);
   const p = await ctx.newPage();
   await p.goto(BASE + url);
+  // the sample progress unlocks badges on load: hide those pop-ups
+  await p.addStyleTag({ content: '[data-toasts] { display: none !important; }' });
   await p.waitForTimeout(3500);
   if (url.endsWith('#insights')) await p.evaluate(() => document.getElementById('insights-title')?.scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(600);
   await p.screenshot({ path: path.join(out, 'screenshots', lang, `${name}.png`) });
-  await p.close();
+  await ctx.close();
 }
 await browser.close();
 console.log(`Store graphics written to ${out}`);

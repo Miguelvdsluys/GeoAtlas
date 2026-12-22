@@ -42,7 +42,8 @@ Alles wat nodig is om GeoAtlas in de Play Store te zetten. De afbeeldingen in de
 (verplicht, wordt openbaar getoond) · **Privacybeleid**: https://geoatlas-game.web.app/privacy.html
 
 **Afbeeldingen**: `icon-512.png`, `feature-graphic-nl.png` / `feature-graphic-en.png`, en de screenshots in
-`screenshots/nl` en `screenshots/en` (1080 × 1920, minimaal 2, maximaal 8).
+`screenshots/nl` en `screenshots/en` (1080 × 1920, 8 stuks: dashboard, quizzen, kaartquiz, vlaggen, atlas, wereldpuzzel, dagelijkse uitdaging,
+voortgang). Ze tonen voorbeeldvoortgang op 10 maart, zodat er geen seizoensbanners op staan.
 
 ### Nederlands
 
@@ -62,7 +63,7 @@ WERELDATLAS
 • Vergelijk tot vier landen naast elkaar, ook op ware grootte
 
 QUIZZEN
-• Twintig quizvormen: landen aanwijzen op de kaart, hoofdsteden, vlaggen, silhouetten, buurlanden, grensroutes, plaatsen prikken, groter of kleiner, cultuur, skylines, landschappen en meer
+• Meer dan twintig quizvormen: landen aanwijzen op de kaart, hoofdsteden, vlaggen, silhouetten, buurlanden, grensroutes, grenshoppen, plaatsen prikken, groter of kleiner, cultuur, skylines, landschappen en meer
 • Elke quiz heeft tien levels, van beginner tot expert: verdien sterren en speel het volgende level vrij
 • Versla de eindbaas van elk werelddeel
 • Kies een werelddeel en moeilijkheid, of speel de hele wereld
@@ -106,7 +107,7 @@ WORLD ATLAS
 • Compare up to four countries side by side, including their true size
 
 QUIZZES
-• Twenty quiz types: find countries on the map, capitals, flags, silhouettes, neighbours, border routes, pinpointing places, higher or lower, culture, skylines, landscapes and more
+• More than twenty quiz types: find countries on the map, capitals, flags, silhouettes, neighbours, border routes, border hopping, pinpointing places, higher or lower, culture, skylines, landscapes and more
 • Every quiz has ten levels, from beginner to expert: earn stars and unlock the next level
 • Beat the boss of every continent
 • Pick a continent and difficulty, or play the whole world

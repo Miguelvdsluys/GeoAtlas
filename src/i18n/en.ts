@@ -180,7 +180,7 @@ export const en: Dict = {
   'rec.start': 'Start with the large countries of Europe on the map – an ideal beginning.', 'rec.mistakes': 'You answered {n} questions incorrectly. Review them while they are fresh.',
   'rec.skill': 'Your {skill} are lagging behind. This adaptive quiz targets your weakest countries.', 'rec.continent': '{continent} is your weakest continent. Time to map it!',
 
-  'quizzes.title': 'Quiz library', 'quizzes.subtitle': 'Twenty game types, from warmer or colder and flags to border routes and pinpointing. Choose a quiz and tune it to your level.',
+  'quizzes.title': 'Quiz library', 'quizzes.subtitle': 'More than twenty quiz types, from warmer or colder and flags to border routes and pinpointing. Choose a quiz and tune it to your level.',
   'quizzes.group.basics': 'The basics', 'quizzes.group.basics.text': 'Countries, capitals and flags: where everyone starts.', 'quizzes.group.map': 'Map and nature', 'quizzes.group.map.text': 'Pinpoint places, rivers, mountains and routes over land.', 'quizzes.group.facts': 'Facts and figures', 'quizzes.group.facts.text': 'Trivia, population, area and which is bigger.', 'quizzes.group.photos': 'Photos and culture', 'quizzes.group.photos.text': 'Recognise food, festivals, cities and landscapes.', 'quizzes.group.challenges': 'Puzzles and challenges', 'quizzes.group.challenges.text': 'Guess with clues, beat the clock or everything mixed.', 
   'quizzes.played': 'played {n}×', 'quizzes.best': 'Record {n}',
   'mode.find-country.name': 'Find the country', 'mode.find-country.desc': 'You get a country name and click the right country on the world map.',

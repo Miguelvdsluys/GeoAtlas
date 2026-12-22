@@ -132,7 +132,7 @@ export const toast = (t: Omit<Toast, 'id'>) => useToasts.getState().push(t);
 export function Toaster() {
   const { toasts, dismiss } = useToasts();
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-2 px-3 sm:bottom-6 sm:right-6 sm:top-auto sm:items-end" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-2 px-3 sm:bottom-6 sm:right-6 sm:top-auto sm:items-end" aria-live="polite" data-toasts>
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.div key={t.id} layout initial={{ opacity: 0, y: -12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}
@@ -241,7 +241,7 @@ export function StatCard({ icon, label, value, sub, accent = 'text-accent', onCl
   const body = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <span className="label min-w-0 pt-1 [overflow-wrap:anywhere]">{label}</span>
+        <span className="label min-w-0 pt-1 hyphens-auto [overflow-wrap:anywhere]">{label}</span>
         <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-raised ${accent}`}>{icon}</span>
       </div>
       <div className="stat-value">{value}</div>
