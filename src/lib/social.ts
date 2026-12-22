@@ -3,6 +3,7 @@ import { leagueState, mondayOf } from './league';
 import { addDays, dayKey } from '@/lib/random';
 import { liveStreak, type DailyResult, type ProgressData, type QuizRecord } from '@/state/progress';
 import type { LevelResult } from './levels';
+import { allShareKey, decodeAllRun } from './allRun';
 import type { AtlasData } from '@/data/types';
 import { computeStats, lastDays } from '@/lib/stats';
 
@@ -131,8 +132,17 @@ export function socialLevels(p: ProgressData): SocialLevels {
     const ms = levelMs(r);
     if (ms) times[id] = ms;
   }
+  // "Alle landen": most countries named per region and time limit, with the time of that run (lib/allRun)
+  const all = Object.entries(p.records).filter(([k]) => k.startsWith('all:'));
+  for (const [k, r] of all.slice(0, 40)) {
+    const [, region, limit] = k.split(':');
+    const run = decodeAllRun(p.records[`allrun:${region}:${limit}`]?.value);
+    const key = allShareKey(region, Number(limit));
+    levels[key] = Math.max(r.value, run?.named ?? 0);
+    if (run && run.named >= r.value && run.ms > 0) times[key] = shareMs(run.ms)!;
+  }
   // ghosts of the most recently played levels, under their own keys (lib/ghost); the document holds at most 250 entries
-  const room = Math.min(MAX_SHARED_GHOSTS, 245 - played.length);
+  const room = Math.min(MAX_SHARED_GHOSTS, 245 - played.length - Math.min(all.length, 40));
   played.filter(([, r]) => r.ghost).sort((a, b) => b[1].ts - a[1].ts).slice(0, Math.max(0, room)).forEach(([id, r]) => { levels[ghostKey(id)] = r.ghost!; });
   return Object.keys(times).length ? { levels, times } : { levels };
 }

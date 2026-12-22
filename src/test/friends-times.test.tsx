@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { FriendsLevel, FriendsDaily, rankRows } from '@/components/FriendsBoard';
+import { FriendsAllCountries, FriendsLevel, FriendsDaily, rankRows } from '@/components/FriendsBoard';
+import { allRunKey, decodeAllRun, encodeAllRun } from '@/lib/allRun';
 import { mergeLevels, nextLevelResult } from '@/lib/levels';
 import { socialDaily, socialLevels } from '@/lib/social';
 import { encodeTrail } from '@/lib/ghost';
@@ -17,8 +18,8 @@ vi.mock('@/state/social', () => ({
       { id: 'me~old', from: 'me', to: 'old', status: 'accepted' },
     ],
     people: {
-      sam: { profile: { name: 'Sam', active: true }, levels: { 'flags:3': 90 }, levelTimes: { 'flags:3': 75_000 }, daily: { '2026-12-21': 80 }, dailyTimes: { '2026-12-21': 50_000 } },
-      kim: { profile: { name: 'Kim', active: true }, levels: { 'flags:3': 90 }, levelTimes: { 'flags:3': 48_000 }, daily: { '2026-12-21': 80 }, dailyTimes: { '2026-12-21': 95_000 } },
+      sam: { profile: { name: 'Sam', active: true }, levels: { 'flags:3': 90, 'all:world:600': 150 }, levelTimes: { 'flags:3': 75_000, 'all:world:600': 600_000 }, daily: { '2026-12-21': 80 }, dailyTimes: { '2026-12-21': 50_000 } },
+      kim: { profile: { name: 'Kim', active: true }, levels: { 'flags:3': 90, 'all:world:600': 120 }, levelTimes: { 'flags:3': 48_000, 'all:world:600': 600_000 }, daily: { '2026-12-21': 80 }, dailyTimes: { '2026-12-21': 95_000 } },
       // an older app version shares no times
       old: { profile: { name: 'Oud', active: true }, levels: { 'flags:3': 90 }, daily: { '2026-12-21': 60 } },
     },
@@ -79,5 +80,32 @@ describe('time of the best attempt', () => {
     const q = { ...emptyProgress(), daily: { '2026-12-20': { score: 0.6, correct: 6, total: 10, xp: 1, ts: 1000 } },
       quizzes: [{ id: 'x', mode: 'daily', region: 'world', difficulty: 'medium' as QuizRecord['difficulty'], gameMode: 'classic', ts: 1200, day: '2026-12-20', questions: 10, correct: 6, score: 0.6, points: 600, xp: 1, durationMs: 41_000, mistakes: [], daily: true }] };
     expect(socialDaily(q, '2026-12-21').times).toEqual({ '2026-12-20': 41_000 });
+  });
+});
+
+describe('Alle landen with friends', () => {
+  it('keeps the best run: most countries, then the fastest', () => {
+    expect(decodeAllRun(encodeAllRun(197, 431_000))).toEqual({ named: 197, ms: 431_000 });
+    expect(encodeAllRun(150, 600_000)).toBeGreaterThan(encodeAllRun(149, 10_000));
+    expect(encodeAllRun(197, 400_000)).toBeGreaterThan(encodeAllRun(197, 500_000));
+  });
+
+  it('ranks you and your friends by countries named and shows the time', () => {
+    const s = useProgress.getState();
+    s.setRecord('all:world:600', 150);
+    s.setRecord(allRunKey('world', 600), encodeAllRun(150, 590_000));
+    render(<MemoryRouter><FriendsAllCountries region="world" limit={600} total={197} /></MemoryRouter>);
+    const rows = names(screen.getByRole('region', { name: 'Vrienden bij deze regio en tijd' }));
+    expect(rows[0]).toMatch(/Jij.*150\/197.*9:50/);
+    expect(rows[1]).toMatch(/Sam.*150\/197.*10:00/);
+    expect(rows[2]).toMatch(/Kim.*120\/197/);
+    expect(rows[3]).toMatch(/Oud.*nog niet gespeeld/);
+  });
+
+  it('shares the best run per region and time in the levels document', () => {
+    const p = { ...emptyProgress(), records: { 'all:europe:300': { value: 40, ts: 1 }, [allRunKey('europe', 300)]: { value: encodeAllRun(40, 250_000), ts: 1 }, 'all:asia:600': { value: 12, ts: 1 } } };
+    const shared = socialLevels(p);
+    expect(shared.levels).toMatchObject({ 'all:europe:300': 40, 'all:asia:600': 12 });
+    expect(shared.times).toEqual({ 'all:europe:300': 250_000 });
   });
 });

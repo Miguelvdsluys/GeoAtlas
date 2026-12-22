@@ -14,13 +14,14 @@ import { QuizRunner } from '@/components/quiz/QuizRunner';
 import { AllCountries } from '@/components/quiz/AllCountries';
 import { MODE_META, type GameMode, type InputMode, type QuizConfig, type QuizModeId, type RegionId } from '@/lib/quiz/types';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
-import { nextQuestion } from '@/lib/quiz/engine';
+import { nextQuestion, regionPool } from '@/lib/quiz/engine';
 import { randomRng } from '@/lib/random';
 export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
 import { levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds } from '@/lib/levels';
 import { BossList } from '@/components/quiz/Boss';
 import { GamesRow } from '@/components/GamesRow';
+import { FriendsAllCountries } from '@/components/FriendsBoard';
 
 export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania', 'weak', 'custom'];
 const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adaptive'];
@@ -132,6 +133,7 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
   const [picked, setPicked] = useState<string | null>(null);
   const recKey = recordKey(mode, cfg.region, cfg.difficulty, cfg.gameMode);
   const record = isAll ? records[`all:${cfg.region}:${cfg.timeLimit}`]?.value : records[recKey]?.value;
+  const allTotal = useMemo(() => (isAll ? regionPool(atlas, cfg).length : 0), [isAll, atlas, cfg]);
   const customList = useMemo(() => atlas.playable.filter((c) => !search || tx.name(c).toLowerCase().includes(search.toLowerCase())).sort((a, b) => tx.name(a).localeCompare(tx.name(b))), [atlas, search, tx]);
   const items = useProgress((s) => s.items);
   // Regions where this quiz (with the chosen variant and difficulty) has no questions at all, such as Border Challenge
@@ -219,6 +221,7 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
           )}
         </div>
       </div>
+      {isAll && <div className="mt-6"><FriendsAllCountries region={cfg.region} limit={cfg.timeLimit} total={allTotal} /></div>}
       <div className="mt-7 flex items-center justify-between gap-3">
         {record ? <span className="flex items-center gap-1.5 text-sm font-semibold text-sand"><Trophy className="h-4 w-4" />{t('setup.yourRecord', { n: record })}</span> : <span />}
         <button className="btn-primary px-6" disabled={!canStart} onClick={() => onStart(cfg)}><Play className="h-4 w-4" />{t('setup.start')}</button>

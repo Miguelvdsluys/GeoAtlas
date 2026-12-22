@@ -16,6 +16,8 @@ import { itemKey } from '@/lib/srs';
 import type { QuizConfig } from '@/lib/quiz/types';
 import type { Country } from '@/data/types';
 import { checkAchievements } from './rewards';
+import { allRunKey, encodeAllRun } from '@/lib/allRun';
+import { FriendsAllCountries } from '@/components/FriendsBoard';
 import { AnimatedNumber, Confetti, ProgressBar } from '@/components/ui';
 
 const spell = (c: Country) => [c.name.nl, c.name.en, c.official.nl, c.official.en, ...c.alt];
@@ -65,6 +67,8 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
     const xp = list.length * 4 + (list.length === pool.length ? 100 : 0);
     const recKey = `all:${cfg.region}:${cfg.timeLimit}`;
     const record = st.setRecord(recKey, list.length);
+    // with the time, so friends with the same number see who was faster (shared in the levels document)
+    st.setRecord(allRunKey(cfg.region, cfg.timeLimit), encodeAllRun(list.length, ms));
     st.finishQuiz({ id: `${start.current}`, mode: 'all-countries', region: cfg.region, difficulty: cfg.difficulty, gameMode: 'time-attack', ts: Date.now(), day: dayKey(), questions: pool.length, correct: list.length, score: list.length / pool.length, points: list.length, xp, durationMs: ms, mistakes: [] });
     st.addXp(xp);
     checkAchievements(atlas);
@@ -114,6 +118,7 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
           </div>
         </div>
       )}
+      {result && <div className="card card-pad mb-4"><FriendsAllCountries region={cfg.region} limit={cfg.timeLimit} total={pool.length} /></div>}
       <div className="all-countries-map h-[48vh] min-h-[300px] overflow-hidden rounded-2xl border border-line">
         <WorldMap layer="plain" quiz={!over} marks={marks} restrict={restrict} focusIds={focus} showLabels={over} />
       </div>
