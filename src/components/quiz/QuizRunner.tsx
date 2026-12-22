@@ -386,6 +386,9 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
                 {answer.detail && <span className="ml-2 font-semibold text-muted">· {answer.detail}</span>}
                 {done[done.length - 1]?.xp > 0 && <span className="ml-2 text-sm font-bold text-accent">+{done[done.length - 1].xp} XP</span>}
               </div>
+              {!answer.correct && answer.given && answer.given !== '—' && !answer.detail && (
+                <div className="text-sm font-semibold text-bad" data-testid="quiz-given">{t('quiz.yourAnswer', { answer: answer.given })}</div>
+              )}
               {!answer.correct && answer.expected && <div className="text-sm text-muted">{t('quiz.answerWas', { answer: answer.expected })}</div>}
               {current.explain && <div className="mt-0.5 text-sm text-muted">{current.explain}</div>}
             </div>
@@ -398,6 +401,9 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     </div>
   );
 }
+
+/** An easy practice round must not defeat a boss, pass a journey stage, answer a challenge or earn an event stamp. */
+const PLAIN_QUIZ: Partial<QuizConfig> = { level: undefined, boss: undefined, journey: undefined, event: undefined, challenge: undefined, ghost: undefined, seed: undefined };
 
 interface Summary { xp: number; bonus: number; newRecord: boolean; prev: number | null; unlocked: string[]; level?: LevelOutcome; boss?: BossResult }
 
@@ -480,10 +486,10 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
           {!embedded && <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('quiz.backToLibrary')}</button>}
           {embedded && <button className="btn-primary" onClick={onExit}>{t('common.continue')}</button>}
           {onRestart && nextLevel && <button className="btn-primary" onClick={() => onRestart(levelConfig(nextLevel))} data-testid="next-level">{t('levels.goNext', { n: nextLevel.n })}<ArrowRight className="h-4 w-4" /></button>}
-          {onRestart && !cfg.daily && !cfg.level && <button className="btn-primary" onClick={() => onRestart(cfg)}><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}
+          {onRestart && !cfg.daily && !cfg.level && cfg.gameMode !== 'review' && <button className="btn-primary" onClick={() => onRestart(cfg)}><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}
           <button className="btn-secondary" onClick={share} data-testid="share-result"><Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}</button>
           {onRestart && wrongCountries.length > 0 && !cfg.daily && (
-            <button className="btn-secondary" onClick={() => onRestart({ ...cfg, level: undefined, focusIds: wrongCountries, region: 'world', gameMode: 'practice', count: Math.min(10, Math.max(3, wrongCountries.length * 2)) })}>
+            <button className="btn-secondary" onClick={() => onRestart({ ...cfg, ...PLAIN_QUIZ, focusIds: wrongCountries, region: 'world', gameMode: 'practice', count: Math.min(10, Math.max(3, wrongCountries.length * 2)) })}>
               <Target className="h-4 w-4" />{t('quiz.practiceMistakes', { n: wrongCountries.length })}
             </button>
           )}

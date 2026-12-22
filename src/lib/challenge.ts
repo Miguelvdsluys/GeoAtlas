@@ -28,7 +28,9 @@ const NO_CHALLENGE_MODES = new Set(['learn', 'all-countries', 'blitz']);
 export function challengeable(cfg: QuizConfig): boolean {
   return !cfg.daily && !cfg.journey && !cfg.challenge && !cfg.event && !cfg.boss && !NO_CHALLENGE_MODES.has(cfg.mode)
     && ['normal', 'untimed', 'record'].includes(cfg.gameMode)
-    && cfg.difficulty !== 'adaptive' && cfg.region !== 'weak' && !cfg.focusIds?.length && cfg.count > 0 && cfg.count <= 50;
+    && cfg.difficulty !== 'adaptive' && cfg.region !== 'weak' && !cfg.focusIds?.length && cfg.count > 0 && cfg.count <= 50
+    // the stored quiz may be at most 600 characters (firestore.rules): a long list of own countries does not fit
+    && (cfg.customIds?.length ?? 0) <= 70;
 }
 
 export const newSeed = () => `c:${Math.random().toString(36).slice(2, 10)}`;

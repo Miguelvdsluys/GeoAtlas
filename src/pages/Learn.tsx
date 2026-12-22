@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Timer, Layers, Target, Map as MapIcon, Play, Lock, Check, Trash2, Plus, RotateCcw, Brain, Repeat, Sparkles, Flag as FlagIcon, Landmark, Shapes, MapPin, BookOpen } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
+import { useBackHandler } from '@/hooks/useBackHandler';
 import { useT } from '@/i18n';
 import { useProgress, type Goal } from '@/state/progress';
 import { itemKey, priority, strength } from '@/lib/srs';
@@ -10,6 +11,8 @@ import { regionPool } from '@/lib/quiz/engine';
 import { itemMastered } from '@/lib/stats';
 import { JOURNEY, stageUnlocked } from '@/lib/journey';
 import { addDays, dayKey, daysBetween, shuffle } from '@/lib/random';
+import { dueKeys } from '@/lib/quiz/review';
+import { ReviewCard } from '@/components/ReviewCard';
 import { QuizRunner } from '@/components/quiz/QuizRunner';
 import { checkAchievements } from '@/components/quiz/rewards';
 import { PageHeader, ProgressBar, Seg, EmptyState, Ring } from '@/components/ui';
@@ -72,7 +75,7 @@ function SessionTab() {
   const [run, setRun] = useState<QuizConfig | null>(null);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
   const now = Date.now();
-  const due = Object.entries(items).filter(([, s]) => s.due && s.due <= now).length;
+  const due = dueKeys(atlas, items, now).length;
   const learnt = Object.values(items).filter((s) => strength(s) >= 0.6).length;
   const weak = Object.entries(items).filter(([, s]) => s.n >= 2 && strength(s) < 0.42).length;
   const fresh = atlas.playable.length * 4 - Object.keys(items).filter((k) => /^(loc|cap|flag|shape):/.test(k)).length;
@@ -81,7 +84,7 @@ function SessionTab() {
     const elapsed = resume && session ? session.elapsedMs : 0;
     const remaining = Math.max(30, Math.round(minutes * 60 - elapsed / 1000));
     const r = resume && session ? (session.region as RegionId) : region;
-    setSession({ id: resume && session ? session.id : String(Date.now()), minutes, startedAt: Date.now() - elapsed, elapsedMs: elapsed, answered: session?.answered ?? 0, correct: session?.correct ?? 0, region: r });
+    setSession({ id: resume && session ? session.id : String(Date.now()), minutes, startedAt: Date.now() - elapsed, elapsedMs: elapsed, answered: resume ? session?.answered ?? 0 : 0, correct: resume ? session?.correct ?? 0 : 0, region: r });
     setRun({ mode: 'learn', variant: 'mixed', region: r, difficulty: 'adaptive', gameMode: 'time-attack', count: 0, timeLimit: remaining, input: 'auto' });
   };
   useEffect(() => {
@@ -132,6 +135,7 @@ function SessionTab() {
             <div><dt className="flex items-center gap-1.5 text-xs text-muted"><Sparkles className="h-3.5 w-3.5" />{t('learn.new')}</dt><dd className="stat-value">{num(Math.max(0, fresh))}</dd></div>
           </dl>
         </div>
+        <ReviewCard min={1} />
         <div className="card card-pad text-sm text-muted">
           <h3 className="label mb-2">{t('learn.howTitle')}</h3>
           <p>{t('learn.how')}</p>
@@ -161,6 +165,7 @@ function FlashcardsTab({ initialRegion, journeyStage }: { initialRegion: RegionI
   const pool = useMemo(() => regionPool(atlas, { region }), [atlas, region]);
   const dueCount = pool.filter((c) => { const s = items[itemKey(deck, c.id)]; return !s || !s.n || s.due <= Date.now(); }).length;
 
+  useBackHandler(!!queue && (() => setQueue(null)));
   const begin = () => {
     const now = Date.now();
     const sorted = shuffle(pool).sort((a, b) => priority(items[itemKey(deck, b.id)], now) - priority(items[itemKey(deck, a.id)], now));

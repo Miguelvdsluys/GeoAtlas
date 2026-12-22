@@ -15,7 +15,7 @@ import { useBackHandler } from '@/hooks/useBackHandler';
 
 const NAMES_KEY = 'geoatlas-party-names';
 type Phase = 'handoff' | 'question' | 'turnEnd' | 'final';
-interface Game { players: PartyPlayer[]; questions: MatchQuestion[][][]; turns: number; mode: MatchMode }
+interface Game { id: number; players: PartyPlayer[]; questions: MatchQuestion[][][]; turns: number; mode: MatchMode }
 
 function savedNames(): string[] {
   try { const v = JSON.parse(localStorage.getItem(NAMES_KEY) || '[]'); return Array.isArray(v) && v.length >= MIN_PLAYERS ? v.slice(0, MAX_PARTY).map(String) : ['', '']; } catch { return ['', '']; }
@@ -34,13 +34,15 @@ export default function Party() {
     try { localStorage.setItem(NAMES_KEY, JSON.stringify(names.map((n) => n.trim()))); } catch { /* optional */ }
     const n = Number(turns);
     setGame({
+      id: Date.now(),
       players: list.map((name) => ({ name, score: 0, correct: 0, answered: 0, ms: 0 })),
       questions: partyQuestions(atlas.playable, mode, list.length, n, `party:${Date.now()}:${Math.random()}`), turns: n, mode,
     });
   };
 
   useBackHandler(!!game && (() => setGame(null)));
-  if (game) return <PartyGame game={game} onExit={() => setGame(null)} onAgain={start} />;
+  // a new key starts a new game: without it "again" kept showing the final score of the last one
+  if (game) return <PartyGame key={game.id} game={game} onExit={() => setGame(null)} onAgain={start} />;
   return (
     <div className="space-y-5">
       <PageHeader eyebrow={t('nav.quizzes')} title={t('party.title')} subtitle={t('party.subtitle')} icon={<PartyPopper className="h-6 w-6" />} />

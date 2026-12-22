@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search, Layers, Globe2, Map as MapIcon, Maximize2, Minimize2, Plus, Minus, LocateFixed, Ruler, Clock, Sun, Type, Landmark, X, MapPin, Shuffle,
 } from 'lucide-react';
+import { useBackHandler } from '@/hooks/useBackHandler';
 import { useAtlas } from '@/data/atlas';
 import type { PhysFeature } from '@/data/types';
 import { useT } from '@/i18n';
@@ -45,6 +46,9 @@ export default function Atlas() {
   const mapRef = useRef<MapHandle>(null);
   const globeRef = useRef<GlobeHandle>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  // phone back button: first close a country you opened here; one you came for (a link) goes back to that page
+  const openedWith = useRef(selected);
+  useBackHandler(!!selected && selected !== openedWith.current && (() => setSelected(null)));
 
   // URL sync
   useEffect(() => {

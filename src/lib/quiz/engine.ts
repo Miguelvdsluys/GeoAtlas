@@ -4,6 +4,7 @@ import type { Geometry } from 'geojson';
 import { countryMastery, itemKey, priority, type ItemStat } from '@/lib/srs';
 import { pick, randomRng, sample, seeded, shuffle, weightedPick, type RNG } from '@/lib/random';
 import { shortestBorderPath, mainClimateGroup, distanceKm, distanceToGeometry } from '@/lib/geo';
+import { dueKeys, reviewTarget } from './review';
 import { dailyTheme } from './daily';
 import { HOP_LEVELS, hopDistances, hopGraphOf, hopRoute } from '@/lib/hop';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
@@ -843,6 +844,20 @@ export function nextQuestion(ctx: GenContext): Question | null {
   if (!pool.length) return null;
   let mode = ctx.cfg.mode;
   let cfg = ctx.cfg;
+  // Repeating mistakes or due items asks the very same subject again (the capital of Peru, not something else about
+  // Peru), otherwise a mistake is never put right.
+  const reviewing = ctx.cfg.gameMode === 'review';
+  if (ctx.cfg.mode === 'master' && (reviewing || ctx.cfg.gameMode === 'mistakes')) {
+    const keys = reviewing ? dueKeys(ctx.atlas, ctx.items) : ctx.mistakes.map((m) => m.key);
+    for (const key of keys) {
+      const target = reviewTarget(key), country = ctx.atlas.byId.get(target?.country ?? '');
+      if (!target || !country?.sovereign || ctx.used.has(`review:${key}`)) continue;
+      ctx.used.add(`review:${key}`);
+      const q = GENERATORS[target.mode]?.({ ...ctx, cfg: { ...ctx.cfg, mode: target.mode, variant: 'mixed', difficulty: target.mode === 'neighbors' ? 'expert' : ctx.cfg.difficulty } }, [country]);
+      if (q) return q;
+    }
+    if (reviewing) return null;
+  }
   for (let attempt = 0; attempt < 6; attempt++) {
     if (ctx.cfg.daily) {
       const modes = dailyTheme(ctx.cfg.daily).modes;

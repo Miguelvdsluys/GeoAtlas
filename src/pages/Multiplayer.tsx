@@ -1,6 +1,6 @@
 import { checkAchievements } from '@/components/quiz/rewards';
 import { MatchGuessMap } from '@/components/quiz/GuessMap';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Check,
@@ -11,9 +11,11 @@ import {
   RefreshCw,
   Share2,
   Trophy,
+  X,
   Users,
 } from 'lucide-react';
 import { useGameScreen } from '@/hooks/useGameScreen';
+import { useBackHandler } from '@/hooks/useBackHandler';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { Modal, PageHeader, Seg } from '@/components/ui';
@@ -41,6 +43,7 @@ import {
 import {
   coopResult,
   coopTip,
+  clockSkew,
   matchScoreboard,
   MATCH_MODES, solvedAttempts,
   remainingSeconds,
@@ -66,10 +69,23 @@ export default function Multiplayer() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [leaving, setLeaving] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [localNow, setNow] = useState(Date.now());
   const auto = useRef('');
   const data = useMatch(code, user?.uid);
   const room = data.room;
+  // A phone whose clock is wrong would end a round at once (or never): count by the server's clock instead.
+  const skew = useRef<{ code: string; samples: number[] }>({ code: '', samples: [] });
+  const serverTimes = [room?.updatedAt, ...data.rounds.map((r) => r.startedAt), ...data.players.map((p) => p.updatedAt)].map((s) => s?.toMillis() ?? 0);
+  const newest = Math.max(0, ...serverTimes);
+  const offset = useMemo(() => {
+    if (skew.current.code !== code) skew.current = { code, samples: [] };
+    if (newest) skew.current.samples.push(Date.now() - newest);
+    return clockSkew(skew.current.samples);
+  }, [code, newest]);
+  const now = localNow - offset;
+  const open = !!code && (room?.status === 'lobby' || room?.status === 'playing');
+  // phone back button: ask before leaving a match; after the match it goes back to the start of this page
+  useBackHandler(open ? () => setLeaving(true) : !!code && !!room && (() => remember('')));
   const duel = room?.mode === 'hot-cold';
   const [duelCount, setDuelCount] = useState('1');
   useGameScreen(room?.status === 'playing' && !!code, room?.round);
@@ -664,7 +680,7 @@ export default function Multiplayer() {
                       try {
                         await submitMatchAnswer(code, room.round, pin);
                       } catch (e) {
-                        if (remainingSeconds(current, room.seconds) === 0) throw new Error('answer-late');
+                        if (remainingSeconds(current, room.seconds, Date.now() - offset) === 0) throw new Error('answer-late');
                         throw e;
                       }
                     })
@@ -695,7 +711,7 @@ export default function Multiplayer() {
                           try {
                             await submitMatchAnswer(code, room.round, i);
                           } catch (e) {
-                            if (remainingSeconds(current, room.seconds) === 0)
+                            if (remainingSeconds(current, room.seconds, Date.now() - offset) === 0)
                               throw new Error('answer-late');
                             throw e;
                           }
@@ -712,6 +728,9 @@ export default function Multiplayer() {
                       )}
                       {revealed && i === current.correct && (
                         <Check className="ml-2 inline h-4 w-4 text-accent" />
+                      )}
+                      {revealed && picked && i !== current.correct && (
+                        <X className="ml-2 inline h-4 w-4 text-bad" />
                       )}
                       {crossed && <span className="ml-2 text-xs font-bold text-bad">✗ {t('coop.yourTip')}</span>}
                     </button>
@@ -755,6 +774,15 @@ export default function Multiplayer() {
                     <Flag code={current.options[current.correct].nl} className="inline-block h-6 w-auto rounded align-middle" />
                   ) : (
                     current.options[current.correct][lang]
+                  )}
+                  {data.ownAnswer?.choice !== current.correct && (
+                    <span className="mt-1 block text-sm text-bad" data-testid="multi-own-pick">
+                      {data.ownAnswer?.choice == null || !current.options[data.ownAnswer.choice]
+                        ? t('multi.noAnswerGiven')
+                        : current.kind === 'flag-pick'
+                          ? <>{t('multi.yourPick', { answer: '' })}<Flag code={current.options[data.ownAnswer.choice].nl} className="inline-block h-6 w-auto rounded align-middle" /></>
+                          : t('multi.yourPick', { answer: current.options[data.ownAnswer.choice][lang] })}
+                    </span>
                   )}
                 </p>
               )}

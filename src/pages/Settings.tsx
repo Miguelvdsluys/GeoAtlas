@@ -84,9 +84,10 @@ export default function Settings() {
       </div>
 
       {canSelfUpdate && <AppVersion />}
-      <Card icon={<Database className="h-5 w-5" />} title={t('settings.data')} text={t('settings.dataText')}>
+      <Card icon={<Database className="h-5 w-5" />} title={t('settings.data')} text={t(isNative ? 'settings.dataTextApp' : 'settings.dataText')}>
         <div className="flex flex-wrap gap-2">
-          <button className="btn-secondary" onClick={exportData}><Download className="h-4 w-4" />{t('settings.export')}</button>
+          {/* the Android app cannot save a file from the page: the button did nothing there */}
+          {!isNative && <button className="btn-secondary" onClick={exportData}><Download className="h-4 w-4" />{t('settings.export')}</button>}
           <button className="btn-secondary" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" />{t('settings.import')}</button>
           <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importData(f); e.target.value = ''; }} />
           <button className="btn-ghost text-bad" onClick={() => setConfirm(true)}><Trash2 className="h-4 w-4" />{t('settings.reset')}</button>

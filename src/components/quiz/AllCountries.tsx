@@ -39,9 +39,10 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
 
   useEffect(() => {
     if (over) return;
-    const id = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
+    // by the clock, so the time also runs on while the app is in the background (a plain countdown stood still there)
+    const id = setInterval(() => setLeft(Math.max(0, (cfg.timeLimit || 600) - Math.floor((Date.now() - start.current) / 1000))), 250);
     return () => clearInterval(id);
-  }, [over]);
+  }, [over, cfg.timeLimit]);
   useEffect(() => { if (left === 0 && !over) end(); });
 
   const onChange = (v: string) => {
@@ -76,6 +77,9 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
     setResult({ xp, record });
   };
 
+  // leaving before the first country counts for nothing: no 0-score in the history and averages
+  const stop = () => (named.length ? end() : onExit());
+
   const marks = useMemo(() => {
     const m: Record<string, CountryMark> = {};
     named.forEach((id) => (m[id] = 'correct'));
@@ -85,14 +89,14 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
   const restrict = useMemo(() => new Set(pool.map((c) => c.id)), [pool]);
   const focus = useMemo(() => (cfg.region === 'world' ? null : pool.map((c) => c.id)), [cfg.region, pool]);
   const missing = pool.filter((c) => !named.includes(c.id)).sort((a, b) => tx.name(a).localeCompare(tx.name(b)));
-  useBackHandler(!over && (() => end()));
+  useBackHandler(!over && stop);
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   return (
     <div className="all-countries-game mx-auto max-w-6xl">
       <Confetti show={!!result?.record} />
       <div className="mb-4 flex items-center gap-3">
-        <button className="btn-ghost h-10 w-10 p-0" onClick={() => (over ? onExit() : end())} aria-label={t('quiz.stop')}><X className="h-5 w-5" /></button>
+        <button className="btn-ghost h-10 w-10 p-0" onClick={() => (over ? onExit() : stop())} aria-label={t('quiz.stop')}><X className="h-5 w-5" /></button>
         <div className="flex-1"><ProgressBar value={named.length / pool.length} /></div>
         <span className="font-display text-xl font-semibold tabular-nums">{named.length}<span className="text-muted">/{pool.length}</span></span>
         <span className={`flex items-center gap-1 font-bold tabular-nums ${left < 30 && !over ? 'text-bad' : ''}`}><Timer className="h-4 w-4" />{fmt(left)}</span>
@@ -102,7 +106,7 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
         <div className="mx-auto mb-4 max-w-md">
           <input ref={inputRef} autoFocus className={`input text-center text-lg transition ${flash === 'ok' ? 'border-good ring-2 ring-good/30' : flash === 'dup' ? 'border-warn' : ''}`} value={val} onChange={(e) => onChange(e.target.value)} placeholder={t('all.placeholder')} aria-label={t('all.placeholder')} autoComplete="off" spellCheck={false} />
           <p className="mt-1.5 text-center text-xs text-muted">{flash === 'dup' ? t('all.duplicate') : t('all.help')}</p>
-          <div className="mt-2 text-center"><button className="btn-ghost text-xs" onClick={() => end()}>{t('all.stop')}</button></div>
+          <div className="mt-2 text-center"><button className="btn-ghost text-xs" onClick={stop}>{t('all.stop')}</button></div>
         </div>
       ) : result && (
         <div className="card card-pad mb-4 flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">

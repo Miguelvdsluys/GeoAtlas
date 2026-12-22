@@ -220,10 +220,18 @@ export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus 
     onAnswer({ countries: { guesses: [id], target: q.target }, score: ok ? 1 : 0, correct: ok, given: name(c), expected: name(atlas.byId.get(q.target)), hints: hintUsed ? 1 : 0, detail: ok ? undefined : t('quiz.youClicked', { name: name(c) }) });
     if (!ok) setTimeout(() => mapRef.current?.flyTo([q.target, id], { maxZoom: 6 }), 200);
   };
+  // After a wrong click, name both countries on the map so the player sees what they clicked
+  const labels: MapMarker[] = [];
+  if (answered && clicked && clicked !== q.target) {
+    for (const id of [clicked, q.target]) {
+      const c = atlas.byId.get(id);
+      if (c) labels.push({ id: `lbl-${id}`, lng: c.centroid[0], lat: c.centroid[1], kind: 'dot', color: id === clicked ? 'var(--bad-fill)' : 'var(--good-fill)', label: id === clicked ? t('quiz.youClicked', { name: name(c) }) : name(c) });
+    }
+  }
   return (
     <div className="space-y-3">
       <div className={`overflow-hidden rounded-2xl border border-line ${MAP_H}`}>
-        <WorldMap ref={mapRef} layer="plain" quiz marks={marks} onCountryClick={click} focusIds={regionFocus} showLabels={false} />
+        <WorldMap ref={mapRef} layer="plain" quiz marks={marks} markers={labels} onCountryClick={click} focusIds={regionFocus} showLabels={false} />
       </div>
       {practice && !answered && <div className="flex justify-center"><HintButton onClick={() => { setHintUsed(true); const t = atlas.byId.get(q.target)!; mapRef.current?.flyTo(atlas.playable.filter((c) => c.continent === t.continent).map((c) => c.id)); }} used={hintUsed} /></div>}
     </div>
@@ -427,17 +435,18 @@ export function MysteryQuestion({ q, onAnswer, answered }: QProps<MysteryQ>) {
   const [done, setDone] = useState(false);
   useEffect(() => { setShown(1); setGuesses([]); setDone(false); }, [q.id]);
   const target = atlas.byId.get(q.country)!;
-  const end = (solved: boolean, used: number) => {
+  const end = (solved: boolean, used: number, tried = guesses) => {
     setDone(true);
     setShown(q.clues.length);
     const score = mysteryScore(used, q.clues.length, solved);
-    onAnswer({ score, correct: solved && score >= 0.5, hints: 0, given: guesses.length ? tx.name(atlas.byId.get(guesses[guesses.length - 1])) : '—', expected: tx.name(target), points: solved ? q.clues.length - used + 1 : 0, detail: solved ? tx.t('quiz.cluesUsed', { n: used }) : undefined });
+    onAnswer({ score, correct: solved && score >= 0.5, hints: 0, given: tried.length ? tx.name(atlas.byId.get(tried[tried.length - 1])) : '—', expected: tx.name(target), points: solved ? q.clues.length - used + 1 : 0, detail: solved ? tx.t('quiz.cluesUsed', { n: used }) : undefined });
   };
   const guess = (c: Country) => {
     if (done || answered) return;
-    setGuesses((g) => [...g, c.id]);
-    if (c.id === q.country) end(true, shown);
-    else if (shown >= q.clues.length) end(false, shown);
+    const tried = [...guesses, c.id];
+    setGuesses(tried);
+    if (c.id === q.country) end(true, shown, tried);
+    else if (shown >= q.clues.length) end(false, shown, tried);
     else setShown((s) => s + 1);
   };
   return (
