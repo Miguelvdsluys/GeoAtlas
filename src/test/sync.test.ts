@@ -53,6 +53,50 @@ describe('cloud sync', () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
+  it('saves a changed setting, also when the app was closed before it reached the cloud', async () => {
+    cloud.docs.u1 = { progress: JSON.stringify(emptyProgress()), settings: { theme: 'light', weeklyGoalXp: 750 } };
+    const start = async () => {
+      vi.resetModules();
+      const { useAuth } = await import('@/state/auth');
+      const { useSettings } = await import('@/state/settings');
+      useAuth.getState().init();
+      await vi.waitFor(() => expect(useAuth.getState().sync).toBe('synced'));
+      await flush();
+      return { useAuth, useSettings };
+    };
+    const first = await start();
+    expect(first.useSettings.getState().theme).toBe('light');
+    cloud.fail = true;
+    first.useSettings.getState().set({ theme: 'dark' });
+    await vi.advanceTimersByTimeAsync(4000);
+    cloud.fail = false;
+    const second = await start();
+    expect(second.useSettings.getState().theme).toBe('dark');
+    expect((cloud.docs.u1!.settings as { theme: string }).theme).toBe('dark');
+  });
+
+  it('saves at once when the app goes to the background, and retries when it comes back', async () => {
+    const { useAuth } = await import('@/state/auth');
+    const { useProgress } = await import('@/state/progress');
+    useProgress.getState().reset();
+    useAuth.getState().init();
+    await vi.waitFor(() => expect(useAuth.getState().sync).toBe('synced'));
+    await flush();
+    const visible = vi.spyOn(document, 'visibilityState', 'get');
+    const go = (v: 'hidden' | 'visible') => { visible.mockReturnValue(v); document.dispatchEvent(new Event('visibilitychange')); };
+    useProgress.getState().addXp(40);
+    go('hidden');
+    await vi.waitFor(() => expect(cloudProgress().xp).toBe(40));
+    cloud.fail = true;
+    useProgress.getState().addXp(5);
+    go('hidden');
+    await vi.waitFor(() => expect(useAuth.getState().sync).toBe('error'));
+    cloud.fail = false;
+    go('visible');
+    await vi.waitFor(() => expect(cloudProgress().xp).toBe(45));
+    visible.mockRestore();
+  });
+
   it('keeps progress another device saved in the meantime', async () => {
     const { useAuth } = await import('@/state/auth');
     const { useProgress } = await import('@/state/progress');

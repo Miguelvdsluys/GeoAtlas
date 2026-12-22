@@ -4,7 +4,8 @@ import { motion } from 'framer-motion';
 import { Flame, Star, Trophy, Target, Brain, Globe2, Landmark, Flag as FlagIcon, CalendarDays, ArrowRight, Play, Sparkles, Clock, GraduationCap, History, Medal } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
-import { useProgress, liveStreak } from '@/state/progress';
+import { useProgress, liveStreak, type QuizRecord } from '@/state/progress';
+import { ReviewCard } from '@/components/ReviewCard';
 import { LeagueCard } from '@/components/League';
 import { EventBanner } from '@/components/EventBanner';
 import { TournamentCard } from '@/components/Tournament';
@@ -12,7 +13,7 @@ import { WrappedBanner } from '@/pages/Wrapped';
 import { useSettings } from '@/state/settings';
 import { computeStats, lastDays, recommendQuiz, countryOfDay, factOfDay } from '@/lib/stats';
 import { levelFromXp, rankOf } from '@/lib/xp';
-import { dayKey } from '@/lib/random';
+import { useToday } from '@/hooks/useToday';
 import { dailyTheme } from '@/lib/quiz/daily';
 import { FOG, WorldMap } from '@/components/map/WorldMap';
 import { discoveryStats } from '@/lib/explore';
@@ -34,7 +35,7 @@ export default function Dashboard() {
   const discovered = useMemo(() => discoveryStats(atlas, p.items), [atlas, p.items]);
   const week = useMemo(() => lastDays(p, 7), [p]);
   const rec = useMemo(() => recommendQuiz(p, atlas), [p, atlas]);
-  const today = dayKey();
+  const today = useToday();
   const daily = p.daily[today];
   const theme = dailyTheme(today);
   const cod = countryOfDay(atlas, today);
@@ -147,6 +148,7 @@ export default function Dashboard() {
             </div>
             <ArrowRight className="h-4 w-4 text-faint transition group-hover:translate-x-1 group-hover:text-accent" />
           </Link>}
+          <ReviewCard min={5} />
           <EventBanner day={today} show="done" />
           <LeagueCard />
           <TournamentCard />
@@ -224,7 +226,7 @@ export default function Dashboard() {
                     <div className="truncate text-xs text-muted">{t(`region.${q.region}` as never)} · {t(`diff.${q.difficulty}` as never)} · {tx.date(q.ts, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
                   </div>
                   <span className="text-xs font-bold text-accent">+{q.xp} XP</span>
-                  {q.mode !== 'daily' && <Link to={quizUrl({ mode: q.mode as never, region: q.region as never, difficulty: q.difficulty, gameMode: q.gameMode as never })} className="btn-ghost h-8 w-8 p-0" aria-label={t('quiz.playAgain')}><Play className="h-4 w-4" /></Link>}
+                  {canReplay(q) && <Link to={quizUrl({ mode: q.mode as never, region: q.region as never, difficulty: q.difficulty, gameMode: q.gameMode as never })} className="btn-ghost h-8 w-8 p-0" aria-label={t('quiz.playAgain')}><Play className="h-4 w-4" /></Link>}
                 </motion.li>
               ))}
             </ul>
@@ -241,6 +243,9 @@ export default function Dashboard() {
     </div>
   );
 }
+
+/** Quizzes that can be started again from their stored settings (not a boss, own country list or review round). */
+const canReplay = (q: QuizRecord) => q.mode !== 'daily' && q.mode !== 'boss' && q.region !== 'custom' && q.gameMode !== 'review';
 
 /** Lightweight 7-day XP chart (plain SVG/HTML, keeps the charting library out of the start-up bundle). */
 function WeekBars({ week, today }: { week: { day: string; xp: number; answers: number }[]; today: string }) {

@@ -4,7 +4,8 @@ import { resultText, shareText } from '@/lib/share';
 import { MAX_FREEZES, daysToFreeze } from '@/lib/streak';
 import { useT } from '@/i18n';
 import { useProgress, liveStreak } from '@/state/progress';
-import { dayKey, addDays } from '@/lib/random';
+import { addDays } from '@/lib/random';
+import { useToday } from '@/hooks/useToday';
 import { dailyConfig, dailyTheme } from '@/lib/quiz/daily';
 import { resumeInfo } from '@/lib/quiz/resume';
 import { QuizRunner } from '@/components/quiz/QuizRunner';
@@ -21,8 +22,10 @@ export default function Daily() {
   const { t } = tx;
   const daily = useProgress((s) => s.daily);
   const streak = useProgress((s) => s.streak);
-  const today = dayKey();
-  const [playing, setPlaying] = useState(false);
+  const today = useToday();
+  // the day of the run on screen: a run that goes on past midnight stays the challenge it started as
+  const [playing, setPlaying] = useState<string | null>(null);
+  const playCfg = useMemo(() => (playing ? dailyConfig(playing) : null), [playing]);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [picked, setPicked] = useState<string | null>(null);
   const [shared, setShared] = useState<string | null>(null);
@@ -37,7 +40,7 @@ export default function Daily() {
   let dailyStreak = 0;
   for (let d = result ? today : addDays(today, -1); daily[d]; d = addDays(d, -1)) dailyStreak++;
 
-  if (playing) return <QuizRunner cfg={cfg} onExit={() => setPlaying(false)} embedded />;
+  if (playCfg) return <QuizRunner key={playing} cfg={playCfg} onExit={() => setPlaying(null)} embedded />;
 
   const [y, m] = month.split('-').map(Number);
   const first = new Date(y, m - 1, 1);
@@ -73,7 +76,7 @@ export default function Daily() {
                   <Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}
                 </button>
               ) : (
-                <button className="btn-primary px-6 py-3 text-base" onClick={() => setPlaying(true)}><Play className="h-5 w-5" />{resume ? t('daily.continue', { n: resume.answered, total: resume.total }) : t('daily.start')}</button>
+                <button className="btn-primary px-6 py-3 text-base" onClick={() => setPlaying(today)}><Play className="h-5 w-5" />{resume ? t('daily.continue', { n: resume.answered, total: resume.total }) : t('daily.start')}</button>
               )}
               <div className="flex items-center gap-2 text-sm text-white/70"><Gift className="h-4 w-4 text-sand" />{t('daily.bonus', { n: 50 + Math.min(10, cur) * 5 })}</div>
             </div>
@@ -130,6 +133,7 @@ export default function Daily() {
 function DayDetail({ day }: { day: string }) {
   const tx = useT();
   const { t } = tx;
+  const today = useToday();
   const r = useProgress((s) => s.daily[day]);
   const theme = dailyTheme(day);
   const ref = useRef<HTMLDivElement>(null);
@@ -141,7 +145,7 @@ function DayDetail({ day }: { day: string }) {
         <div className="h-display mt-1 text-lg">{t(`dailyTheme.${theme.id}` as never)}</div>
         <p className="mt-2 text-sm">{r ? t('daily.score', { correct: r.correct, total: r.total, pct: Math.round(r.score * 100), xp: r.xp }) : t('daily.notPlayed')}</p>
       </div>
-      <FriendsDaily day={day} title={day === dayKey() ? undefined : t('friendsBoard.dayTitle')} />
+      <FriendsDaily day={day} title={day === today ? undefined : t('friendsBoard.dayTitle')} />
     </div>
   );
 }

@@ -48,6 +48,8 @@ export interface ProgressData {
   achievements: Record<string, number>;
   mistakes: { key: string; ts: number }[];
   goals: Goal[];
+  /** Ids of goals you removed, so another device (or the cloud copy) does not bring them back. */
+  goalsRemoved?: string[];
   journey: Record<string, { best: number; done: boolean }>;
   /** Best result per quiz level (lib/levels). */
   levels: Record<string, LevelResult>;
@@ -126,7 +128,7 @@ export const emptyProgress = (): ProgressData => ({
 
 /** Optional parts that `replace` and `reset` must clear too (zustand merges state, so a missing key would survive,
  * and the next account on the device would see the previous one's travels). */
-const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, travelShare: undefined, cityShare: undefined, cases: undefined, hops: undefined };
+const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, travelShare: undefined, cityShare: undefined, cases: undefined, hops: undefined, goalsRemoved: undefined };
 
 const emptyDay = (): DayActivity => ({ xp: 0, answers: 0, correct: 0, ms: 0, quizzes: 0, minutes: 0 });
 
@@ -187,7 +189,7 @@ export const useProgress = create<ProgressData & ProgressActions>()(
         return { achievements: a, updatedAt: Date.now() };
       }),
       addGoal: (g) => set((s) => ({ goals: [...s.goals, g], updatedAt: Date.now() })),
-      removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id), updatedAt: Date.now() })),
+      removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id), goalsRemoved: [...(s.goalsRemoved ?? []), id].slice(-100), updatedAt: Date.now() })),
       completeGoal: (id, day) => set((s) => ({ goals: s.goals.map((g) => (g.id === id ? { ...g, completedDay: day } : g)), updatedAt: Date.now() })),
       setLevel: (id, score, ms, trail) => {
         const result = nextLevelResult(get().levels?.[id], score, Date.now(), ms, trail);
@@ -298,9 +300,9 @@ export const useProgress = create<ProgressData & ProgressActions>()(
 
 export function progressSnapshot(): ProgressData {
   const s = useProgress.getState();
-  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels, look, matches, puzzles, travel, cities, travelShare, cityShare, cases, hops, session, counters, updatedAt } = s;
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, goalsRemoved, journey, levels, look, matches, puzzles, travel, cities, travelShare, cityShare, cases, hops, session, counters, updatedAt } = s;
   return {
-    version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(look ? { look } : {}),
+    version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(goalsRemoved?.length ? { goalsRemoved } : {}), ...(look ? { look } : {}),
     ...(matches?.length ? { matches } : {}), ...(puzzles && Object.keys(puzzles).length ? { puzzles } : {}),
     ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(travelShare ? { travelShare } : {}), ...(cityShare ? { cityShare } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), ...(hops && Object.keys(hops).length ? { hops } : {}), session, counters, updatedAt,
   };
@@ -330,11 +332,22 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     if (!cur || q.mistakes.length > cur.mistakes.length) quizMap.set(q.id, q);
   }
   const records: Record<string, RecordEntry> = { ...a.records };
-  for (const [k, v] of Object.entries(b.records)) if (!records[k] || v.value > records[k].value) records[k] = v;
+  for (const [k, v] of Object.entries(b.records)) if (!records[k] || (lowerIsBetter(k) ? v.value < records[k].value : v.value > records[k].value)) records[k] = v;
   const counters: Record<string, number> = { ...a.counters };
   for (const [k, v] of Object.entries(b.counters)) counters[k] = Math.max(counters[k] || 0, v);
+  const goalsRemoved = [...new Set([...(a.goalsRemoved ?? []), ...(b.goalsRemoved ?? [])])].slice(-100);
   const goals = new Map<string, Goal>();
-  for (const g of [...a.goals, ...b.goals]) goals.set(g.id, g);
+  for (const g of [...a.goals, ...b.goals]) {
+    // completed on one device stays completed
+    if (!goalsRemoved.includes(g.id)) goals.set(g.id, { ...g, ...(g.completedDay ?? goals.get(g.id)?.completedDay ? { completedDay: g.completedDay ?? goals.get(g.id)?.completedDay } : {}) });
+  }
+  // The daily challenge counts once: the first result of a day stays, also when a second device played it offline.
+  const daily = { ...a.daily };
+  for (const [day, r] of Object.entries(b.daily)) if (!daily[day] || r.ts < daily[day].ts) daily[day] = r;
+  // A mistake that was answered correctly later (on the other device) is corrected and does not come back.
+  const corrected = (m: { key: string; ts: number }) => { const s = items[m.key]; return !!s && s.last > m.ts && (s.hist[s.hist.length - 1] ?? 0) >= 0.999; };
+  const mistakes = new Map<string, { key: string; ts: number }>();
+  for (const m of [...a.mistakes, ...b.mistakes]) if (!corrected(m) && m.ts > (mistakes.get(m.key)?.ts ?? -1)) mistakes.set(m.key, m);
   const journey = { ...a.journey };
   for (const [k, v] of Object.entries(b.journey)) journey[k] = { best: Math.max(journey[k]?.best ?? 0, v.best), done: !!journey[k]?.done || v.done };
   const streakA = a.streak, streakB = b.streak;
@@ -344,10 +357,11 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     xp: Math.max(a.xp, b.xp),
     items, activity, records, counters, journey, streak, levels: mergeLevels(a.levels, b.levels),
     quizzes: [...quizMap.values()].sort((x, y) => y.ts - x.ts).slice(0, 300),
-    daily: { ...a.daily, ...b.daily },
+    daily,
     achievements: Object.fromEntries([...new Set([...Object.keys(a.achievements), ...Object.keys(b.achievements)])].map((k) => [k, Math.min(a.achievements[k] ?? Infinity, b.achievements[k] ?? Infinity)])),
-    mistakes: [...a.mistakes, ...b.mistakes.filter((m) => !a.mistakes.some((x) => x.key === m.key))].slice(0, 150),
+    mistakes: [...mistakes.values()].sort((x, y) => y.ts - x.ts).slice(0, 150),
     goals: [...goals.values()],
+    ...(goalsRemoved.length ? { goalsRemoved } : {}),
     ...(a.look || b.look ? { look: a.updatedAt >= b.updatedAt ? (a.look ?? b.look) : (b.look ?? a.look) } : {}),
     ...(a.matches?.length || b.matches?.length ? { matches: [...new Map([...(a.matches ?? []), ...(b.matches ?? [])].map((m) => [m.code, m])).values()].sort((x, y) => y.ts - x.ts).slice(0, 30) } : {}),
     ...(a.puzzles || b.puzzles ? { puzzles: mergePuzzles(a.puzzles ?? {}, b.puzzles ?? {}) } : {}),
@@ -357,7 +371,8 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     ...(a.cityShare || b.cityShare ? { cityShare: (a.cityShare?.ts ?? 0) >= (b.cityShare?.ts ?? 0) ? a.cityShare : b.cityShare } : {}),
     ...(a.cases || b.cases ? { cases: mergeCases(a.cases, b.cases) } : {}),
     ...(a.hops || b.hops ? { hops: mergePuzzles(a.hops ?? {}, b.hops ?? {}) } : {}),
-    session: a.session ?? b.session,
+    // the most recently used side knows whether a learning session is still open; otherwise a finished one came back
+    session: (a.updatedAt >= b.updatedAt ? a : b).session,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
 }
@@ -386,6 +401,9 @@ function hourCounter(c: Record<string, number>, ts: number): Record<string, numb
   const key = h >= 23 || h < 4 ? 'quiz:night' : h >= 5 && h < 7 ? 'quiz:early' : null;
   return key ? { [key]: (c[key] || 0) + 1 } : {};
 }
+
+/** Records where a lower value is better: the times of the world puzzle (its stars are higher-is-better). */
+const lowerIsBetter = (key: string) => key.startsWith('puzzle:') && !key.endsWith(':stars');
 
 /** Record bucket for a quiz; "beat your record" competes with normal play. */
 export function recordKey(mode: string, region: string, difficulty: string, gameMode: string): string {

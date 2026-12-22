@@ -79,6 +79,7 @@ export interface MatchPlayer {
   active: boolean;
   lastAnswer: number;
   joinedAt: ServerTime | null;
+  updatedAt?: ServerTime | null;
 }
 export interface MatchRound extends Omit<MatchQuestion, 'correct' | 'target'> {
   index: number;
@@ -506,6 +507,15 @@ export function remainingSeconds(
       Math.ceil((round.startedAt.toMillis() + seconds * 1000 - now) / 1000),
     ),
   );
+}
+/**
+ * How far this phone's clock is ahead of the server, from server times seen the moment they arrive. Every sample is the
+ * real difference plus the network delay (or the age of an old time), so the smallest one is closest. A difference
+ * under two seconds can be just the network and is ignored.
+ */
+export function clockSkew(samples: number[]): number {
+  const min = Math.min(...samples);
+  return !Number.isFinite(min) || (min >= 0 && min < 2000) ? 0 : min;
 }
 export const questionText = (
   question: MatchQuestion | MatchRound,

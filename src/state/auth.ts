@@ -30,6 +30,8 @@ async function fb(): Promise<FB> {
       return { app, auth, db: getFirestore(app) };
     })();
   }
+  // a failed start (no connection) must not block every later attempt until the app restarts
+  fbPromise.catch(() => { fbPromise = null; });
   return fbPromise;
 }
 
@@ -81,6 +83,37 @@ function storeSet(key: string, value: string | null) {
   } catch { /* storage full or blocked: only the guard against mixing accounts is lost */ }
 }
 let unsubProgress: (() => void) | null = null;
+function stopAutosave() { unsubProgress?.(); unsubProgress = null; }
+
+/** Settings that travel with the account. */
+function syncedSettings() {
+  const { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp } = useSettings.getState();
+  return { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp };
+}
+/** Set while a changed setting is not in the cloud yet: the older cloud settings must not undo it on the next start. */
+const SETTINGS_KEY = 'geoatlas-settings-unsaved';
+let applyingCloudSettings = false;
+
+/** Saves shortly after the last change. */
+function schedulePush() {
+  if (pushTimer) clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => { pushTimer = null; void push(); }, 4000);
+}
+let listening = false;
+/** Saves right away when the app goes to the background, and tries again when it comes back after a failed sync. */
+function listenForPauses() {
+  if (listening || typeof document === 'undefined') return;
+  listening = true;
+  const retry = () => { if (useAuth.getState().user && useAuth.getState().sync === 'error') void useAuth.getState().syncNow(); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') { retry(); return; }
+    if (!pushTimer) return;
+    clearTimeout(pushTimer);
+    pushTimer = null;
+    void push();
+  });
+  window.addEventListener('online', retry);
+}
 
 export const useAuth = create<AuthState>((set, get) => ({
   user: null, status: 'idle', sync: 'off', lastSync: null, error: null,
@@ -92,15 +125,24 @@ export const useAuth = create<AuthState>((set, get) => ({
       const { onAuthStateChanged } = await import('firebase/auth');
       onAuthStateChanged(auth, async (u) => {
         set({ user: u ? toUser(u) : null, status: 'ready' });
-        unsubProgress?.();
-        unsubProgress = null;
+        stopAutosave();
         if (u) {
           await get().syncNow();
+          if (get().user?.uid !== u.uid) return; // signed out (or switched) while syncing
           // auto-save: debounce pushes after local changes
-          unsubProgress = useProgress.subscribe(() => {
-            if (pushTimer) clearTimeout(pushTimer);
-            pushTimer = setTimeout(() => { void push(); }, 4000);
+          stopAutosave();
+          const offProgress = useProgress.subscribe(schedulePush);
+          let known = JSON.stringify(syncedSettings());
+          const offSettings = useSettings.subscribe(() => {
+            const now = JSON.stringify(syncedSettings());
+            if (now === known) return;
+            known = now;
+            if (applyingCloudSettings) return;
+            storeSet(SETTINGS_KEY, u.uid);
+            schedulePush();
           });
+          unsubProgress = () => { offProgress(); offSettings(); };
+          listenForPauses();
         } else set({ sync: 'off' });
       });
     }).catch((e) => set({ status: 'ready', error: errCode(e) }));
@@ -153,10 +195,12 @@ export const useAuth = create<AuthState>((set, get) => ({
     const saved = await push();
     await signOut(auth);
     if (pushTimer) clearTimeout(pushTimer);
+    pushTimer = null;
     // The progress is safe in the cloud: clear it here so the next account on this device starts with its own.
     // If saving failed it stays (still marked as this account's) and is set aside when someone else signs in.
     if (saved) {
       useProgress.getState().reset();
+      useProgress.setState({ updatedAt: 0 }); // an empty start is never "newer" than the account that signs in next
       storeSet(OWNER_KEY, null);
     }
     if (nativeGoogleAvailable) {
@@ -189,9 +233,9 @@ export const useAuth = create<AuthState>((set, get) => ({
         await authMod.reauthenticateWithPopup(user, new authMod.GoogleAuthProvider());
       }
       // Stop saving, then remove the friend data, the progress document and finally the account itself.
-      unsubProgress?.();
-      unsubProgress = null;
+      stopAutosave();
       if (pushTimer) clearTimeout(pushTimer);
+      pushTimer = null;
       await (await import('./social')).deleteSocialData();
       const { doc, deleteDoc } = await import('firebase/firestore/lite');
       await deleteDoc(doc(db, 'users', user.uid));
@@ -229,7 +273,10 @@ export const useAuth = create<AuthState>((set, get) => ({
           useProgress.getState().replace(mergeProgress(progressSnapshot(), remote));
           lastCloud = { uid: u.uid, progress: data.progress };
         }
-        if (data.settings) useSettings.getState().set(data.settings as never);
+        if (data.settings && store()?.getItem(SETTINGS_KEY) !== u.uid) {
+          applyingCloudSettings = true;
+          try { useSettings.getState().set(data.settings as never); } finally { applyingCloudSettings = false; }
+        }
       }
       if (await push() && pending) storeSet(pendingKey(u.uid), null);
     } catch (e) { set({ sync: 'error', error: errCode(e) }); }
@@ -244,7 +291,7 @@ async function push(): Promise<boolean> {
     useAuth.setState({ sync: 'syncing' });
     const { db } = await fb();
     const { doc, runTransaction, serverTimestamp } = await import('firebase/firestore/lite');
-    const { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp } = useSettings.getState();
+    const settings = syncedSettings();
     const ref = doc(db, 'users', u.uid);
     let fromCloud: ProgressData | null = null;
     let progress = '';
@@ -258,11 +305,12 @@ async function push(): Promise<boolean> {
       progress = compactForSync(fromCloud ? mergeProgress(local, fromCloud) : local);
       tx.set(ref, {
         progress,
-        settings: { lang, theme, motion, sound, projection, showLabels, showCapitals, weeklyGoalXp },
+        settings,
         updatedAt: serverTimestamp(), email: u.email ?? null,
       });
     });
     lastCloud = { uid: u.uid, progress };
+    if (JSON.stringify(settings) === JSON.stringify(syncedSettings())) storeSet(SETTINGS_KEY, null);
     // merge with the current local state: answers given while saving are kept too
     if (fromCloud) useProgress.getState().replace(mergeProgress(progressSnapshot(), fromCloud));
     useAuth.setState({ sync: 'synced', lastSync: Date.now(), error: null });

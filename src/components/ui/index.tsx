@@ -83,15 +83,20 @@ export function EmptyState({ icon, title, text, action }: { icon?: ReactNode; ti
 export function Modal({ open, onClose, title, children, wide = false, labelledBy }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; wide?: boolean; labelledBy?: string }) {
   const id = useId();
   const reduced = useReducedMotion();
+  const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
+  // Kept in a ref: with `onClose` as a dependency the dialog took the focus back on every redraw of its parent, so a
+  // search field inside it lost the cursor after each letter.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
     window.addEventListener('keydown', onKey);
-    setTimeout(() => ref.current?.querySelector<HTMLElement>('button, input, select, [tabindex]')?.focus(), 30);
-    return () => { window.removeEventListener('keydown', onKey); prev?.focus?.(); };
-  }, [open, onClose]);
+    const focus = setTimeout(() => ref.current?.querySelector<HTMLElement>('button, input, select, [tabindex]')?.focus(), 30);
+    return () => { clearTimeout(focus); window.removeEventListener('keydown', onKey); prev?.focus?.(); };
+  }, [open]);
   return (
     <AnimatePresence>
       {open && (
@@ -104,7 +109,7 @@ export function Modal({ open, onClose, title, children, wide = false, labelledBy
           >
             <div className="mb-4 flex items-start justify-between gap-4">
               {title && <h2 id={id} className="h-display text-2xl">{title}</h2>}
-              <button className="btn-ghost -mr-2 -mt-1 h-9 w-9 p-0" onClick={onClose} aria-label="Sluiten"><X className="h-5 w-5" /></button>
+              <button className="btn-ghost -mr-2 -mt-1 h-9 w-9 p-0" onClick={onClose} aria-label={t('common.close')}><X className="h-5 w-5" /></button>
             </div>
             {children}
           </motion.div>
@@ -130,6 +135,7 @@ export const useToasts = create<ToastState>((set) => ({
 export const toast = (t: Omit<Toast, 'id'>) => useToasts.getState().push(t);
 
 export function Toaster() {
+  const { t: tr } = useT();
   const { toasts, dismiss } = useToasts();
   return (
     <div className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-2 px-3 sm:bottom-6 sm:right-6 sm:top-auto sm:items-end" aria-live="polite">
@@ -142,7 +148,7 @@ export function Toaster() {
               <div className="text-sm font-bold">{t.title}</div>
               {t.text && <div className={`mt-0.5 text-xs ${t.tone === 'achievement' ? 'text-white/70' : 'text-muted'}`}>{t.text}</div>}
             </div>
-            <button onClick={() => dismiss(t.id)} className="opacity-60 hover:opacity-100" aria-label="Sluiten"><X className="h-4 w-4" /></button>
+            <button onClick={() => dismiss(t.id)} className="opacity-60 hover:opacity-100" aria-label={tr('common.close')}><X className="h-4 w-4" /></button>
           </motion.div>
         ))}
       </AnimatePresence>
@@ -241,8 +247,8 @@ export function StatCard({ icon, label, value, sub, accent = 'text-accent', onCl
   const body = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <span className="label min-w-0 pt-1 [overflow-wrap:anywhere]">{label}</span>
-        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-raised ${accent}`}>{icon}</span>
+        <span className="label min-w-0 hyphens-auto pt-1 max-sm:text-[0.625rem] max-sm:tracking-wide [overflow-wrap:anywhere]">{label}</span>
+        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9 sm:rounded-xl bg-raised ${accent}`}>{icon}</span>
       </div>
       <div className="stat-value">{value}</div>
       {sub && <div className="-mt-1 text-xs text-muted">{sub}</div>}
