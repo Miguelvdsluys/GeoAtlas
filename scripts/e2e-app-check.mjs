@@ -115,7 +115,8 @@ console.log('atlas', JSON.stringify(await evaluate(() => { const s = document.qu
 // New features on the dashboard and the daily page, and the home screen widget ("Land van de dag").
 for (const [url, name, expect] of [['/', 'dashboard', /Weekcompetitie|Weekly league/], ['/daily', 'daily', /Warmer of kouder|Warmer or colder/], ['/atlas?layer=explore', 'explore', /landen ontdekt|countries discovered/]]) {
   await go(url); await wait(3500); await shot(`feature-${name}`);
-  const ok = await evaluate((re) => new RegExp(re).test(document.body.innerText), expect.source);
+  // textContent, not innerText: labels are upper-cased by CSS
+  const ok = await evaluate((re) => new RegExp(re, 'i').test(document.body.textContent), expect.source);
   if (!ok) bad++;
   console.log(`${ok ? 'ok    ' : 'BROKEN'} feature ${name}`);
 }
@@ -123,7 +124,7 @@ const widget = await evaluate(() => ({ plugin: !!window.Capacitor?.isPluginAvail
 await wait(1500);
 const prefs = adb('shell run-as com.geoatlas.game cat shared_prefs/geoatlas_widget.xml');
 const providers = adb('shell dumpsys appwidget');
-const widgetOk = widget?.plugin && /"days"/.test(prefs) && /DailyWidget/.test(providers);
+const widgetOk = widget?.plugin && /(&quot;|")days(&quot;|")/.test(prefs) && /DailyWidget/.test(providers);
 if (!widgetOk) bad++;
 console.log(`${widgetOk ? 'ok    ' : 'BROKEN'} widget ${JSON.stringify(widget)} provider=${/DailyWidget/.test(providers)} prefs=${prefs.replace(/\s+/g, ' ').slice(0, 400)}`);
 // In-app APK update: the native ApkInstaller plugin downloads the published APK and opens Android's installer.
