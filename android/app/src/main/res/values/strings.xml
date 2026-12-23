@@ -7,4 +7,5 @@
     <string name="widget_name">Land van de dag</string>
     <string name="widget_description">Het land van de dag, je streak en je dagelijkse uitdaging</string>
     <string name="widget_open">Open GeoAtlas</string>
+    <string name="game_services_project_id" translatable="false">697361408169</string>
 </resources>

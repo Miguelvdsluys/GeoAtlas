@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(DistributionPlugin.class);
         registerPlugin(WidgetPlugin.class);
+        registerPlugin(PlayGamesPlugin.class);
         // The Play Store build updates through Play and may not install APKs itself.
         if (!"play".equals(getString(R.string.distribution))) registerPlugin(ApkInstallerPlugin.class);
         super.onCreate(savedInstanceState);

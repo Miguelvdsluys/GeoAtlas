@@ -13,6 +13,7 @@ import { levelFromXp, rankOf } from '@/lib/xp';
 import { Avatar } from '@/components/profile/Look';
 import { ChallengeBanner, InviteBanner } from '@/components/multiplayer/InviteBanner';
 import { WidgetSync } from '@/components/WidgetSync';
+import { PlayGamesSync } from '@/components/PlayGamesSync';
 
 export const NAV: { to: string; key: TKey; icon: LucideIcon }[] = [
   { to: '/', key: 'nav.dashboard', icon: LayoutDashboard },
@@ -168,6 +169,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <InviteBanner />
       <ChallengeBanner />
       <WidgetSync />
+      <PlayGamesSync />
 
       {/* mobile bottom nav */}
       <nav className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-navy/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('nav.main')}>
