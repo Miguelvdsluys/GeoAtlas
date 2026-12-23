@@ -1,7 +1,7 @@
 import { checkAchievements } from '@/components/quiz/rewards';
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Award, BookMarked, Crown, Check, Lock } from 'lucide-react';
+import { Award, BookMarked, Crown, Check, Lock, Gamepad2 } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
@@ -9,7 +9,8 @@ import { ACHIEVEMENTS, type AchCategory, type Tier } from '@/lib/achievements';
 import { levelFromXp, rankOf, RANKS, xpForLevel } from '@/lib/xp';
 import { Badge } from '@/components/Badge';
 import { PassportBook } from '@/components/passport/PassportBook';
-import { PageHeader, Seg, ProgressBar } from '@/components/ui';
+import { PageHeader, Seg, ProgressBar, toast } from '@/components/ui';
+import { openPlayGamesAchievements, playGamesAvailable } from '@/lib/playGames';
 
 type Tab = 'badges' | 'passport' | 'levels';
 type Show = 'all' | 'open' | 'done';
@@ -34,6 +35,12 @@ export default function Achievements() {
   return (
     <div>
       <PageHeader eyebrow={t('nav.achievements')} title={t('ach.title')} subtitle={t('ach.subtitle', { n: unlocked, total: ACHIEVEMENTS.length })} />
+      {playGamesAvailable() && (
+        <button className="btn-secondary mb-4 text-sm" data-testid="ach-play-games"
+          onClick={async () => { if (!(await openPlayGamesAchievements())) toast({ title: t('ach.playGames'), text: t('ach.playGamesOff') }); }}>
+          <Gamepad2 className="h-4 w-4" />{t('ach.playGames')}
+        </button>
+      )}
       <div className="mb-6"><Seg<Tab> value={tab} onChange={setTab} options={[
         { value: 'badges', label: <span className="flex items-center gap-1.5"><Award className="h-3.5 w-3.5" />{t('ach.tab.badges')}</span> },
         { value: 'passport', label: <span className="flex items-center gap-1.5"><BookMarked className="h-3.5 w-3.5" />{t('ach.tab.passport')}</span> },
