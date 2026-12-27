@@ -12,7 +12,7 @@ Scores zijn door spelers gerapporteerd; er is geen server die quizresultaten con
 
 - `users/{uid}`: volledige voortgang en instellingen; alleen de eigenaar heeft toegang.
 - `socialProfiles/{uid}`: zelfgekozen naam, deelstatus en wijzigingsdatum. Een profiel is alleen met een exacte vriendencode op te halen, niet als lijst. E-mailadressen worden hier niet opgeslagen.
-- `playerNames/{uid}`: de zoeklijst: spelersnaam en dezelfde naam zonder hoofdletters en accenten. Doorzoekbaar voor ingelogde spelers die zelf delen, hooguit 20 resultaten per keer. De app zet je erin als delen aanstaat; wie dat uitzet (**Anderen kunnen mij op naam vinden**) houdt een item zonder naam (`hidden`). Delen stoppen of het account verwijderen haalt de naam weg.
+- `playerNames/{uid}`: de zoeklijst: spelersnaam en dezelfde naam zonder hoofdletters en accenten. Doorzoekbaar voor ingelogde spelers die zelf delen, hooguit 20 resultaten per keer. De app zet je erin als delen aanstaat; wie dat uitzet (**Anderen kunnen mij op naam vinden**) staat er niet in; die keuze staat in `playerNames/{uid}/private/hidden`, alleen leesbaar voor diegene zelf. Delen stoppen of het account verwijderen haalt de naam weg.
 - `socialProfiles/{uid}/stats/current`: alleen samengevatte XP, scores, streak, aantallen antwoorden, quizzen en badges. Alleen eigenaar en geaccepteerde actieve vrienden kunnen lezen.
 - `friendships/{sender}~{recipient}`: verzoek en status. Alleen betrokken gebruikers kunnen lezen. Alleen de ontvanger kan accepteren. Beide gebruikers kunnen een verzoek of vriendschap verwijderen.
 

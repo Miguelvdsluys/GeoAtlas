@@ -71,16 +71,19 @@ export async function publishSocialStats() {
 }
 /** A player others can find by name. */
 export interface FoundPlayer { uid: string; name: string }
+const hiddenRef = (db: Firestore, uid: string) => doc(db, 'playerNames', uid, 'private', 'hidden');
 /**
  * Puts your player name in the list that others search (playerNames/{uid}), unless you chose not to be findable. That
- * choice is kept in the same document: a hidden entry holds no name. `force` makes a hidden player findable again.
+ * choice is a separate document only you can read. `force` makes a hidden player findable again.
  */
 async function listName(db: Firestore, uid: string, force = false) {
   const ref = doc(db, 'playerNames', uid);
   await runTransaction(db, async (tx) => {
     const profile = (await tx.get(doc(db, 'socialProfiles', uid))).data();
     const entry = (await tx.get(ref)).data();
-    if (!profile?.active || (entry?.hidden && !force)) return;
+    const hidden = (await tx.get(hiddenRef(db, uid))).exists();
+    if (!profile?.active || (hidden && !force)) return;
+    if (hidden) tx.delete(hiddenRef(db, uid));
     const key = nameKey(profile.name);
     if (entry?.name === profile.name && entry?.key === key) return;
     tx.set(ref, { name: profile.name, key, updatedAt: serverTimestamp() });
@@ -98,15 +101,18 @@ async function publishName() {
 export async function isFindable(): Promise<boolean | null> {
   try {
     const { db, uid } = await context();
-    return !(await getDoc(doc(db, 'playerNames', uid))).data()?.hidden;
+    return !(await getDoc(hiddenRef(db, uid))).exists();
   } catch {
     return null;
   }
 }
 export async function setFindable(on: boolean) {
   const { db, uid } = await context();
-  if (on) await listName(db, uid, true);
-  else await setDoc(doc(db, 'playerNames', uid), { hidden: true, updatedAt: serverTimestamp() });
+  if (on) return listName(db, uid, true);
+  const batch = writeBatch(db);
+  batch.set(hiddenRef(db, uid), { updatedAt: serverTimestamp() });
+  batch.delete(doc(db, 'playerNames', uid));
+  await batch.commit();
 }
 /** Players whose name starts with `text` (capitals and accents don't matter), without yourself. */
 export async function searchPlayers(text: string): Promise<FoundPlayer[]> {
@@ -212,8 +218,7 @@ export async function saveSocialProfile(name: string) {
 }
 export async function stopSharing() {
   const { db, uid } = await context();
-  // A hidden entry holds no name and stays, so that you are still not findable when you join again.
-  const listed = await getDoc(doc(db, 'playerNames', uid)).then((d) => d.exists() && !d.data().hidden, (e) => {
+  const listed = await getDoc(doc(db, 'playerNames', uid)).then((d) => d.exists(), (e) => {
     if ((e as { code?: string }).code === 'permission-denied') return false; // rules not published yet: no entry either
     throw e;
   });
@@ -247,7 +252,7 @@ export async function deleteSocialData() {
   await Promise.all(['current', 'detail', 'levels', 'daily', 'look'].map((id) => deleteDoc(doc(db, 'socialProfiles', uid, 'stats', id))));
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'travel')).catch(() => undefined);
   await deleteDoc(doc(db, 'socialProfiles', uid, 'stats', 'cities')).catch(() => undefined);
-  await deleteDoc(doc(db, 'playerNames', uid)).catch((e) => {
+  for (const ref of [doc(db, 'playerNames', uid), hiddenRef(db, uid)]) await deleteDoc(ref).catch((e) => {
     if ((e as { code?: string }).code !== 'permission-denied') throw e; // rules not published yet: no entry either
   });
   await deleteDoc(doc(db, 'socialProfiles', uid));

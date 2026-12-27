@@ -418,9 +418,18 @@ test('player names: owner lists the profile name or hides; only participants sea
   await assertFails(getDocs(collection(db('bob'), 'playerNames')));
   await assertFails(search('stranger'));
   await assertFails(getDocs(query(collection(env.unauthenticatedContext().firestore(), 'playerNames'), limit(5))));
-  await assertFails(setDoc(entry('alice'), { hidden: true, name: 'alice', updatedAt: serverTimestamp() }));
-  await assertSucceeds(setDoc(entry('alice'), { hidden: true, updatedAt: serverTimestamp() }));
-  if ((await search('bob')).size) throw new Error('hidden players must not be found');
+  // hiding removes the entry, so that no query at all can return this player
+  const hidden = (as) => doc(db(as), 'playerNames', 'alice', 'private', 'hidden');
+  await assertFails(setDoc(hidden('eve'), { updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(hidden('alice'), { name: 'alice', updatedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(hidden('alice'), { updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(entry('alice'), listed('alice')));
+  await assertSucceeds(deleteDoc(entry('alice')));
+  await assertFails(getDoc(hidden('bob')));
+  await assertFails(getDocs(query(collection(db('bob'), 'playerNames', 'alice', 'private'), limit(5))));
+  if ((await getDocs(query(collection(db('bob'), 'playerNames'), limit(20)))).size) throw new Error('hidden players must not be found');
+  await assertSucceeds(deleteDoc(hidden('alice')));
+  await assertSucceeds(setDoc(entry('alice'), listed('alice')));
   await assertSucceeds(updateDoc(doc(db('alice'), 'socialProfiles', 'alice'), { active: false, updatedAt: serverTimestamp() }));
   await assertFails(setDoc(entry('alice'), listed('alice')));
   await assertSucceeds(deleteDoc(entry('alice')));

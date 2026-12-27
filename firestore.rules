@@ -124,19 +124,25 @@ service cloud.firestore {
         }
       }
     }
-    // Player names that others can search, only while sharing is on. Someone who doesn't want to be found has a hidden
-    // entry without a name. Only for players who take part themselves, a few results at a time.
+    // Player names that others can search, only while sharing is on. Someone who doesn't want to be found has no
+    // entry here, only a private note of that choice. Only for players who take part themselves, a few results at a time.
     match /playerNames/{uid} {
       function sharedProfile() { return getAfter(/databases/$(database)/documents/socialProfiles/$(uid)).data; }
       allow get: if signedIn() && request.auth.uid == uid;
       allow list: if signedIn() && active(request.auth.uid) && request.query.limit <= 20;
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.updatedAt == request.time
-        && ((request.resource.data.keys().hasOnly(['hidden', 'updatedAt']) && request.resource.data.hidden == true)
-          || (request.resource.data.keys().hasOnly(['name', 'key', 'updatedAt'])
-            && request.resource.data.key is string && request.resource.data.key.size() <= 80
-            && sharedProfile().active == true && request.resource.data.name == sharedProfile().name));
+        && request.resource.data.keys().hasOnly(['name', 'key', 'updatedAt'])
+        && request.resource.data.key is string && request.resource.data.key.size() <= 80
+        && sharedProfile().active == true && request.resource.data.name == sharedProfile().name
+        && !existsAfter(/databases/$(database)/documents/playerNames/$(uid)/private/hidden);
       allow delete: if signedIn() && request.auth.uid == uid;
+      // Exists when this player chose not to be findable; nobody else can see that.
+      match /private/hidden {
+        allow get, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['updatedAt']) && request.resource.data.updatedAt == request.time;
+      }
     }
     // Invitations to a live match, sent to an accepted friend. One per room and friend; the receiver or sender deletes it.
     match /invites/{id} {
