@@ -33,7 +33,8 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // The privacy policy always comes from the website itself, never from an older stored copy.
-        globIgnores: ['**/node_modules/**/*', 'privacy.html'],
+        globIgnores: ['**/node_modules/**/*', 'privacy.html', 'sw-replace-old.js'],
+        importScripts: ['/sw-replace-old.js'],
         navigateFallbackDenylist: [/^\/privacy(\.html)?$/],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
