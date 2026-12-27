@@ -28,6 +28,8 @@ export interface QProps<Q extends Question> {
   regionFocus: string[] | null;
   physGeoms: Map<string, Geometry> | null;
   onSkip: () => void;
+  /** Goes up each time the player asks to see the answer on the map (0 = not asked). */
+  showTarget?: number;
 }
 
 const countrySpell = (c: Country) => [c.name.nl, c.name.en, c.official.nl, c.official.en, ...c.alt];
@@ -196,10 +198,11 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
 }
 
 // ------------------------------------------------------------------------------------- find on map
-export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus }: QProps<MapClickQ>) {
+export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus, showTarget = 0 }: QProps<MapClickQ>) {
   const atlas = useAtlas();
   const { name, t } = useT();
   const mapRef = useRef<MapHandle>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const [clicked, setClicked] = useState<string | null>(null);
   const [hintUsed, setHintUsed] = useState(false);
   useEffect(() => { setClicked(null); setHintUsed(false); }, [q.id]);
@@ -220,17 +223,23 @@ export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus 
     onAnswer({ countries: { guesses: [id], target: q.target }, score: ok ? 1 : 0, correct: ok, given: name(c), expected: name(atlas.byId.get(q.target)), hints: hintUsed ? 1 : 0, detail: ok ? undefined : t('quiz.youClicked', { name: name(c) }) });
     if (!ok) setTimeout(() => mapRef.current?.flyTo([q.target, id], { maxZoom: 6 }), 200);
   };
+  useEffect(() => {
+    if (!showTarget) return;
+    boxRef.current?.scrollIntoView?.({ block: 'nearest' });
+    mapRef.current?.flyTo([q.target], { maxZoom: 6 });
+  }, [showTarget, q.target]);
   // After a wrong click, name both countries on the map so the player sees what they clicked
   const labels: MapMarker[] = [];
-  if (answered && clicked && clicked !== q.target) {
+  // (no click is known when a left quiz is reopened on its last answer)
+  if (answered && clicked !== q.target) {
     for (const id of [clicked, q.target]) {
-      const c = atlas.byId.get(id);
+      const c = id ? atlas.byId.get(id) : undefined;
       if (c) labels.push({ id: `lbl-${id}`, lng: c.centroid[0], lat: c.centroid[1], kind: 'dot', color: id === clicked ? 'var(--bad-fill)' : 'var(--good-fill)', label: id === clicked ? t('quiz.youClicked', { name: name(c) }) : name(c) });
     }
   }
   return (
     <div className="space-y-3">
-      <div className={`overflow-hidden rounded-2xl border border-line ${MAP_H}`}>
+      <div ref={boxRef} className={`overflow-hidden rounded-2xl border border-line ${MAP_H}`}>
         <WorldMap ref={mapRef} layer="plain" quiz marks={marks} markers={labels} onCountryClick={click} focusIds={regionFocus} showLabels={false} />
       </div>
       {practice && !answered && <div className="flex justify-center"><HintButton onClick={() => { setHintUsed(true); const t = atlas.byId.get(q.target)!; mapRef.current?.flyTo(atlas.playable.filter((c) => c.continent === t.continent).map((c) => c.id)); }} used={hintUsed} /></div>}

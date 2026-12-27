@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords, Share2 } from 'lucide-react';
+import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords, Share2, MapPin } from 'lucide-react';
 import { resultText, shareText } from '@/lib/share';
 import { resultGrade } from '@/lib/quiz/grade';
 import { hotColdCounters } from '@/lib/quiz/hotcold';
@@ -75,6 +75,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
   const [bestStreak, setBestStreak] = useState(() => saved?.bestStreak ?? 0);
   const [finished, setFinished] = useState(false);
   useGameScreen(!finished, current?.id);
+  const [showTarget, setShowTarget] = useState(0);
   const answerLock = useRef(false);
   const [empty, setEmpty] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -282,6 +283,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     if (!q) { finish(done); return; }
     answerLock.current = false;
     setAnswer(null);
+    setShowTarget(0);
     setCurrent(q);
     qStart.current = Date.now();
   }, [answer, usesLives, lives, done, total, finish, generate, boss, bossHp]);
@@ -297,6 +299,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     answerLock.current = false;
     setCurrent(q);
     setAnswer(null);
+    setShowTarget(0);
     qStart.current = Date.now();
   }, [generate, done, finish]);
 
@@ -367,7 +370,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
       <AnimatePresence mode="wait">
         <motion.div className="quiz-question" data-kind={current.kind} key={current.id} initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
           <h2 className="h-display mb-5 text-center text-2xl leading-tight sm:text-3xl">{current.title}</h2>
-          <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} />
+          <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} showTarget={showTarget} />
         </motion.div>
       </AnimatePresence>
 
@@ -392,9 +395,16 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
               {!answer.correct && answer.expected && <div className="text-sm text-muted">{t('quiz.answerWas', { answer: answer.expected })}</div>}
               {current.explain && <div className="mt-0.5 text-sm text-muted">{current.explain}</div>}
             </div>
-            <button className="btn-primary shrink-0" onClick={next} autoFocus data-testid="quiz-next">
-              {done.length >= total || (usesLives && lives <= 0) || (boss && bossHp <= 0) ? t('quiz.results') : t('quiz.next')}<ArrowRight className="h-4 w-4" />
-            </button>
+            <div className="flex max-w-[48%] shrink-0 flex-col gap-2 sm:max-w-none sm:flex-row sm:items-center">
+              {!answer.correct && current.kind === 'map-click' && (
+                <button type="button" className="btn-secondary min-h-[44px] px-3 py-2 text-sm" onClick={() => setShowTarget((n) => n + 1)} data-testid="quiz-show-target">
+                  <MapPin className="h-4 w-4 shrink-0" />{t('quiz.showOnMap', { name: answer.expected })}
+                </button>
+              )}
+              <button className="btn-primary shrink-0" onClick={next} autoFocus data-testid="quiz-next">
+                {done.length >= total || (usesLives && lives <= 0) || (boss && bossHp <= 0) ? t('quiz.results') : t('quiz.next')}<ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
