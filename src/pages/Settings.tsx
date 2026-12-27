@@ -11,9 +11,8 @@ import { isNative, openExternal } from '@/lib/native';
 import { syncDailyReminders } from '@/lib/reminders';
 import { dayKey } from '@/lib/random';
 import { canSelfUpdate, CURRENT_VERSION_NAME, fetchLatest, type LatestRelease } from '@/lib/update';
+import { PRIVACY_URL } from '@/lib/privacy';
 import { prepareUpdate, applyNow } from '@/lib/liveUpdate';
-
-const PRIVACY_URL = 'https://geoatlas-game.web.app/privacy.html';
 
 export default function Settings() {
   const atlas = useAtlas();
@@ -94,13 +93,12 @@ export default function Settings() {
         </div>
       </Card>
 
-      {isNative ? (
-        // In the app only the privacy policy is needed here (required for Google Play); the data notes stay on the website.
-        <section className="card card-pad flex flex-wrap items-center justify-between gap-3">
-          <span className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5 text-accent" />{t('settings.privacy')}</span>
-          <button className="btn-secondary" onClick={() => void openExternal(PRIVACY_URL)}>{t('settings.privacyOpen')}</button>
-        </section>
-      ) : (
+      {/* The privacy policy has to be easy to find, on the website and in the app; the data notes are only on the website. */}
+      <section className="card card-pad flex flex-wrap items-center justify-between gap-3">
+        <span className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5 text-accent" />{t('settings.privacy')}</span>
+        <button className="btn-secondary" onClick={() => void openExternal(PRIVACY_URL)}>{t('settings.privacyOpen')}</button>
+      </section>
+      {!isNative && (
         <details className="card group">
           <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-sm font-semibold text-muted [&::-webkit-details-marker]:hidden">
             <Info className="h-4 w-4 text-accent" />{t('settings.about')}
@@ -119,7 +117,6 @@ export default function Settings() {
               <p className="mt-1 text-[11px]">{t('about.images')}</p>
             </div>
             <p className="text-[11px]">{t('about.version')}</p>
-            <button className="btn-ghost px-0 text-xs" onClick={() => void openExternal(PRIVACY_URL)}><ShieldCheck className="h-3.5 w-3.5" />{t('settings.privacy')}</button>
           </div>
         </details>
       )}

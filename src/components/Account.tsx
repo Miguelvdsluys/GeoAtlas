@@ -3,7 +3,8 @@ import { Cloud, CloudOff, LogIn, LogOut, RefreshCw, UserPlus, Mail, KeyRound, Tr
 import { useT } from '@/i18n';
 import { useAuth, cloudEnabled } from '@/state/auth';
 import { Modal, Seg, toast } from '@/components/ui';
-import { isNative, nativeGoogleAvailable } from '@/lib/native';
+import { isNative, nativeGoogleAvailable, openExternal } from '@/lib/native';
+import { PRIVACY_URL } from '@/lib/privacy';
 import { syncErrorKey } from '@/lib/syncError';
 
 export default function Account() {
@@ -58,6 +59,7 @@ export default function Account() {
             {t('auth.google')}
           </button>}
           <p className="mt-3 text-xs text-faint">{t('auth.mergeNote')}</p>
+          <p className="mt-1 text-xs text-faint">{t('auth.privacyNote')} <a className="font-semibold text-accent underline" href={PRIVACY_URL} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void openExternal(PRIVACY_URL); }}>{t('settings.privacy')}</a></p>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); void run(() => (mode === 'in' ? auth.signIn(email, pw) : auth.signUp(email, pw, name))); }} className="space-y-3">
           <Seg value={mode} onChange={setMode} options={[{ value: 'in', label: t('auth.signIn') }, { value: 'up', label: t('auth.signUp') }]} />

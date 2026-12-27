@@ -31,6 +31,10 @@ describe('account access', () => {
     fireEvent.submit(screen.getByLabelText('E-mailadres').closest('form')!);
     await waitFor(() => expect(auth.signUp).toHaveBeenCalledWith('geo@example.com', 'atlas123', 'Atlas'));
   });
+  it('links to the privacy policy before you sign up', () => {
+    render(<Account />);
+    expect(screen.getByRole('link', { name: 'Privacybeleid' })).toHaveAttribute('href', 'https://geoatlas-game.web.app/privacy.html');
+  });
   it('starts Google login', async () => {
     render(<Account />);
     fireEvent.click(screen.getByText('Doorgaan met Google'));
