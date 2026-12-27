@@ -30,6 +30,8 @@ const mock = vi.hoisted(() => ({
   send: vi.fn().mockResolvedValue(undefined),
   accept: vi.fn().mockResolvedValue(undefined),
   remove: vi.fn().mockResolvedValue(undefined),
+  search: vi.fn(),
+  findable: vi.fn().mockResolvedValue(undefined),
   challenges: [] as unknown[],
   deleteChallenge: vi.fn().mockResolvedValue(undefined),
 }));
@@ -49,6 +51,9 @@ vi.mock('@/state/social', () => ({
   acceptFriendRequest: mock.accept,
   removeFriendship: mock.remove,
   publishSocialStats: vi.fn().mockResolvedValue(undefined),
+  searchPlayers: mock.search,
+  isFindable: async () => true,
+  setFindable: mock.findable,
   stopSharing: vi.fn().mockResolvedValue(undefined),
   watchChallenges: (_uid: string, cb: (l: unknown[]) => void) => { cb(mock.challenges); return () => {}; },
   deleteChallenge: mock.deleteChallenge,
@@ -138,6 +143,34 @@ describe('friends page', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Verzoek sturen' }));
     await waitFor(() => expect(mock.send).toHaveBeenCalledWith('GA-bob'));
+  });
+  it('finds players by name and sends a request without a code', async () => {
+    mock.requests = [{ id: 'me~sam1', from: 'me', to: 'sam1', status: 'pending' }];
+    mock.search.mockResolvedValue([{ uid: 'sam1', name: 'Sam' }, { uid: 'uid-of-sammie', name: 'Sammie' }]);
+    mount();
+    const field = screen.getByLabelText('Zoek vrienden op spelersnaam');
+    fireEvent.change(field, { target: { value: 's' } });
+    fireEvent.change(field, { target: { value: 'Sám' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Toevoegen: Sammie' }));
+    await waitFor(() => expect(mock.send).toHaveBeenCalledWith('GA-uid-of-sammie'));
+    expect(mock.search.mock.calls).toEqual([['sam']]);
+    expect(screen.getByText('Verzoek staat open')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Toevoegen: Sam' })).toBeNull();
+  });
+  it('says so when nobody is found, or when searching fails', async () => {
+    mock.search.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('permission-denied'));
+    mount();
+    const field = screen.getByLabelText('Zoek vrienden op spelersnaam');
+    fireEvent.change(field, { target: { value: 'xyz' } });
+    expect(await screen.findByText(/Geen speler gevonden/)).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: 'xyzz' } });
+    expect(await screen.findByText(/Zoeken lukt nu niet/)).toBeInTheDocument();
+  });
+  it('lets you stop being findable by name', async () => {
+    mount();
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Anderen kunnen mij op naam vinden/ }));
+    await waitFor(() => expect(mock.findable).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Anderen kunnen mij op naam vinden/ })).not.toBeChecked());
   });
   it('shows accepted friends and requires confirmation before removal', async () => {
     mock.requests = [

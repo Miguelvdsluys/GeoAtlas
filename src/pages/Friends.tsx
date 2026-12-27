@@ -45,6 +45,7 @@ import { Avatar } from '@/components/profile/Look';
 import { ProfileStrip } from '@/components/profile/Profile';
 import { TournamentBracket } from '@/components/Tournament';
 import { resolveLook, type Look } from '@/lib/cosmetics';
+import { FindPlayers, FindableSwitch } from '@/components/FindPlayers';
 import { ChallengeList } from '@/components/challenge/ChallengeList';
 
 export default function Friends() {
@@ -301,6 +302,13 @@ export default function Friends() {
             </button>
           </div>
         </div>
+        <FindPlayers
+          key={user.uid}
+          busy={busy}
+          statusOf={(uid) => requests.find((r) => other(r) === uid)?.status}
+          onAdd={(uid) => void run(() => sendFriendRequest(friendCode(uid)), t('friends.sent'))}
+        />
+        <FindableSwitch key={`${user.uid}-switch`} />
         <label className="block">
           <span className="label">{t('friends.code')}</span>
           <div className="mt-2 flex gap-2">

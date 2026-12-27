@@ -2,7 +2,7 @@
 
 ## Gebruik
 
-Open **Meer → Vrienden** (of Vrienden in de zijbalk), log in en kies een spelersnaam. Delen is opt-in. Deel je vriendencode met een vriend; de ontvanger moet een verzoek accepteren voordat jullie statistieken kunnen bekijken.
+Open **Meer → Vrienden** (of Vrienden in de zijbalk), log in en kies een spelersnaam. Delen is opt-in. Zoek een vriend op (het begin van) de spelersnaam, of deel je vriendencode; de ontvanger moet een verzoek accepteren voordat jullie statistieken kunnen bekijken.
 
 De ranglijst toont totale XP, week-XP (vanaf maandag) of de score van de dagelijkse uitdaging. Gelijke scores delen dezelfde plaats. Een niet-gespeelde daguitdaging telt niet als 0%. De dagelijkse uitdaging gebruikt voor iedereen dezelfde datumseed. Een gezamenlijk weekdoel telt 500 XP per deelnemer. Statistieken worden na succesvolle voortgangssynchronisatie bijgewerkt; met **Bijwerken** kun je direct publiceren.
 
@@ -11,7 +11,8 @@ Scores zijn door spelers gerapporteerd; er is geen server die quizresultaten con
 ## Privacy en gegevens
 
 - `users/{uid}`: volledige voortgang en instellingen; alleen de eigenaar heeft toegang.
-- `socialProfiles/{uid}`: zelfgekozen naam, deelstatus en wijzigingsdatum. Alleen een exacte vriendencode kan een ingelogde gebruiker een profiel laten vinden; profielen kunnen niet als lijst opgehaald worden. E-mailadressen worden hier niet opgeslagen.
+- `socialProfiles/{uid}`: zelfgekozen naam, deelstatus en wijzigingsdatum. Een profiel is alleen met een exacte vriendencode op te halen, niet als lijst. E-mailadressen worden hier niet opgeslagen.
+- `playerNames/{uid}`: de zoeklijst: spelersnaam en dezelfde naam zonder hoofdletters en accenten. Doorzoekbaar voor ingelogde spelers die zelf delen, hooguit 20 resultaten per keer. De app zet je erin als delen aanstaat; wie dat uitzet (**Anderen kunnen mij op naam vinden**) staat er niet in; die keuze staat in `playerNames/{uid}/private/hidden`, alleen leesbaar voor diegene zelf. Delen stoppen of het account verwijderen haalt de naam weg.
 - `socialProfiles/{uid}/stats/current`: alleen samengevatte XP, scores, streak, aantallen antwoorden, quizzen en badges. Alleen eigenaar en geaccepteerde actieve vrienden kunnen lezen.
 - `friendships/{sender}~{recipient}`: verzoek en status. Alleen betrokken gebruikers kunnen lezen. Alleen de ontvanger kan accepteren. Beide gebruikers kunnen een verzoek of vriendschap verwijderen.
 
