@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end live-update test on an Android emulator (run by the live-update-e2e job in .github/workflows/android-app.yml).
 # Installs app version 1000, which must download bundle 1001 from the e2e test release by itself,
-# switch to it on the next start and keep using it (no rollback).
+# switch to it while it is in the background (nobody taps anything) and keep using it on later starts (no rollback).
 set -euo pipefail
 PKG=com.geoatlas.game
 APK=android/app/build/outputs/apk/debug/app-debug.apk
@@ -24,11 +24,13 @@ wait_for "running version 1000" 60 || { echo "FAIL: app 1000 did not start"; adb
 wait_for "live update ready b1001" 120 || { echo "FAIL: update not downloaded"; adb logcat -d | grep -i "GeoAtlas\|LiveUpdate\|Capacitor" | tail -80; exit 1; }
 adb logcat -d | grep "\[GeoAtlas\]"
 
-step "2. Restart: the app must now run version 1001"
-adb shell am force-stop "$PKG"
-start_app
+step "2. Put the app away: it must switch to version 1001 by itself"
+adb logcat -c
+adb shell input keyevent KEYCODE_HOME
 wait_for "running version 1001" 60 || { echo "FAIL: update not applied"; adb logcat -d | grep -i "GeoAtlas\|LiveUpdate\|Capacitor" | tail -80; exit 1; }
 adb logcat -d | grep "\[GeoAtlas\]"
+
+adb shell am start -n "$PKG/.MainActivity" >/dev/null
 
 step "3. Wait past the rollback timeout and restart again: still 1001"
 sleep 15
