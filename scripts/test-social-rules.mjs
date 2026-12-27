@@ -12,6 +12,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   query,
   serverTimestamp,
   setDoc,
@@ -400,4 +401,27 @@ test('friend challenges: only to accepted friends; only the receiver adds a scor
   await assertFails(updateDoc(doc(b, 'challenges', 'c1'), { ...answer, toScore: 100 })); // only once
   await assertFails(deleteDoc(doc(e, 'challenges', 'c1')));
   await assertSucceeds(deleteDoc(doc(a, 'challenges', 'c1')));
+});
+
+test('player names: owner lists the profile name or hides; only participants search, a few at a time', async () => {
+  await seed();
+  const entry = (uid, as = uid) => doc(db(as), 'playerNames', uid);
+  const listed = (name) => ({ name, key: name.toLowerCase(), updatedAt: serverTimestamp() });
+  const search = (uid, max = 20) => getDocs(query(collection(db(uid), 'playerNames'), where('key', '>=', 'al'), where('key', '<=', 'al\uf8ff'), limit(max)));
+  await assertSucceeds(setDoc(entry('alice'), listed('alice')));
+  await assertFails(setDoc(entry('alice'), listed('Someone else')));
+  await assertFails(setDoc(entry('alice'), { ...listed('alice'), email: 'private@example.com' }));
+  await assertFails(setDoc(entry('alice', 'eve'), listed('alice')));
+  await assertFails(deleteDoc(entry('alice', 'eve')));
+  if ((await assertSucceeds(search('bob'))).size !== 1) throw new Error('alice should be found');
+  await assertFails(search('bob', 21));
+  await assertFails(getDocs(collection(db('bob'), 'playerNames')));
+  await assertFails(search('stranger'));
+  await assertFails(getDocs(query(collection(env.unauthenticatedContext().firestore(), 'playerNames'), limit(5))));
+  await assertFails(setDoc(entry('alice'), { hidden: true, name: 'alice', updatedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(entry('alice'), { hidden: true, updatedAt: serverTimestamp() }));
+  if ((await search('bob')).size) throw new Error('hidden players must not be found');
+  await assertSucceeds(updateDoc(doc(db('alice'), 'socialProfiles', 'alice'), { active: false, updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(entry('alice'), listed('alice')));
+  await assertSucceeds(deleteDoc(entry('alice')));
 });

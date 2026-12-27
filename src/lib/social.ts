@@ -76,6 +76,15 @@ export interface Friendship {
   status: 'pending' | 'accepted';
 }
 export type Ranking = 'xp' | 'weekXp' | 'dailyScore';
+/** Shortest name search, and the most results of one search (the Firestore rules allow no more). */
+export const NAME_SEARCH_MIN = 2;
+export const NAME_SEARCH_LIMIT = 20;
+/** A player name as it is searched: without capitals, accents or double spaces. */
+export function nameKey(name: string): string {
+  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+/** Names are not unique: the last characters of the friend code tell players with the same name apart. */
+export const codeTail = (uid: string) => uid.slice(-4);
 export const friendCode = (uid: string) => `GA-${uid}`;
 export function parseFriendCode(code: string): string {
   const uid = code.trim().replace(/^GA-/, '');

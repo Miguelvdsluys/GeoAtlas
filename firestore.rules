@@ -24,7 +24,7 @@ service cloud.firestore {
       return exists(path) && get(path).data.status == 'accepted';
     }
     match /socialProfiles/{uid} {
-      // Exact friend-code lookups only; no directory of users or email addresses.
+      // Exact friend-code lookups only; searching by name goes through playerNames.
       allow get: if signedIn();
       allow list: if false;
       allow create, update: if signedIn() && request.auth.uid == uid
@@ -123,6 +123,20 @@ service cloud.firestore {
             && d.updatedAt == request.time;
         }
       }
+    }
+    // Player names that others can search, only while sharing is on. Someone who doesn't want to be found has a hidden
+    // entry without a name. Only for players who take part themselves, a few results at a time.
+    match /playerNames/{uid} {
+      function sharedProfile() { return getAfter(/databases/$(database)/documents/socialProfiles/$(uid)).data; }
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if signedIn() && active(request.auth.uid) && request.query.limit <= 20;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.updatedAt == request.time
+        && ((request.resource.data.keys().hasOnly(['hidden', 'updatedAt']) && request.resource.data.hidden == true)
+          || (request.resource.data.keys().hasOnly(['name', 'key', 'updatedAt'])
+            && request.resource.data.key is string && request.resource.data.key.size() <= 80
+            && sharedProfile().active == true && request.resource.data.name == sharedProfile().name));
+      allow delete: if signedIn() && request.auth.uid == uid;
     }
     // Invitations to a live match, sent to an accepted friend. One per room and friend; the receiver or sender deletes it.
     match /invites/{id} {

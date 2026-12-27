@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyProgress } from '@/state/progress';
 import {
   friendCode,
+  nameKey,
   parseFriendCode,
   rankFriends,
   rankingValue,
@@ -84,5 +85,11 @@ describe('social statistics and ranks', () => {
     expect(parseFriendCode(` ${friendCode('AbC_123')} `)).toBe('AbC_123');
     expect(() => parseFriendCode('GA-alice/bob')).toThrow('invalid-code');
     expect(() => parseFriendCode('')).toThrow('invalid-code');
+  });
+});
+describe('searching by name', () => {
+  it('ignores capitals, accents and extra spaces', () => {
+    expect(nameKey('  Zoë   de Vries ')).toBe('zoe de vries');
+    expect(nameKey('MIGUEL')).toBe(nameKey('miguel'));
   });
 });
