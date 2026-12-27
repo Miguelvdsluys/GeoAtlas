@@ -4,9 +4,9 @@ import * as d3gp from 'd3-geo-projection';
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import { select } from 'd3-selection';
 import 'd3-transition';
-import type { Feature, Geometry } from 'geojson';
+import type { Feature, Geometry, MultiPolygon, Polygon } from 'geojson';
 import { useAtlas, useClimate, usePhysical } from '@/data/atlas';
-import type { AtlasData, PhysFeature } from '@/data/types';
+import type { AtlasData, CountryShape, PhysFeature } from '@/data/types';
 import { useProgress } from '@/state/progress';
 import { useReducedMotion, type ProjectionId } from '@/state/settings';
 import { countryMastery } from '@/lib/srs';
@@ -159,6 +159,27 @@ export function buildProjection(id: ProjectionId, w: number, h: number): GeoProj
     p.fitExtent([[6, 6], [w - 6, h - 6]], { type: 'Sphere' });
   }
   return p;
+}
+
+type Box = [[number, number], [number, number]];
+/**
+ * The box to frame a country in. Fiji and Russia run across the 180° line, so the flat map cuts them in two and draws
+ * a part on the far side. Framing both parts would show the whole world, so only the side of the largest part counts.
+ */
+export function focusBounds(shape: CountryShape, projection: GeoProjection): Box {
+  const planar = geoPath();
+  const g = (geoProject(focusGeometry(shape), projection) as Feature<Polygon | MultiPolygon>).geometry;
+  const parts = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map((coordinates) => {
+    const part = { type: 'Polygon' as const, coordinates };
+    return { area: planar.area(part), box: planar.bounds(part) as Box };
+  }).sort((p, q) => q.area - p.area);
+  const middle = ([[a], [c]]: Box) => (a + c) / 2;
+  const [[left], [right]] = geoPath(projection).bounds({ type: 'Sphere' });
+  const near = parts.filter((p) => Math.abs(middle(p.box) - middle(parts[0].box)) < (right - left) / 2).map((p) => p.box);
+  return [
+    [Math.min(...near.map((r) => r[0][0])), Math.min(...near.map((r) => r[0][1]))],
+    [Math.max(...near.map((r) => r[1][0])), Math.max(...near.map((r) => r[1][1]))],
+  ];
 }
 
 const CountryLayer = memo(function CountryLayer({
@@ -382,16 +403,16 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
   }, [w, h, dur, focusMaxZoom, baseTransform]);
 
   const flyTo = useCallback((ids: string[] | null, opts: FlyOpts = {}) => {
-    if (!path) return;
+    if (!projection) return;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const id of ids ?? []) {
       const s = atlas.shapeById.get(id);
       if (!s) continue;
-      const [[a, b], [c, d]] = path.bounds(focusGeometry(s));
+      const [[a, b], [c, d]] = focusBounds(s, projection);
       x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d);
     }
     fitBox(x0, y0, x1, y1, opts);
-  }, [atlas, path, fitBox]);
+  }, [atlas, projection, fitBox]);
 
   /** Frame a set of [lng, lat] points (e.g. a pinpoint guess and the answer). */
   const flyToPoints = useCallback((pts: [number, number][], opts: FlyOpts = {}) => {
