@@ -11,8 +11,8 @@ export default defineConfig(({ mode }) => ({
     // registration module still resolves so src/lib/pwa.ts builds in both modes).
     VitePWA({
       disable: mode === 'app',
-      registerType: 'autoUpdate',
-      // Registered from src/lib/pwa.ts, which also reloads into a new version and checks for updates.
+      // Registered from src/lib/pwa.ts, which checks for updates and decides when to reload into a new version.
+      registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['favicon.png', 'icons/*.png'],
       manifest: {
@@ -32,6 +32,9 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The privacy policy always comes from the website itself, never from an older stored copy.
+        globIgnores: ['**/node_modules/**/*', 'privacy.html'],
+        navigateFallbackDenylist: [/^\/privacy(\.html)?$/],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
           { urlPattern: /\/photos\/.*\.jpg$/, handler: 'CacheFirst', options: { cacheName: 'photos', expiration: { maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 60 } } },
