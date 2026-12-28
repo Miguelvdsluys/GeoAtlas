@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords, Share2, MapPin } from 'lucide-react';
 import { resultText, shareText } from '@/lib/share';
@@ -42,10 +42,12 @@ const ChallengePicker = lazy(() => import('@/components/challenge/ChallengePicke
 const ChallengeResult = lazy(() => import('@/components/challenge/ChallengeResult'));
 const INFINITE = new Set(['survival', 'marathon', 'time-attack']);
 
-export interface QuizSummary { correct: number; total: number; accuracy: number; xp: number; points: number; newRecord: boolean }
+export interface QuizSummary { correct: number; total: number; accuracy: number; xp: number; points: number; newRecord: boolean; /** answering time, without reading the feedback */ ms: number }
 
-export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded = false }: {
+export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded = false, outcome }: {
   cfg: QuizConfig; onExit: () => void; onRestart?: (cfg: QuizConfig) => void; onFinished?: (s: QuizSummary) => void; embedded?: boolean;
+  /** What this quiz meant for the game it belongs to, shown on the results. */
+  outcome?: ReactNode;
 }) {
   // a quiz left halfway earlier continues where it stopped (lib/quiz/resume)
   const rKey = useMemo(() => resumeKey(given), [given]);
@@ -197,7 +199,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     let level: LevelOutcome | undefined;
     if (n > 0) {
       res = st.finishQuiz({
-        id: `${startTs}-${Math.random().toString(36).slice(2, 7)}`, mode: cfg.daily ? 'daily' : cfg.boss ? 'boss' : cfg.mode, region: cfg.region, difficulty: cfg.difficulty, gameMode: cfg.gameMode,
+        id: `${startTs}-${Math.random().toString(36).slice(2, 7)}`, mode: cfg.daily ? 'daily' : cfg.boss ? 'boss' : cfg.conquest ? 'conquest' : cfg.mode, region: cfg.region, difficulty: cfg.difficulty, gameMode: cfg.gameMode,
         ts: Date.now(), day: dayKey(), questions: n, correct, score: accuracy, points, xp: xpAnswers + bonus, durationMs: Date.now() - startTs,
         mistakes: list.filter((d) => !d.r.correct).slice(0, 15).map((d) => ({ key: d.q.items[0], prompt: d.q.title, given: d.r.given, expected: d.r.expected })), daily: !!cfg.daily,
       });
@@ -237,7 +239,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     const unlocked = checkAchievements(atlas);
     sfx.finish();
     setSummary({ xp: xpAnswers, bonus, newRecord: res.newRecord, prev: res.previous, unlocked, level, boss: bossResult });
-    onFinished?.({ correct, total: n, accuracy, xp: xpAnswers + bonus, points, newRecord: res.newRecord });
+    onFinished?.({ correct, total: n, accuracy, xp: xpAnswers + bonus, points, newRecord: res.newRecord, ms: list.reduce((a, d) => a + d.r.ms, 0) });
   }, [finished, cfg, given, startTs, bestStreak, atlas, onFinished, t, boss, bossHp, lives, rKey]);
 
   useEffect(() => { if (offline && done.length && !finished) finish(done); }, [offline, done, finished, finish]);
@@ -340,7 +342,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
   }
   // playing again gets new questions: drop the seed that was only made for challenges
   const restart = onRestart && ((c: QuizConfig) => onRestart(c.seed?.startsWith('c:') ? { ...c, seed: undefined, challenge: undefined } : c));
-  if (finished && summary) return <Results cfg={cfg} done={done} summary={summary} bestStreak={bestStreak} onExit={onExit} onRestart={restart} embedded={embedded} ghost={ghost} />;
+  if (finished && summary) return <Results cfg={cfg} done={done} summary={summary} bestStreak={bestStreak} onExit={onExit} onRestart={restart} embedded={embedded} ghost={ghost} outcome={outcome} />;
   if (!current) return <div className="grid min-h-[50vh] place-items-center"><Spinner /></div>;
 
   const n = done.length + (answer ? 0 : 1);
@@ -432,9 +434,9 @@ const PLAIN_QUIZ: Partial<QuizConfig> = { level: undefined, boss: undefined, jou
 
 interface Summary { xp: number; bonus: number; newRecord: boolean; prev: number | null; unlocked: string[]; level?: LevelOutcome; boss?: BossResult }
 
-function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, ghost }: {
+function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, ghost, outcome }: {
   cfg: QuizConfig; done: Done[]; summary: Summary; bestStreak: number;
-  onExit: () => void; onRestart?: (c: QuizConfig) => void; embedded: boolean; ghost: ReturnType<typeof useGhost>;
+  onExit: () => void; onRestart?: (c: QuizConfig) => void; embedded: boolean; ghost: ReturnType<typeof useGhost>; outcome?: ReactNode;
 }) {
   const tx = useT();
   const { t } = tx;
@@ -453,7 +455,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
   const [challenging, setChallenging] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
   const share = async () => {
-    const title = `${cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}${cfg.daily ? `${t('nav.daily')} ${cfg.daily}` : t(`mode.${cfg.mode}.name` as never)}${cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}`;
+    const title = `${cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}${cfg.daily ? `${t('nav.daily')} ${cfg.daily}` : cfg.conquest ? t('conquest.title') : t(`mode.${cfg.mode}.name` as never)}${cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}`;
     const stars = summary.level ? '⭐'.repeat(summary.level.stars) || undefined : undefined;
     setShared(await shareText(resultText({ title, scores: done.filter((d) => !(d.q.kind === 'map-point' && d.q.dagprik)).map((d) => d.r.score), correct, total: n, accuracy: acc, extra: stars, footer: pins.length ? dagprikLine(pins, t('dagprik.title')) : undefined })));
   };
@@ -468,7 +470,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
               <div><div className="font-display text-3xl font-semibold"><AnimatedNumber value={acc * 100} format={(v) => `${Math.round(v)}%`} /></div><div className="text-[10px] font-bold uppercase tracking-widest text-white/60">{t('quiz.accuracy')}</div></div>
             </Ring>
             <div className="flex-1 text-center sm:text-left">
-              <div className="label text-white/60">{cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}{cfg.daily ? t('nav.daily') : cfg.boss ? t(`boss.${cfg.boss}` as never) : t(`mode.${cfg.mode}.name` as never)}{cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}</div>
+              <div className="label text-white/60">{cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}{cfg.daily ? t('nav.daily') : cfg.boss ? t(`boss.${cfg.boss}` as never) : cfg.conquest ? t('conquest.title') : t(`mode.${cfg.mode}.name` as never)}{cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}</div>
               <h2 className="h-display mt-1 text-3xl">{t(`result.${grade}` as never)}</h2>
               {summary.newRecord && <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sand/20 px-3 py-1 text-sm font-bold text-sand"><Trophy className="h-4 w-4" />{t('quiz.newRecord')}</div>}
             </div>
@@ -486,6 +488,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
             [t('quiz.duration'), (() => { const sec = Math.round(done.reduce((a, d) => a + d.r.ms, 0) / 1000); return sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} min`; })()],
           ].map(([k, v]) => <div key={k} className="p-4 text-center"><div className="label">{k}</div><div className="mt-1 font-display text-2xl font-semibold">{v}</div></div>)}
         </div>
+        {outcome && <div className="border-b border-line p-5">{outcome}</div>}
         {ghost && <GhostOutcome ghost={ghost} mine={done.map((d) => ({ ok: d.r.correct, at: d.at ?? 0 }))} onRace={onRestart ? () => onRestart(cfg) : undefined} />}
         {summary.level && cfg.level && <LevelOutcomePanel id={cfg.level} outcome={summary.level} onPlay={onRestart} />}
         {pins.length > 0 && <DagprikScore points={pins} className="border-b border-line p-5" />}

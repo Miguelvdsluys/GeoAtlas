@@ -843,6 +843,54 @@ export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
   landscape, physical, border, mystery, ranking, trivia, culture, skylines,
 };
 
+/**
+ * Questions about one country for "Verover de wereld" (lib/conquest). The player knows which country it is, so only
+ * questions that name the country and ask something about it: never "which country is this?".
+ */
+const LAND_TOPICS: { id: string; mode: QuizModeId; variants: string[] }[] = [
+  { id: 'capital', mode: 'capitals', variants: ['capital-of', 'click'] },
+  { id: 'flag', mode: 'flags', variants: ['country-to-flag'] },
+  { id: 'neighbors', mode: 'neighbors', variants: ['default'] },
+  { id: 'highest', mode: 'physical', variants: ['highest'] },
+  { id: 'climate', mode: 'physical', variants: ['climate'] },
+  { id: 'city', mode: 'trivia', variants: ['largest-city'] },
+  { id: 'currency', mode: 'trivia', variants: ['currency'] },
+  { id: 'language', mode: 'trivia', variants: ['language'] },
+  { id: 'year', mode: 'trivia', variants: ['independence', 'eu', 'euro'] },
+  { id: 'population', mode: 'higher-lower', variants: ['population'] },
+  { id: 'area', mode: 'higher-lower', variants: ['area'] },
+];
+function landQuestion(ctx: GenContext): Question | null {
+  const { atlas, rng, used } = ctx;
+  const land = atlas.byId.get(ctx.cfg.focusIds?.[0] ?? '');
+  if (!land) return null;
+  const free = (id: string) => !used.has(`land:${id}`);
+  const ask = (topic: (typeof LAND_TOPICS)[number]): Question | null => {
+    used.add(`land:${topic.id}`);
+    for (const variant of shuffle(topic.variants, rng)) {
+      const c = { ...ctx, cfg: { ...ctx.cfg, mode: topic.mode, variant } };
+      let q: Question | null = null;
+      if (topic.mode === 'higher-lower') {
+        // against a random other country, until the difference is big enough to be fair
+        for (const other of sample(atlas.playable.filter((x) => x.id !== land.id), 12, rng)) if ((q = GENERATORS[topic.mode]!(c, [land, other]))) break;
+      } else q = GENERATORS[topic.mode]!(c, [land]);
+      // the flag above another question would give away the flag question
+      if (q) return q.kind === 'choice' && q.prompt.type === 'flag' ? { ...q, prompt: { type: 'text' } } : q;
+    }
+    return null;
+  };
+  // two-answer questions only when there is little else to ask about this country
+  const open = shuffle(LAND_TOPICS.filter((x) => free(x.id)), rng).sort((a, b) => Number(a.mode === 'higher-lower') - Number(b.mode === 'higher-lower'));
+  for (let topic of open) {
+    if (!free(topic.id)) continue;
+    // the explanation of the largest city names the capital too, so the capital is asked first
+    if (topic.id === 'city' && free('capital')) topic = LAND_TOPICS[0];
+    const q = ask(topic);
+    if (q) return q;
+  }
+  return null;
+}
+
 /** Generate the next question for a quiz; returns null when nothing more can be produced. */
 export function nextQuestion(ctx: GenContext): Question | null {
   // the daily challenge ends with the Dagprik: five pins, the same for everyone
@@ -852,6 +900,7 @@ export function nextQuestion(ctx: GenContext): Question | null {
   }
   const pool = quizPool(ctx.atlas, ctx.cfg, ctx.items, ctx.mistakes);
   if (!pool.length) return null;
+  if (ctx.cfg.conquest) return landQuestion(ctx);
   let mode = ctx.cfg.mode;
   let cfg = ctx.cfg;
   // Repeating mistakes or due items asks the very same subject again (the capital of Peru, not something else about

@@ -37,6 +37,7 @@ export function resumeKey(cfg: QuizConfig): string | null {
   if (cfg.daily) return `daily:${cfg.daily}`;
   if (cfg.challenge) return `challenge:${cfg.challenge}`;
   if (cfg.level) return `level:${cfg.level}`;
+  if (cfg.conquest) return `conquest:${cfg.conquest}`;
   if (cfg.boss) return `boss:${cfg.boss}`;
   if (cfg.journey) return `journey:${cfg.journey}`;
   // any other quiz: the same settings (without the per-run seed)
