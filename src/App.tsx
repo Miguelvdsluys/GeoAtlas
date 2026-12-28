@@ -36,6 +36,7 @@ const Travels = lazy(() => import('@/pages/Travels'));
 const Hop = lazy(() => import('@/pages/Hop'));
 const FlagDraw = lazy(() => import('@/pages/FlagDraw'));
 const Lines = lazy(() => import('@/pages/Lines'));
+const WorldTrip = lazy(() => import('@/pages/WorldTrip'));
 const GhostRace = lazy(() => import('@/pages/GhostRace'));
 const Clock = lazy(() => import('@/pages/Clock'));
 const Antipode = lazy(() => import('@/pages/Antipode'));
@@ -177,6 +178,7 @@ export default function App() {
               <Route path="/hop" element={<Hop />} />
               <Route path="/flag-draw" element={<FlagDraw />} />
               <Route path="/lines" element={<Lines />} />
+              <Route path="/world-trip" element={<WorldTrip />} />
               <Route path="/ghost" element={<GhostRace />} />
               <Route path="/clock" element={<Clock />} />
               <Route path="/antipode" element={<Antipode />} />
