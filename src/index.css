@@ -302,6 +302,7 @@ html.native input, html.native textarea { -webkit-user-select: text; user-select
   .quiz-question[data-kind='border'] .quiz-map { height: 34dvh; min-height: 140px; }
   /* a pinpoint question is only the map: use the room (the confirm button lies on top of it) */
   .quiz-question[data-kind='map-point'] .quiz-map { height: clamp(220px, 60dvh, 640px); min-height: 140px; }
+  .quiz-question[data-kind='map-point'] .quiz-map.dagprik-answered { height: clamp(150px, 34dvh, 420px); }
   .quiz-question[data-kind='mystery'] > div { gap: 12px; }
   .quiz-question[data-kind='mystery'] ol { max-height: 38dvh; overflow-y: auto; overscroll-behavior: contain; }
   .quiz-question[data-kind='mystery'] ol li { padding: 6px 8px; gap: 6px; }
@@ -366,3 +367,8 @@ html.native input, html.native textarea { -webkit-user-select: text; user-select
 .puzzle-miss { animation: puzzle-miss 1.2s ease-out forwards; }
 [data-motion='reduce'] .puzzle-snap { animation-duration: 0.01s; }
 [data-motion='reduce'] .puzzle-hint { animation: none; opacity: 0.7; }
+
+/* Dagprik: after the answer the map makes room for the story below it */
+@media (min-width: 640px) {
+  .quiz-question .quiz-map.dagprik-answered { height: 40vh; min-height: 220px; }
+}

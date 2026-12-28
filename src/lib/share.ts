@@ -21,8 +21,9 @@ export function scoreGrid(scores: number[]): string {
   return rows.join('\n');
 }
 
-export function resultText(o: { title: string; scores: number[]; correct: number; total: number; accuracy: number; extra?: string }): string {
+export function resultText(o: { title: string; scores: number[]; correct: number; total: number; accuracy: number; extra?: string; footer?: string }): string {
   const lines = [`🌍 GeoAtlas · ${o.title}`, `${o.correct}/${o.total} · ${Math.round(o.accuracy * 100)}%${o.extra ? ` · ${o.extra}` : ''}`];
   if (o.scores.length && o.scores.length <= 50) lines.push(scoreGrid(o.scores));
+  if (o.footer) lines.push(o.footer);
   return lines.join('\n');
 }

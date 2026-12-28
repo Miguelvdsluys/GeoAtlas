@@ -279,13 +279,17 @@ export const en: Dict = {
 
   'img.unavailable': 'Image unavailable (offline?)', 'img.credit': 'Photo: Wikimedia Commons',
 
+  'dagprik.title': 'Daily pins',
+  'dagprik.round': 'Daily pin {n} of {total} · up to {max} points',
+  'dagprik.points': '{n} of {max} points',
+  'dagprik.intro': 'After the questions come the daily pins: pin five places on the map. They get harder and are worth more as you go.',
   'daily.title': 'Daily challenge', 'daily.subtitle': 'A new set of questions every day – the same for everyone. Keep your streak for bonus XP and achievements.',
   'daily.completed': 'Challenge completed', 'daily.score': '{correct}/{total} correct · {pct}% · +{xp} XP', 'daily.continue': 'Continue ({n}/{total})', 'daily.start': 'Start the challenge', 'daily.bonus': '+{n} bonus XP today',
   'daily.streak': 'Challenge streak', 'daily.streakHelp': 'Consecutive days with a completed challenge.', 'daily.total': 'Completed', 'daily.totalHelp': 'Daily challenges in total.', 'daily.avg': 'Average score',
   'daily.monthDone': '{n} completed', 'daily.pickDay': 'Tap a day to see your score and your friends\' scores.', 'daily.notPlayed': 'You did not play this day.', 'dailyTheme.mixed': 'Mixed world tour', 'dailyTheme.mixed.desc': 'From flags to rivers: a tour of every topic.',
   'dailyTheme.mystery': 'Mystery countries', 'dailyTheme.mystery.desc': 'Unravel three mystery countries with as few clues as possible.',
   'dailyTheme.pinpoint': 'Pinpoint expedition', 'dailyTheme.pinpoint.desc': 'Six places on the world map – how close can you get?',
-  'dailyTheme.flags': 'Flag challenge', 'dailyTheme.flags.desc': 'Ten flags, from familiar to exotic.', 'dailyTheme.capitals': 'Capital series', 'dailyTheme.capitals.desc': 'Ten capitals in every variant.',
+  'dailyTheme.flags': 'Flag challenge', 'dailyTheme.flags.desc': 'Flags, from familiar to exotic.', 'dailyTheme.capitals': 'Capital series', 'dailyTheme.capitals.desc': 'Capitals in every variant.',
   'dailyTheme.combo': 'Combination challenge', 'dailyTheme.combo.desc': 'Silhouettes, neighbours, ranking and a border route.',
 
   'learn.title': 'Smart learning', 'learn.subtitle': 'An adaptive system with spaced repetition: hard questions return more often, mastered topics less and less.',

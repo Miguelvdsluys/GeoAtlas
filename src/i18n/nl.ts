@@ -282,13 +282,17 @@ export const nl = {
   'img.unavailable': 'Afbeelding niet beschikbaar (offline?)', 'img.credit': 'Foto: Wikimedia Commons',
 
   // daily
+  'dagprik.title': 'Dagprik',
+  'dagprik.round': 'Dagprik {n} van {total} · max. {max} punten',
+  'dagprik.points': '{n} van {max} punten',
+  'dagprik.intro': 'Na de vragen volgt de Dagprik: prik vijf plekken op de kaart. Ze worden steeds moeilijker en leveren steeds meer punten op.',
   'daily.title': 'Dagelijkse uitdaging', 'daily.subtitle': 'Elke dag een nieuwe, voor iedereen gelijke reeks vragen. Houd je streak vast voor extra XP en prestaties.',
   'daily.completed': 'Uitdaging voltooid', 'daily.score': '{correct}/{total} goed · {pct}% · +{xp} XP', 'daily.continue': 'Ga verder ({n}/{total})', 'daily.start': 'Start de uitdaging', 'daily.bonus': '+{n} bonus-XP vandaag',
   'daily.streak': 'Uitdagingsstreak', 'daily.streakHelp': 'Opeenvolgende dagen met een voltooide uitdaging.', 'daily.total': 'Voltooid', 'daily.totalHelp': 'Dagelijkse uitdagingen in totaal.', 'daily.avg': 'Gemiddelde score',
   'daily.monthDone': '{n} voltooid', 'daily.pickDay': 'Tik op een dag om je score en die van je vrienden te zien.', 'daily.notPlayed': 'Deze dag heb je niet gespeeld.', 'dailyTheme.mixed': 'Gemengde wereldtour', 'dailyTheme.mixed.desc': 'Van vlaggen tot rivieren: een rondgang langs alle onderwerpen.',
   'dailyTheme.mystery': 'Mysterieuze landen', 'dailyTheme.mystery.desc': 'Ontrafel drie mystery countries met zo min mogelijk aanwijzingen.',
   'dailyTheme.pinpoint': 'Pinpoint-expeditie', 'dailyTheme.pinpoint.desc': 'Zes plekken op de wereldkaart – hoe dicht kom jij erbij?',
-  'dailyTheme.flags': 'Vlaggenchallenge', 'dailyTheme.flags.desc': 'Tien vlaggen, van bekend tot exotisch.', 'dailyTheme.capitals': 'Hoofdstedenreeks', 'dailyTheme.capitals.desc': 'Tien hoofdsteden in alle varianten.',
+  'dailyTheme.flags': 'Vlaggenchallenge', 'dailyTheme.flags.desc': 'Vlaggen, van bekend tot exotisch.', 'dailyTheme.capitals': 'Hoofdstedenreeks', 'dailyTheme.capitals.desc': 'Hoofdsteden in alle varianten.',
   'dailyTheme.combo': 'Combinatie-uitdaging', 'dailyTheme.combo.desc': 'Silhouetten, buurlanden, rangschikken en een grensroute.',
 
   // learn
