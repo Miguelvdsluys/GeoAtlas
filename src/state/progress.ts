@@ -7,6 +7,8 @@ import type { Difficulty } from '@/lib/xp';
 import { mergeLevels, nextLevelResult, type LevelResult } from '@/lib/levels';
 import type { Look } from '@/lib/cosmetics';
 import { applyImport, mergeCities, mergeTravel, setTravel as withTravel, stripTravelDetails, type Travel, type TravelCities, type TravelImport, type TravelState } from '@/lib/travel';
+import { addMixup, mergeMixups, mixupsFromHistory, type MixupSkill, type Mixups } from '@/lib/mixups';
+import type { AtlasData } from '@/data/types';
 import { START_CLUES, mergeCases, type CaseProgress } from '@/lib/detective';
 
 export interface QuizMistake { key: string; prompt: string; given: string; expected: string }
@@ -32,8 +34,8 @@ export interface MatchResult { code: string; ts: number; mode: string; rank: num
 export interface DayActivity { xp: number; answers: number; correct: number; ms: number; quizzes: number; minutes: number }
 export interface RecordEntry { value: number; ts: number }
 export interface Goal { id: string; skill: 'cap' | 'flag' | 'loc' | 'shape'; region: string; createdDay: string; deadline: string; completedDay?: string }
-/** `ms` is how long the run took (shared with friends to break ties on the same score). */
-export interface DailyResult { score: number; correct: number; total: number; xp: number; ts: number; ms?: number }
+/** `ms` is how long the run took (shared with friends to break ties on the same score); `pins` the points per pin of the Dagprik. */
+export interface DailyResult { score: number; correct: number; total: number; xp: number; ts: number; ms?: number; pins?: number[] }
 export interface LearnSession { id: string; minutes: number; startedAt: number; elapsedMs: number; answered: number; correct: number; region: string }
 
 export interface ProgressData {
@@ -71,6 +73,8 @@ export interface ProgressData {
   cases?: Record<string, CaseProgress>;
   /** Guesses (country ids) in the daily border-hop puzzle, per day (lib/hop). */
   hops?: Record<string, string[]>;
+  /** Countries you mixed up, per pair (lib/mixups). Missing until the first one is counted: then the quiz history is used. */
+  mixups?: Mixups;
   session: LearnSession | null;
   counters: Record<string, number>;
   updatedAt: number;
@@ -115,6 +119,10 @@ export interface ProgressActions {
   caseClue: (week: string, stop: number, max: number) => void;
   /** A guess at a stop of the detective case; `xp` > 0 when it solved the stop. */
   caseGuess: (week: string, stop: number, id: string, xp: number) => void;
+  /** A wrong answer named another country: counts the pair. */
+  addMixup: (atlas: AtlasData, key: string, skill: MixupSkill) => void;
+  /** You passed a practice round with this pair. */
+  passMixup: (atlas: AtlasData, key: string) => void;
   addMinutes: (minutes: number) => void;
   clearMistake: (key: string) => void;
   replace: (data: ProgressData) => void;
@@ -128,7 +136,7 @@ export const emptyProgress = (): ProgressData => ({
 
 /** Optional parts that `replace` and `reset` must clear too (zustand merges state, so a missing key would survive,
  * and the next account on the device would see the previous one's travels). */
-const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, travelShare: undefined, cityShare: undefined, cases: undefined, hops: undefined, goalsRemoved: undefined };
+const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, travelShare: undefined, cityShare: undefined, cases: undefined, hops: undefined, mixups: undefined, goalsRemoved: undefined };
 
 const emptyDay = (): DayActivity => ({ xp: 0, answers: 0, correct: 0, ms: 0, quizzes: 0, minutes: 0 });
 
@@ -280,6 +288,12 @@ export const useProgress = create<ProgressData & ProgressActions>()(
         d.xp += xp;
         return { cases, xp: s.xp + xp, activity: { ...s.activity, [today]: d }, streak: touchStreak(s.streak, today), counters: { ...s.counters, 'detective:stops': (s.counters['detective:stops'] || 0) + 1 }, updatedAt: Date.now() };
       }),
+      addMixup: (atlas, key, skill) => set((s) => ({ mixups: addMixup(s.mixups ?? mixupsFromHistory(atlas, s.quizzes), key, skill, Date.now()), updatedAt: Date.now() })),
+      passMixup: (atlas, key) => set((s) => {
+        const all = s.mixups ?? mixupsFromHistory(atlas, s.quizzes);
+        // practising a well-known trap you never fell for leaves nothing to tick off
+        return all[key] ? { mixups: { ...all, [key]: { ...all[key], ok: Date.now() } }, updatedAt: Date.now() } : {};
+      }),
       addMinutes: (minutes) => set((s) => {
         const today = dayKey();
         const d = { ...(s.activity[today] || emptyDay()) };
@@ -300,11 +314,11 @@ export const useProgress = create<ProgressData & ProgressActions>()(
 
 export function progressSnapshot(): ProgressData {
   const s = useProgress.getState();
-  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, goalsRemoved, journey, levels, look, matches, puzzles, travel, cities, travelShare, cityShare, cases, hops, session, counters, updatedAt } = s;
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, goalsRemoved, journey, levels, look, matches, puzzles, travel, cities, travelShare, cityShare, cases, hops, mixups, session, counters, updatedAt } = s;
   return {
     version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(goalsRemoved?.length ? { goalsRemoved } : {}), ...(look ? { look } : {}),
     ...(matches?.length ? { matches } : {}), ...(puzzles && Object.keys(puzzles).length ? { puzzles } : {}),
-    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(travelShare ? { travelShare } : {}), ...(cityShare ? { cityShare } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), ...(hops && Object.keys(hops).length ? { hops } : {}), session, counters, updatedAt,
+    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(travelShare ? { travelShare } : {}), ...(cityShare ? { cityShare } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), ...(hops && Object.keys(hops).length ? { hops } : {}), ...(mixups ? { mixups } : {}), session, counters, updatedAt,
   };
 }
 
@@ -371,6 +385,7 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     ...(a.cityShare || b.cityShare ? { cityShare: (a.cityShare?.ts ?? 0) >= (b.cityShare?.ts ?? 0) ? a.cityShare : b.cityShare } : {}),
     ...(a.cases || b.cases ? { cases: mergeCases(a.cases, b.cases) } : {}),
     ...(a.hops || b.hops ? { hops: mergePuzzles(a.hops ?? {}, b.hops ?? {}) } : {}),
+    ...(a.mixups || b.mixups ? { mixups: mergeMixups(a.mixups, b.mixups) } : {}),
     // the most recently used side knows whether a learning session is still open; otherwise a finished one came back
     session: (a.updatedAt >= b.updatedAt ? a : b).session,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),

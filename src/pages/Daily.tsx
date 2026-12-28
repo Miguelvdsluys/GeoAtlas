@@ -14,6 +14,8 @@ import { Icon } from '@/components/Icon';
 import { MODE_META } from '@/lib/quiz/types';
 import { FriendsDaily } from '@/components/FriendsBoard';
 import { HotCold } from '@/components/HotCold';
+import { DagprikScore } from '@/components/quiz/DagprikScore';
+import { PINS, dagprikLine, hasDagprik } from '@/lib/dagprik';
 import { DetectiveCard } from '@/components/GamesRow';
 import { HopCard } from '@/pages/Hop';
 
@@ -63,7 +65,10 @@ export default function Daily() {
             <p className="mt-2 max-w-md text-white/65">{t(`dailyTheme.${theme.id}.desc` as never)}</p>
             <div className="mt-5 flex flex-wrap gap-1.5">
               {[...new Set(theme.modes)].map((mo) => { const n = theme.modes.filter((x) => x === mo).length; return <span key={mo} className="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold"><Icon name={MODE_META[mo as keyof typeof MODE_META].icon} size={13} />{n > 1 ? `${n}× ` : ''}{t(`mode.${mo}.name` as never)}</span>; })}
+              {hasDagprik(today) && <span className="flex items-center gap-1.5 rounded-full bg-accent/30 px-2.5 py-1 text-xs font-semibold"><Icon name="MapPin" size={13} />{PINS}× {t('dagprik.title')}</span>}
             </div>
+            {hasDagprik(today) && !result && <p className="mt-3 max-w-md text-sm text-white/65">{t('dagprik.intro')}</p>}
+            {result?.pins && <DagprikScore points={result.pins} className="mt-5 rounded-2xl bg-white/10 p-4" />}
             <div className="mt-6 flex flex-wrap items-center gap-4">
               {result ? (
                 <div className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3">
@@ -72,7 +77,7 @@ export default function Daily() {
                 </div>
               ) : null}
               {result ? (
-                <button className="btn-secondary border-white/20 bg-white/10 text-white" onClick={async () => setShared(await shareText(resultText({ title: `${t('nav.daily')} ${today}`, scores: [], correct: result.correct, total: result.total, accuracy: result.score, extra: cur > 1 ? `🔥 ${cur}` : undefined })))}>
+                <button className="btn-secondary border-white/20 bg-white/10 text-white" onClick={async () => setShared(await shareText(resultText({ title: `${t('nav.daily')} ${today}`, scores: [], correct: result.correct, total: result.total, accuracy: result.score, extra: cur > 1 ? `🔥 ${cur}` : undefined, footer: result.pins ? dagprikLine(result.pins, t('dagprik.title')) : undefined })))}>
                   <Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}
                 </button>
               ) : (
@@ -143,6 +148,7 @@ function DayDetail({ day }: { day: string }) {
       <div>
         <div className="label">{tx.date(day, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         <div className="h-display mt-1 text-lg">{t(`dailyTheme.${theme.id}` as never)}</div>
+        {r?.pins && <DagprikScore points={r.pins} className="mt-3" />}
         <p className="mt-2 text-sm">{r ? t('daily.score', { correct: r.correct, total: r.total, pct: Math.round(r.score * 100), xp: r.xp }) : t('daily.notPlayed')}</p>
       </div>
       <FriendsDaily day={day} title={day === today ? undefined : t('friendsBoard.dayTitle')} />

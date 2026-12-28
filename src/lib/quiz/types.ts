@@ -60,6 +60,8 @@ interface Base {
   hint?: string;
   explain?: string;
   focus?: string[]; // country ids the map should frame
+  /** How much this question counts in the score of the run (default 1), see runAccuracy in lib/quiz/grade. */
+  weight?: number;
 }
 
 export interface ChoiceQ extends Base {
@@ -88,6 +90,8 @@ export interface MapPointQ extends Base {
   target: { lng: number; lat: number; featureId?: string; name: string };
   tolerance: number; // km counted as fully correct
   pointScore: boolean; // pinpoint-style distance scoring
+  /** Dagprik, the pin round of the daily challenge (lib/dagprik): which pin it is, what it is worth and the story */
+  dagprik?: { n: number; max: number; clue: string; story: string; wiki?: string };
 }
 export interface NeighborsQ extends Base { kind: 'neighbors'; country: string; answer: string[] }
 export interface BorderQ extends Base { kind: 'border'; from: string; to: string; shortest: string[] }
@@ -103,6 +107,8 @@ export interface AnswerResult {
   score: number; // 0..1
   correct: boolean;
   given: string;
+  /** id of the option or country that was chosen, when the answer was one (lib/mixups) */
+  picked?: string;
   expected: string;
   ms: number;
   hints: number;

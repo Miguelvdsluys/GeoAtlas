@@ -2,7 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords, Share2, MapPin } from 'lucide-react';
 import { resultText, shareText } from '@/lib/share';
-import { resultGrade } from '@/lib/quiz/grade';
+import { resultGrade, runAccuracy } from '@/lib/quiz/grade';
+import { PINS, dagprikLine, dagprikPoints, pinPoints } from '@/lib/dagprik';
 import { hotColdCounters } from '@/lib/quiz/hotcold';
 import { challengeable, challengeQuiz, newSeed } from '@/lib/challenge';
 import { EVENT_PASS, eventCounter } from '@/lib/events';
@@ -28,8 +29,11 @@ import { LevelOutcomePanel, type LevelOutcome } from './LevelOutcome';
 import { FriendsDaily } from '@/components/FriendsBoard';
 import { BOSS_LIVES, PHASE_DIFFICULTY, bossById, bossDamage, bossDefeated, bossHeartsKey, bossPhase, bossWinXp, bossWinsKey } from '@/lib/bosses';
 import { BossHud, BossOutcome, type BossResult } from './Boss';
+import { DagprikScore } from './DagprikScore';
 import { GhostBar, GhostOutcome, useGhost } from './Ghost';
 import { encodeTrail } from '@/lib/ghost';
+import { detectMixup } from '@/lib/mixups';
+import { MixupHint } from './MixupHint';
 import { useBackHandler } from '@/hooks/useBackHandler';
 
 /** `at`: time since the start of the quiz when the answer was given (for the ghost trail of a level). */
@@ -177,7 +181,8 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     const st = useProgress.getState();
     const n = list.length;
     const correct = list.filter((d) => d.r.correct).length;
-    const accuracy = n ? list.reduce((a, d) => a + d.r.score, 0) / n : 0;
+    const accuracy = runAccuracy(list);
+    const pins = dagprikPoints(list);
     const xpAnswers = list.reduce((a, d) => a + d.xp, 0);
     let bonus = cfg.gameMode === 'practice' ? 0 : quizBonusXp(accuracy, n) + (cfg.daily ? 50 + Math.min(10, st.streak.current) * 5 : 0);
     let bossResult: BossResult | undefined;
@@ -200,7 +205,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
       });
       st.addXp(xpAnswers + bonus);
       if (bestStreak > 0) st.setRecord('answers:streak', bestStreak);
-      if (cfg.daily) st.setDaily(cfg.daily, { score: accuracy, correct, total: n, xp: xpAnswers + bonus, ts: Date.now(), ms: Date.now() - startTs });
+      if (cfg.daily) st.setDaily(cfg.daily, { score: accuracy, correct, total: n, xp: xpAnswers + bonus, ts: Date.now(), ms: Date.now() - startTs, ...(pins.length ? { pins } : {}) });
       if (cfg.level) {
         const prevStars = st.levels?.[cfg.level]?.stars ?? 0;
         // a level is passed with enough correct answers; the time is only kept as a statistic
@@ -252,6 +257,8 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     const st = useProgress.getState();
     for (const key of current.items) st.recordAnswer(key, { score: r.score, ms, hints: r.hints });
     if (r.itemScores) for (const [k, v] of Object.entries(r.itemScores)) if (!current.items.includes(k)) st.recordAnswer(k, { score: v, ms, hints: 0 });
+    const mixup = detectMixup(atlas, current, r);
+    if (mixup) st.addMixup(atlas, mixup.key, mixup.skill);
     const newStreak = r.correct ? streak + 1 : 0;
     setStreak(newStreak);
     setBestStreak((b) => Math.max(b, newStreak));
@@ -274,7 +281,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         if (ctx && ctx.cfg.difficulty !== diff) ctx.cfg = { ...ctx.cfg, difficulty: diff };
       }
     }
-  }, [current, answer, streak, cfg, done, usesLives, boss, bossHp, startTs]);
+  }, [atlas, current, answer, streak, cfg, done, usesLives, boss, bossHp, startTs]);
 
   const next = useCallback(() => {
     // answerLock is cleared by the first call: a double tap must not skip a question
@@ -296,6 +303,8 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     // question cannot be shown (e.g. image failed to load): replace it without penalty
     skips.current += 1;
     if (skips.current > 3) { setOffline(true); return; }
+    // the daily challenge has a fixed place for every question: replace this one, don't move on to the next
+    if (cfg.daily && ctxRef.current) { ctxRef.current.index -= 1; ctxRef.current.noPhotos = true; }
     const q = generate();
     if (!q) { finish(done); return; }
     answerLock.current = false;
@@ -303,7 +312,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     setAnswer(null);
     setShowTarget(0);
     qStart.current = Date.now();
-  }, [generate, done, finish]);
+  }, [generate, done, finish, cfg.daily]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -371,7 +380,13 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
       {boss && <BossHud boss={boss} hp={bossHp} hit={hit} />}
       <AnimatePresence mode="wait">
         <motion.div className="quiz-question" data-kind={current.kind} key={current.id} initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
-          <h2 className="h-display mb-5 text-center text-2xl leading-tight sm:text-3xl">{current.title}</h2>
+          {current.kind === 'map-point' && current.dagprik ? (
+            <div className="mb-4 text-center" data-testid="dagprik-head">
+              <div className="label flex items-center justify-center gap-1.5 text-accent"><MapPin className="h-3.5 w-3.5" />{t('dagprik.round', { n: current.dagprik.n, total: PINS, max: current.dagprik.max })}</div>
+              <h2 className="h-display !mb-0 mt-1 text-2xl leading-tight sm:text-3xl">{current.title}</h2>
+              <p className="mt-0.5 text-sm text-muted">{current.dagprik.clue}</p>
+            </div>
+          ) : <h2 className="h-display mb-5 text-center text-2xl leading-tight sm:text-3xl">{current.title}</h2>}
           <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} showTarget={showTarget} />
         </motion.div>
       </AnimatePresence>
@@ -387,14 +402,14 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
             </div>
             <div className="min-w-0 flex-1">
               <div className="font-bold">
-                {answer.correct ? t('quiz.correct') : answer.score > 0 ? t('quiz.partial', { pct: Math.round(answer.score * 100) }) : t('quiz.wrong')}
+                {current.kind === 'map-point' && current.dagprik ? t('dagprik.points', { n: pinPoints(answer.score, current.dagprik.max), max: current.dagprik.max }) : answer.correct ? t('quiz.correct') : answer.score > 0 ? t('quiz.partial', { pct: Math.round(answer.score * 100) }) : t('quiz.wrong')}
                 {answer.detail && <span className="ml-2 font-semibold text-muted">· {answer.detail}</span>}
                 {done[done.length - 1]?.xp > 0 && <span className="ml-2 text-sm font-bold text-accent">+{done[done.length - 1].xp} XP</span>}
               </div>
               {!answer.correct && answer.given && answer.given !== '—' && !answer.detail && (
                 <div className="text-sm font-semibold text-bad" data-testid="quiz-given">{t('quiz.yourAnswer', { answer: answer.given })}</div>
               )}
-              {!answer.correct && answer.expected && <div className="text-sm text-muted">{t('quiz.answerWas', { answer: answer.expected })}</div>}
+              {!answer.correct && answer.expected && !(current.kind === 'map-point' && current.dagprik) && <div className="text-sm text-muted">{t('quiz.answerWas', { answer: answer.expected })}</div>}
               {current.explain && <div className="mt-0.5 text-sm text-muted">{current.explain}</div>}
             </div>
             <div className="flex max-w-[48%] shrink-0 flex-col gap-2 sm:max-w-none sm:flex-row sm:items-center">
@@ -429,7 +444,8 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
   const correct = done.filter((d) => d.r.correct).length;
   const levelDef = levelById(cfg.level);
   const nextLevel = levelDef && summary.level && (summary.level.stars > 0 || summary.level.prevStars > 0) ? levelsFor(levelDef.mode)[levelDef.n] ?? null : null;
-  const acc = n ? done.reduce((a, d) => a + d.r.score, 0) / n : 0;
+  const acc = runAccuracy(done);
+  const pins = dagprikPoints(done);
   const avgMs = n ? done.reduce((a, d) => a + d.r.ms, 0) / n : 0;
   const wrong = done.filter((d) => !d.r.correct);
   const bySkill = new Map<string, { n: number; s: number }>();
@@ -441,7 +457,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
   const share = async () => {
     const title = `${cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}${cfg.daily ? `${t('nav.daily')} ${cfg.daily}` : cfg.conquest ? t('conquest.title') : t(`mode.${cfg.mode}.name` as never)}${cfg.level ? ` · ${t('levels.level', { n: cfg.level.split(':')[1] })}` : ''}`;
     const stars = summary.level ? '⭐'.repeat(summary.level.stars) || undefined : undefined;
-    setShared(await shareText(resultText({ title, scores: done.map((d) => d.r.score), correct, total: n, accuracy: acc, extra: stars })));
+    setShared(await shareText(resultText({ title, scores: done.filter((d) => !(d.q.kind === 'map-point' && d.q.dagprik)).map((d) => d.r.score), correct, total: n, accuracy: acc, extra: stars, footer: pins.length ? dagprikLine(pins, t('dagprik.title')) : undefined })));
   };
   const grade = resultGrade(acc, correct, n);
   return (
@@ -475,6 +491,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
         {outcome && <div className="border-b border-line p-5">{outcome}</div>}
         {ghost && <GhostOutcome ghost={ghost} mine={done.map((d) => ({ ok: d.r.correct, at: d.at ?? 0 }))} onRace={onRestart ? () => onRestart(cfg) : undefined} />}
         {summary.level && cfg.level && <LevelOutcomePanel id={cfg.level} outcome={summary.level} onPlay={onRestart} />}
+        {pins.length > 0 && <DagprikScore points={pins} className="border-b border-line p-5" />}
         <GuessMap results={done.map(d => d.r)} />
         {summary.boss && <BossOutcome result={summary.boss} onPlay={onRestart} />}
         {cfg.daily && <div className="border-b border-line p-5"><FriendsDaily day={cfg.daily} /></div>}
@@ -495,6 +512,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
             </ul>
           </div>
         )}
+        <MixupHint done={done} />
         <div className="flex flex-wrap gap-2 p-5">
           {!embedded && <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('quiz.backToLibrary')}</button>}
           {embedded && <button className="btn-primary" onClick={onExit}>{t('common.continue')}</button>}
