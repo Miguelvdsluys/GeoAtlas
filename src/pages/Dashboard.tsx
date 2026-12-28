@@ -14,7 +14,7 @@ import { useSettings } from '@/state/settings';
 import { computeStats, lastDays, recommendQuiz, countryOfDay, factOfDay } from '@/lib/stats';
 import { levelFromXp, rankOf } from '@/lib/xp';
 import { useToday } from '@/hooks/useToday';
-import { dailyTheme } from '@/lib/quiz/daily';
+import { dailyCount, dailyTheme } from '@/lib/quiz/daily';
 import { FOG, WorldMap } from '@/components/map/WorldMap';
 import { discoveryStats } from '@/lib/explore';
 import { Flag } from '@/components/map/Silhouette';
@@ -66,7 +66,7 @@ export default function Dashboard() {
             <div className="min-w-0 flex-1 basis-48">
               <div className="label">{t('nav.daily')} · {t(`dailyTheme.${theme.id}` as never)}</div>
               <h2 className="font-display text-xl font-semibold leading-tight">{t('dash.dailyHeroTitle')}</h2>
-              <p className="mt-0.5 text-sm text-muted">{t('dash.dailyTodo', { n: theme.modes.length })}</p>
+              <p className="mt-0.5 text-sm text-muted">{t('dash.dailyTodo', { n: dailyCount(today) })}</p>
             </div>
             <Link to="/daily" className="btn-primary w-full sm:w-auto"><Play className="h-4 w-4" />{t('dash.dailyHeroCta')}</Link>
           </div>

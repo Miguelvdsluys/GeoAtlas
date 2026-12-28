@@ -13,6 +13,7 @@ import { HotColdQuestion } from './HotColdQuestion';
 import { HopQuestion } from './HopQuestion';
 import { bestMatch, isAccepted } from '@/lib/fuzzy';
 import { distanceKm, nearestPointToGeometry } from '@/lib/geo';
+import { pinScore } from '@/lib/dagprik';
 import { pinpointScore, type Difficulty } from '@/lib/xp';
 import { fmtMetric, mysteryScore, neighborScore, orderScore, routeScore } from '@/lib/quiz/engine';
 import type {
@@ -271,7 +272,7 @@ export function MapPointQuestion({ q, onAnswer, answered, practice, regionFocus,
     const center: [number, number] = [q.target.lng, q.target.lat];
     const { km: d, point } = geom ? nearestPointToGeometry(guess, geom) : { km: distanceKm(guess, center), point: center };
     setDist(d);
-    const score = q.pointScore ? Math.max(pinpointScore(Math.max(0, d - q.tolerance), difficulty), d <= q.tolerance ? 1 : 0) : d <= q.tolerance ? 1 : d <= q.tolerance * 3 ? 0.5 : 0;
+    const score = q.dagprik ? pinScore(d) : q.pointScore ? Math.max(pinpointScore(Math.max(0, d - q.tolerance), difficulty), d <= q.tolerance ? 1 : 0) : d <= q.tolerance ? 1 : d <= q.tolerance * 3 ? 0.5 : 0;
     const ok = q.pointScore ? score >= 0.7 : score >= 1;
     onAnswer({ pin: { from: guess, to: point, km: d }, score, correct: ok, given: tx.t('quiz.kmAway', { km: tx.num(Math.round(d)) }), expected: q.target.name, hints: hintUsed ? 1 : 0, points: Math.round(score * 1000), detail: tx.t('quiz.kmAway', { km: tx.num(Math.round(d)) }) });
     // show both the guess and the answer
@@ -279,12 +280,12 @@ export function MapPointQuestion({ q, onAnswer, answered, practice, regionFocus,
   };
   const markers: MapMarker[] = [];
   if (guess) markers.push({ lng: guess[0], lat: guess[1], kind: answered ? 'guess' : 'pin' });
-  if (answered) markers.push({ lng: q.target.lng, lat: q.target.lat, kind: 'target', label: q.target.name });
+  if (answered) markers.push({ lng: q.target.lng, lat: q.target.lat, kind: 'target', label: q.dagprik ? q.title : q.target.name });
   const hintIds = q.focus ?? regionFocus;
   const layers = useMemo(() => pinLayers(q), [q]);
   return (
     <div className="space-y-3">
-      <div className={`relative overflow-hidden rounded-2xl border border-line ${MAP_H}`}>
+      <div className={`relative overflow-hidden rounded-2xl border border-line ${MAP_H} ${q.dagprik && answered ? 'dagprik-answered' : ''}`}>
         <WorldMap ref={mapRef} layer="plain" quiz showLabels={false} onMapClick={(ll) => !answered && setGuess(ll)} markers={markers}
           lines={answered && guess ? [{ from: guess, to: [q.target.lng, q.target.lat], dashed: true }] : undefined}
           highlightFeature={answered ? q.target.featureId ?? null : null} physicalOverlay={false} physLayers={layers}
@@ -298,6 +299,15 @@ export function MapPointQuestion({ q, onAnswer, answered, practice, regionFocus,
           <div className="absolute left-3 top-3 rounded-xl bg-navy/90 px-3 py-2 text-sm font-bold text-white shadow-lift">{tx.t('quiz.kmAway', { km: tx.num(Math.round(dist)) })}</div>
         )}
       </div>
+      {q.dagprik && answered && (
+        <article className="card flex items-start gap-3 p-3.5 sm:gap-4 sm:p-4" data-testid="dagprik-story">
+          {q.dagprik.wiki && <WikiImage title={q.dagprik.wiki} className="h-24 w-24 shrink-0 rounded-xl sm:h-32 sm:w-48" alt="" hideCaption fallback={<></>} />}
+          <div className="min-w-0 flex-1">
+            <h3 className="font-bold">{q.target.name}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-muted">{q.dagprik.story}</p>
+          </div>
+        </article>
+      )}
       {practice && !answered && q.hint && (
         <div className="flex items-center justify-center gap-3">
           <HintButton onClick={() => setHintUsed(true)} used={hintUsed} />

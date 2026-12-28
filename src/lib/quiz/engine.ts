@@ -6,6 +6,7 @@ import { pick, randomRng, sample, seeded, shuffle, weightedPick, type RNG } from
 import { shortestBorderPath, mainClimateGroup, distanceKm, distanceToGeometry } from '@/lib/geo';
 import { dueKeys, reviewTarget } from './review';
 import { dailyTheme } from './daily';
+import { PINS, dagprikQuestion, hasDagprik } from '@/lib/dagprik';
 import { HOP_LEVELS, hopDistances, hopGraphOf, hopRoute } from '@/lib/hop';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
 import type {
@@ -28,6 +29,8 @@ export interface GenContext {
   index: number;
   /** Subjects already asked in earlier levels of the same ladder: avoided while fresh ones remain. */
   prior?: Set<string>;
+  /** A photo could not be loaded: no more photo questions in this run (daily challenge). */
+  noPhotos?: boolean;
 }
 
 // ------------------------------------------------------------------------------------ pools
@@ -842,6 +845,11 @@ export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
 
 /** Generate the next question for a quiz; returns null when nothing more can be produced. */
 export function nextQuestion(ctx: GenContext): Question | null {
+  // the daily challenge ends with the Dagprik: five pins, the same for everyone
+  if (ctx.cfg.daily && hasDagprik(ctx.cfg.daily)) {
+    const pin = ctx.index - dailyTheme(ctx.cfg.daily).modes.length;
+    if (pin >= 0) return pin < PINS ? dagprikQuestion(ctx.cfg.daily, pin, ctx.atlas, ctx.tx) : null;
+  }
   const pool = quizPool(ctx.atlas, ctx.cfg, ctx.items, ctx.mistakes);
   if (!pool.length) return null;
   let mode = ctx.cfg.mode;
@@ -863,7 +871,7 @@ export function nextQuestion(ctx: GenContext): Question | null {
   for (let attempt = 0; attempt < 6; attempt++) {
     if (ctx.cfg.daily) {
       const modes = dailyTheme(ctx.cfg.daily).modes;
-      mode = attempt === 0 ? modes[ctx.index % modes.length] : pick(['flags', 'capitals', 'find-country'] as QuizModeId[], ctx.rng);
+      mode = attempt === 0 && !(ctx.noPhotos && modes[ctx.index % modes.length] === 'landscape') ? modes[ctx.index % modes.length] : pick(['flags', 'capitals', 'find-country'] as QuizModeId[], ctx.rng);
       cfg = { ...ctx.cfg, mode, variant: 'mixed' };
     } else if (ctx.cfg.mode === 'blitz') {
       mode = pick(BLITZ_MIX, ctx.rng);
