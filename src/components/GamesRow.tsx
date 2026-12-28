@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownUp, ArrowRight, Brush, Clock3, Footprints, Ghost, PartyPopper, Plane, Puzzle, Route, Search, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, PartyPopper, Plane, Puzzle, Route, Search, type LucideIcon } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT, type TKey } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { dayKey } from '@/lib/random';
 import { STOPS, caseFor, caseScore, caseWeek, currentStop } from '@/lib/detective';
 import { travelIds } from '@/lib/travel';
+import { TRIP_BEST } from '@/lib/worldTrip';
 
 /** This week's detective case: how far you got. */
 function useCaseStatus() {
@@ -24,6 +25,7 @@ export function GamesRow() {
   const been = useProgress((s) => travelIds(s.travel, 'been').length);
   const puzzles = useProgress((s) => s.counters['puzzle:done'] || 0);
   const flags = useProgress((s) => s.records['flagdraw:best']?.value);
+  const trip = useProgress((s) => s.records[TRIP_BEST]?.value);
   const lines = useProgress((s) => s.counters['lines:done'] || 0);
   const ghosts = useProgress((s) => s.counters['ghost:won'] || 0);
   type Card = { to: string; icon: LucideIcon; title: TKey; text: string; tone: string };
@@ -34,6 +36,7 @@ export function GamesRow() {
     travel: { to: '/travels', icon: Plane, title: 'travel.title', text: been ? t('games.travelN', { n: been }) : t('games.travel'), tone: 'bg-ocean/15 text-ocean' },
     flag: { to: '/flag-draw', icon: Brush, title: 'flagdraw.title', text: flags !== undefined ? t('games.flagBest', { pct: flags }) : t('games.flag'), tone: 'bg-bad/15 text-bad' },
     lines: { to: '/lines', icon: Route, title: 'lines.title', text: lines ? t('games.linesDone', { n: lines }) : t('games.lines'), tone: 'bg-good/15 text-good' },
+    trip80: { to: '/world-trip', icon: Earth, title: 'trip80.title', text: trip !== undefined ? t('games.trip80Best', { n: trip }) : t('games.trip80'), tone: 'bg-ocean/15 text-ocean' },
     ghost: { to: '/ghost', icon: Ghost, title: 'ghost.title', text: ghosts ? t('games.ghostWon', { n: ghosts }) : t('games.ghost'), tone: 'bg-sky-400/15 text-sky-500' },
     hop: { to: '/hop', icon: Footprints, title: 'hop.title', text: t('games.hop'), tone: 'bg-accent/15 text-accent' },
     clock: { to: '/clock', icon: Clock3, title: 'clock.title', text: t('games.clock'), tone: 'bg-warn/15 text-warn' },
@@ -42,7 +45,7 @@ export function GamesRow() {
   // Grouped by how you play them: games you can always play, puzzles that change every day or week, and the
   // places to look around (world clock, antipodes, your own travels).
   const groups: { id: 'play' | 'daily' | 'explore'; cards: Card[] }[] = [
-    { id: 'play', cards: [card.puzzle, card.flag, card.lines, card.ghost, card.party] },
+    { id: 'play', cards: [card.trip80, card.puzzle, card.flag, card.lines, card.ghost, card.party] },
     { id: 'daily', cards: [card.hop, card.detective] },
     { id: 'explore', cards: [card.clock, card.antipode, card.travel] },
   ];
