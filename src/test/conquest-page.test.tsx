@@ -5,6 +5,8 @@ import Conquest from '@/pages/Conquest';
 import { ConquestCard } from '@/components/conquest/ConquestCard';
 import { AtlasContextProvider } from '@/data/atlas';
 import { useConquestList } from '@/state/conquestList';
+import { useProgress } from '@/state/progress';
+import { conquestWins } from '@/lib/conquest';
 import type { ConquestGame, ConquestLand, ConquestPlayer } from '@/lib/conquest';
 import { loadTestAtlas } from './fixtures';
 
@@ -91,5 +93,24 @@ describe('conquer the world page', () => {
     expect(screen.getByTestId('conquest-outcome')).toHaveTextContent('Sam heeft de wereld veroverd!');
     choose('Peru');
     expect(screen.queryByTestId('conquest-attack')).toBeNull();
+    expect(conquestWins(useProgress.getState().counters)).toBe(0);
+  });
+  it('counts a won game once, and only when a friend played along', () => {
+    useProgress.getState().reset();
+    const over = { startedAt: Date.now() - 7.5 * 86_400_000 };
+    const wins = () => conquestWins(useProgress.getState().counters);
+    mock.lands = [land('ITA', 'me')];
+    mount([game()]); // still running
+    expect(wins()).toBe(0);
+    cleanup();
+    mount([game(over)]); // Sam never attacked
+    expect(wins()).toBe(0);
+    cleanup();
+    mock.players = [player('me', 'Atlas', { used: 3 }), player('sam', 'Sam', { used: 1 })];
+    mount([game(over)]);
+    expect(wins()).toBe(1);
+    cleanup();
+    mount([game(over)]);
+    expect(wins()).toBe(1);
   });
 });

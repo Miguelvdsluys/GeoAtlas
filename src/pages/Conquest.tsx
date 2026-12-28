@@ -10,7 +10,7 @@ import { useSocialData } from '@/state/social';
 import { useConquestList } from '@/state/conquestList';
 import { finishAttack, inviteToConquest, joinConquest, leaveConquest, startAttack, startConquest, useConquestGame } from '@/state/conquest';
 import {
-  CONQUEST_ATTACKS, CONQUEST_DAYS, CONQUEST_MAX_PLAYERS, CONQUEST_MIN, CONQUEST_QUESTIONS, attackConfig, attacksLeft, conquestColor, endsAt, isRunning, nextAttacksAt, standings,
+  CONQUEST_ATTACKS, CONQUEST_DAYS, CONQUEST_MAX_PLAYERS, CONQUEST_MIN, CONQUEST_QUESTIONS, attackConfig, attacksLeft, conquestColor, conquestWinKey, endsAt, isConquestWin, isRunning, nextAttacksAt, standings,
   type AttackResult, type ConquestGame, type ConquestLand, type ConquestScore,
 } from '@/lib/conquest';
 import type { QuizConfig } from '@/lib/quiz/types';
@@ -171,6 +171,11 @@ function Game({ game, uid, name, friends, now, onPlaying }: { game: ConquestGame
   const joined = game.joined.includes(uid);
   const running = isRunning(game, now);
   const me = players?.find((p) => p.uid === uid);
+  const won = joined && !running && !!players && !!lands && isConquestWin(uid, players, table);
+  useEffect(() => {
+    const st = useProgress.getState();
+    if (won && !st.counters[conquestWinKey(game.id)]) st.bumpCounter(conquestWinKey(game.id));
+  }, [won, game.id]);
 
   const run = async (action: () => Promise<void>, message = t('conquest.error')) => {
     if (busy) return;
@@ -199,7 +204,7 @@ function Game({ game, uid, name, friends, now, onPlaying }: { game: ConquestGame
   }
   if (error) return <EmptyState icon={<Globe2 className="h-5 w-5" />} title={t('conquest.unavailable')} />;
   if (!players || !lands) return <Spinner className="py-16" />;
-  if (attack) return <Attack game={game} land={attack.land} cfg={attack.cfg} onExit={() => { setAttack(null); setSelected(attack.land); }} />;
+  if (attack) return <Attack game={game} uid={uid} owner={landById.get(attack.land)?.owner} land={attack.land} cfg={attack.cfg} onExit={() => { setAttack(null); setSelected(attack.land); }} />;
 
   const playerName = (id: string) => (id === uid ? t('friends.you') : players.find((p) => p.uid === id)?.name ?? t('conquest.someone'));
   const country = (id: string) => tx.name(atlas.byId.get(id));
@@ -383,7 +388,7 @@ function Outcome({ table, uid }: { table: ReturnType<typeof standings>; uid: str
 }
 
 /** The quiz of one attack, and what it did to the country. */
-function Attack({ game, land, cfg, onExit }: { game: ConquestGame; land: string; cfg: QuizConfig; onExit: () => void }) {
+function Attack({ game, uid, owner, land, cfg, onExit }: { game: ConquestGame; uid: string; /** who has the country now */ owner?: string; land: string; cfg: QuizConfig; onExit: () => void }) {
   const atlas = useAtlas();
   const tx = useT();
   const { t } = tx;
@@ -393,7 +398,12 @@ function Attack({ game, land, cfg, onExit }: { game: ConquestGame; land: string;
     setResult('saving');
     try {
       const r = await finishAttack(game, land, s);
-      if (r === 'taken') useProgress.getState().bumpCounter('conquest:taken');
+      // making your own country stronger is not a conquest
+      if (r === 'taken' && owner !== uid) {
+        const st = useProgress.getState();
+        st.bumpCounter('conquest:taken');
+        if (owner) st.bumpCounter('conquest:stolen');
+      }
       setResult(r);
     } catch { setResult('failed'); }
   };

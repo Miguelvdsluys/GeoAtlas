@@ -120,3 +120,14 @@ export const PLAY_GAMES_IDS: Record<string, string> = {
   'league-legend': 'CgkIqcHq76UUEAIQEg',
   'completionist': 'CgkIqcHq76UUEAIQOw',
 };
+
+/**
+ * Badges that still have to be made in Play Console. They work in the app; once their id is moved to the list above,
+ * PlayGamesSync also sends the ones players earned before that.
+ */
+export const PLAY_GAMES_TODO: string[] = [
+  'trip-won-5', 'trip-flawless-3', 'trip-40-days', 'trip-35-days',
+  'conquest-50', 'conquest-stolen-25', 'conquest-win', 'conquest-250', 'conquest-win-5',
+  'dagprik-bullseye-10', 'dagprik-850', 'dagprik-last-3', 'dagprik-950',
+  'mixups-10', 'mixups-perfect-25', 'mixups-50',
+];

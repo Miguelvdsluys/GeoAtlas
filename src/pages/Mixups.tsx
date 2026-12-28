@@ -225,7 +225,7 @@ function PairRound({ id, questions, onExit, onAgain, onNext }: { id: string; que
     const total = score + (ok ? 1 : 0);
     setScore(total);
     if (last) {
-      st.addGameResult(pairXp(total), { 'mixups:rounds': 1 });
+      st.addGameResult(pairXp(total), { 'mixups:rounds': 1, ...(total === qs.length ? { 'mixups:perfect': 1 } : {}) });
       if (total >= PAIR_PASS) st.passMixup(atlas, id);
       checkAchievements(atlas);
     }

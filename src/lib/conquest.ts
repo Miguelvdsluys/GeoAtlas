@@ -86,6 +86,14 @@ export function standings(players: Pick<ConquestPlayer, 'uid' | 'name'>[], lands
   return rows;
 }
 
+/** Counts a game once, however often you look at its result (counters are merged between devices by the highest value). */
+export const conquestWinKey = (gameId: string) => `conquest:win:${gameId}`;
+export const conquestWins = (counters: Record<string, number>) => Object.keys(counters).filter((k) => k.startsWith('conquest:win:') && counters[k] > 0).length;
+/** First place in a game in which at least one other player attacked too: beating friends who never played is no win. */
+export function isConquestWin(uid: string, players: Pick<ConquestPlayer, 'uid' | 'name' | 'used'>[], table: Standing[]): boolean {
+  return players.some((p) => p.uid !== uid && p.used > 0) && table.some((r) => r.uid === uid && r.rank === 1 && r.lands > 0);
+}
+
 /** One clearly different colour per player, readable on the light and the dark map. */
 export const CONQUEST_COLORS = ['#2ba881', '#e4643c', '#3f7fdc', '#d9a016', '#9460d8', '#dc5797', '#1b9fb5', '#93643f'];
 export const conquestColor = (g: Pick<ConquestGame, 'members'>, uid: string) => CONQUEST_COLORS[g.members.indexOf(uid)] ?? '#8894a0';

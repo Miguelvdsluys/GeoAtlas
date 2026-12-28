@@ -8,11 +8,15 @@ import { leagueState, DIVISIONS } from './league';
 import { eventsDone } from './events';
 import { travelStats } from './travel';
 import { LEVEL_MODES, LEVEL_COUNT } from './levels';
+import { PIN_POINTS, sum } from './dagprik';
+import { isRealMixup, isSolved } from './mixups';
+import { TRIP_BEST, TRIP_DAYS } from './worldTrip';
+import { conquestWins } from './conquest';
 
 /** Badge tiers from easy to nearly impossible; 'mythic' badges are the rarest and shine. */
 export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'mythic';
 /** Which part of the app a badge belongs to (filter on the achievements page). */
-export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'collector';
+export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'collector';
 export interface Achievement {
   id: string;
   icon: string;
@@ -59,6 +63,13 @@ const diamondWeek = (p: ProgressData) => {
   const hit = st.history.some((w) => w.division === top && w.xp >= DIVISIONS[top].target) || (st.division === top && st.weekXp >= st.target);
   return hit ? 1 : st.best >= top ? 0.75 : st.best / top * 0.75;
 };
+/** Points per pin of every Dagprik you played. */
+const dagpriks = (p: ProgressData) => Object.values(p.daily).flatMap((d) => (d.pins?.length ? [d.pins] : []));
+const bestDagprik = (p: ProgressData) => Math.max(0, ...dagpriks(p).map(sum));
+/** Pairs you used to mix up and have passed since. */
+const pairsSolved = (p: ProgressData) => Object.entries(p.mixups ?? {}).filter(([k, m]) => isRealMixup(k, m) && isSolved(m)).length;
+/** Home in at most this many days. */
+const tripWithin = (days: number) => record(TRIP_BEST, TRIP_DAYS - days);
 export const TOTAL_LEVEL_STARS = LEVEL_MODES.length * LEVEL_COUNT * 3;
 
 const BASE_CAT: Record<string, AchCategory> = {
@@ -217,6 +228,32 @@ const MORE: Achievement[] = [
     { id: 'events-1', icon: 'PartyPopper', tier: 'bronze', check: (p) => ratio(eventsDone(p.counters), 1) },
     { id: 'events-5', icon: 'Ticket', tier: 'gold', check: (p) => ratio(eventsDone(p.counters), 5) },
     { id: 'events-10', icon: 'Gift', tier: 'platinum', check: (p) => ratio(eventsDone(p.counters), 10) },
+  ]),
+  // Not for a first try: these games have no "play once" badge on purpose.
+  ...group('trip', [
+    { id: 'trip-won-5', icon: 'Luggage', tier: 'silver', check: counter('trip80:won', 5) },
+    { id: 'trip-flawless-3', icon: 'Compass', tier: 'gold', check: counter('trip80:flawless', 3) },
+    { id: 'trip-40-days', icon: 'Ship', tier: 'platinum', check: tripWithin(40) },
+    // simulated: even without a single mistake most routes take longer than this
+    { id: 'trip-35-days', icon: 'Rocket', tier: 'mythic', check: tripWithin(35) },
+  ]),
+  ...group('conquest', [
+    { id: 'conquest-50', icon: 'Flag', tier: 'silver', check: counter('conquest:taken', 50) },
+    { id: 'conquest-stolen-25', icon: 'Swords', tier: 'gold', check: counter('conquest:stolen', 25) },
+    { id: 'conquest-win', icon: 'Trophy', tier: 'gold', check: (p) => ratio(conquestWins(p.counters), 1) },
+    { id: 'conquest-250', icon: 'Castle', tier: 'platinum', check: counter('conquest:taken', 250) },
+    { id: 'conquest-win-5', icon: 'Crown', tier: 'mythic', check: (p) => ratio(conquestWins(p.counters), 5) },
+  ]),
+  ...group('dagprik', [
+    { id: 'dagprik-bullseye-10', icon: 'MapPin', tier: 'silver', check: (p) => ratio(dagpriks(p).reduce((n, pins) => n + pins.filter((x, i) => x >= PIN_POINTS[i]).length, 0), 10) },
+    { id: 'dagprik-850', icon: 'Target', tier: 'gold', check: (p) => ratio(bestDagprik(p), 850) },
+    { id: 'dagprik-last-3', icon: 'Telescope', tier: 'platinum', check: (p) => ratio(dagpriks(p).filter((pins) => pins[PIN_POINTS.length - 1] >= PIN_POINTS[PIN_POINTS.length - 1]).length, 3) },
+    { id: 'dagprik-950', icon: 'Crosshair', tier: 'mythic', check: (p) => ratio(bestDagprik(p), 950) },
+  ]),
+  ...group('mixups', [
+    { id: 'mixups-10', icon: 'Lightbulb', tier: 'silver', check: (p) => ratio(pairsSolved(p), 10) },
+    { id: 'mixups-perfect-25', icon: 'Eye', tier: 'gold', check: counter('mixups:perfect', 25) },
+    { id: 'mixups-50', icon: 'Brain', tier: 'platinum', check: (p) => ratio(pairsSolved(p), 50) },
   ]),
 ];
 
