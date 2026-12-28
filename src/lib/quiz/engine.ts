@@ -91,8 +91,8 @@ export function quizPool(atlas: AtlasData, cfg: QuizConfig, items: Record<string
   return sorted.slice(0, Math.max(Math.min(12, sorted.length), Math.round(sorted.length * frac)));
 }
 
-/** Always at least four answers to choose from; harder levels add more. */
-export const optionCount = (cfg: QuizConfig) => ({ beginner: 4, medium: 4, advanced: 5, expert: 6, adaptive: 4 }[cfg.difficulty]);
+/** Four answers to choose from, six on the hard levels: always an even number, so the two columns are full. */
+export const optionCount = (cfg: QuizConfig) => ({ beginner: 4, medium: 4, advanced: 6, expert: 6, adaptive: 4 }[cfg.difficulty]);
 export const useTyping = (cfg: QuizConfig) => cfg.input === 'type';
 
 /** Choose a subject country, avoiding repeats; adaptive mode prefers weak/due items for that skill. */
@@ -687,10 +687,12 @@ const trivia: Gen = (ctx, pool) => {
       };
       add(cap);
       for (const ci of c.cities) { if (opts.length >= n) break; add(tx.city(ci), [ci.lng, ci.lat]); }
-      if (opts.length < Math.min(n, 4)) return null;
+      if (opts.length < 4) return null;
+      // too few known cities for six answers: then four, never five
+      const shown = opts.length >= n ? n : 4;
       return {
         ...base('city', c), prompt: { type: 'flag', code: c.cca2 }, title: tx.t('q.trivia.largestCity', { country: tx.name(c) }), answer: 'right', optionStyle: 'text',
-        options: shuffle(opts.slice(0, n), rng), explain: tx.t('q.explain.largestCity', { country: tx.name(c), city: right, capital: cap }),
+        options: shuffle(opts.slice(0, shown), rng), explain: tx.t('q.explain.largestCity', { country: tx.name(c), city: right, capital: cap }),
       };
     }
     case 'landlocked': {

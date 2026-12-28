@@ -10,7 +10,7 @@ import { socialLevels } from '@/lib/social';
 import { buildTournament, myMatch, myResult, type TPlayer } from '@/lib/tournament';
 import { clockQuiz, fmtClock, localMinutes, sunPhase } from '@/lib/clock';
 import { antipode, antipodeInfo, countryAt, oceanAt } from '@/lib/antipode';
-import { computeWrapped, wrappedYear } from '@/lib/wrapped';
+import { computeWrapped, dayOptions, wrappedYear } from '@/lib/wrapped';
 import { emptyProgress, mergeProgress } from '@/state/progress';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
 import { levelById, levelConfig } from '@/lib/levels';
@@ -182,6 +182,18 @@ describe('world clock', () => {
       if (q.kind === 'time') { expect(q.options).toContain(q.answer); expect(new Set(q.options).size).toBe(4); }
       if (q.kind === 'sun') expect(q.options).toContain(q.answer);
       if (q.kind === 'latest') expect(q.places.map((p) => p.c.id)).toContain(q.answer);
+    }
+  });
+  it('always offers day and night for the sun question, whatever the time', () => {
+    for (let h = 0; h < 24; h++) for (const q of clockQuiz(atlas, seeded(`sun${h}`), new Date(Date.UTC(2026, 5, 21, h)))) {
+      if (q.kind === 'sun') { expect(q.options).toEqual(['day', 'night']); expect(q.options).toContain(q.answer); }
+    }
+  });
+  it('offers four different numbers of days in the year review', () => {
+    for (const days of [1, 2, 40, 365, 366]) {
+      const o = dayOptions(days, seeded(`d${days}`));
+      expect(new Set(o).size).toBe(4);
+      expect(o).toContain(days);
     }
   });
 });

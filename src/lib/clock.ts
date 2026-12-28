@@ -67,10 +67,11 @@ export function clockQuiz(atlas: AtlasData, rng: RNG, date = new Date(), n = 10)
       return { kind, place, answer, options: shuffle([...opts], rng) };
     }
     if (kind === 'sun') {
-      const place = fresh();
-      const answer = sunPhase(place.lat, place.lng, date);
-      // twilight is a right answer too, but only offered when it is the answer
-      return { kind, place, answer, options: answer === 'twilight' ? ['day', 'twilight', 'night'] : ['day', 'night'] };
+      // always the same two answers, so only places where it is clearly day or night (not twilight)
+      let place = fresh();
+      let answer = sunPhase(place.lat, place.lng, date);
+      while (answer === 'twilight') { place = fresh(); answer = sunPhase(place.lat, place.lng, date); }
+      return { kind, place, answer, options: ['day', 'night'] };
     }
     // four capitals with clearly different local times
     for (let tries = 0; ; tries++) {

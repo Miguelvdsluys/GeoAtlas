@@ -121,15 +121,15 @@ function personaFor(w: Omit<Wrapped, 'persona'>, p: ProgressData, stamps: number
   return 'allround';
 }
 
-/** Three answers for "how many days did you play?": the real number and two others, in order. */
+/** Four answers for "how many days did you play?": the real number and three others, in order. */
 export function dayOptions(days: number, rng: () => number): number[] {
   const out = new Set([days]);
   const spread = Math.max(3, Math.round(days * 0.35));
-  for (let i = 0; out.size < 3 && i < 20; i++) {
+  for (let i = 0; out.size < 4 && i < 20; i++) {
     const v = Math.max(1, Math.min(366, days + Math.round((rng() < 0.5 ? -1 : 1) * spread * (0.6 + rng()))));
     out.add(v);
   }
-  for (let v = days + 1; out.size < 3; v++) out.add(v);
+  for (let v = days + 1; out.size < 4; v++) out.add(v);
   return [...out].sort((a, b) => a - b);
 }
 

@@ -9,7 +9,7 @@ import type { Difficulty } from '@/lib/xp';
 const atlas = loadTestAtlas();
 const physGeoms = loadPhysGeoms();
 const tx = makeT('nl');
-const DIFFS: Difficulty[] = ['beginner', 'medium', 'expert'];
+const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert'];
 
 function run(mode: QuizModeId, variant: string, difficulty: Difficulty, seed: string, n: number) {
   const cfg: QuizConfig = { mode, variant, region: 'world', difficulty, gameMode: 'normal', count: n, timeLimit: 90, input: 'choice' };
@@ -32,8 +32,8 @@ describe('quiz audit: no duplicates (many questions per mode, variant and diffic
             const dupT = titles.filter((t, i) => titles.indexOf(t) !== i);
             if (dupT.length && variant !== 'match' && !['hot-cold', 'higher-lower', 'ranking', 'mystery', 'border', 'neighbors', 'blitz'].includes(mode)) problems.push(`${mode}/${variant}/${d}: herhaalde vraag ${dupT[0].slice(0, 80)}`);
             for (const q of qs) {
-              // every multiple-choice question has at least four options (higher-or-lower compares two countries)
-              if (q.kind === 'choice' && mode !== 'higher-lower' && !(mode === 'blitz' && q.options.length === 2) && q.options.length < 4) problems.push(`${mode}/${variant}/${d}: maar ${q.options.length} opties`);
+              // four answers, or six on the hard levels: never an odd number (higher-or-lower compares two countries)
+              if (q.kind === 'choice' && mode !== 'higher-lower' && !(mode === 'blitz' && q.options.length === 2) && ![4, 6].includes(q.options.length)) problems.push(`${mode}/${variant}/${d}: maar ${q.options.length} opties`);
               if (/\b(de|het) (meer|eiland|berg|rivier|gebergte|zee|golf|zeestraat|woestijn) (\S+(meer|eiland|zee|golf|woestijn|gebergte)|Mount|Lake|Golf|Straat|Zee)\b/.test(q.title)) problems.push(`${mode}/${variant}/${d}: dubbel soortwoord in "${q.title}"`);
               if (/\bde (meer|eiland|gebergte)\b/.test(q.title)) problems.push(`${mode}/${variant}/${d}: verkeerd lidwoord in "${q.title}"`);
               if (mode === 'silhouettes' && variant === 'normal' && q.kind === 'choice' && q.prompt.type === 'silhouette' && q.prompt.rotate) problems.push('silhouettes/normal: gedraaide vorm');
