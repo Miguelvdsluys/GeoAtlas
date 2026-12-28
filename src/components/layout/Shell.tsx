@@ -12,6 +12,7 @@ import { useAuth } from '@/state/auth';
 import { levelFromXp, rankOf } from '@/lib/xp';
 import { Avatar } from '@/components/profile/Look';
 import { ChallengeBanner, InviteBanner } from '@/components/multiplayer/InviteBanner';
+import { ConquestSync } from '@/components/conquest/ConquestSync';
 import { WidgetSync } from '@/components/WidgetSync';
 import { PlayGamesSync } from '@/components/PlayGamesSync';
 
@@ -32,7 +33,7 @@ export const NAV: { to: string; key: TKey; icon: LucideIcon }[] = [
 ];
 const MOBILE_MAIN = ['/', '/atlas', '/quizzes', '/learn'];
 /** Games you open from the Quizzen page: the Quizzen tab stays lit while you play them. */
-export const QUIZ_ROUTES = ['/puzzle', '/party', '/detective', '/hop', '/flag-draw', '/lines', '/ghost', '/clock', '/antipode'];
+export const QUIZ_ROUTES = ['/puzzle', '/party', '/detective', '/hop', '/flag-draw', '/lines', '/ghost', '/clock', '/antipode', '/conquest'];
 /** The nav entry a path belongs to (a game counts as Quizzen). */
 export const navOwner = (path: string) => (QUIZ_ROUTES.includes(path) ? '/quizzes' : path);
 
@@ -168,6 +169,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </main>
       <InviteBanner />
       <ChallengeBanner />
+      <ConquestSync />
       <WidgetSync />
       <PlayGamesSync />
 

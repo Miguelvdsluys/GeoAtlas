@@ -9,6 +9,7 @@ import { ReviewCard } from '@/components/ReviewCard';
 import { LeagueCard } from '@/components/League';
 import { EventBanner } from '@/components/EventBanner';
 import { TournamentCard } from '@/components/Tournament';
+import { ConquestCard } from '@/components/conquest/ConquestCard';
 import { WrappedBanner } from '@/pages/Wrapped';
 import { useSettings } from '@/state/settings';
 import { computeStats, lastDays, recommendQuiz, countryOfDay, factOfDay } from '@/lib/stats';
@@ -152,6 +153,7 @@ export default function Dashboard() {
           <EventBanner day={today} show="done" />
           <LeagueCard />
           <TournamentCard />
+          <ConquestCard />
           {/* recommendation */}
           <div className="card p-5">
             <div className="label mb-1 flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-accent" />{t('dash.recommended')}</div>
@@ -245,7 +247,7 @@ export default function Dashboard() {
 }
 
 /** Quizzes that can be started again from their stored settings (not a boss, own country list or review round). */
-const canReplay = (q: QuizRecord) => q.mode !== 'daily' && q.mode !== 'boss' && q.region !== 'custom' && q.gameMode !== 'review';
+const canReplay = (q: QuizRecord) => q.mode !== 'daily' && q.mode !== 'boss' && q.mode !== 'conquest' && q.region !== 'custom' && q.gameMode !== 'review';
 
 /** Lightweight 7-day XP chart (plain SVG/HTML, keeps the charting library out of the start-up bundle). */
 function WeekBars({ week, today }: { week: { day: string; xp: number; answers: number }[]; today: string }) {

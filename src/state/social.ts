@@ -46,12 +46,12 @@ import { sharedLook, type Look } from '@/lib/cosmetics';
 import { socialCities, socialTravel, type SharedTown, type SocialTravel } from '@/lib/travel';
 import { CHALLENGE_TTL, compareScores, toStored, type Challenge, type ChallengeScore } from '@/lib/challenge';
 
-async function socialServices() {
+export async function socialServices() {
   const services = await firebaseServices();
   return { ...services, db: socialDatabase(services.app, isNative) };
 }
 
-async function context() {
+export async function context() {
   const services = await socialServices();
   const uid = services.auth.currentUser?.uid;
   if (!uid || useAuth.getState().user?.uid !== uid)
@@ -222,6 +222,7 @@ export async function stopSharing() {
     if ((e as { code?: string }).code === 'permission-denied') return false; // rules not published yet: no entry either
     throw e;
   });
+  await (await import('./conquest')).leaveAllConquests();
   const batch = writeBatch(db);
   if (listed) batch.delete(doc(db, 'playerNames', uid));
   batch.update(doc(db, 'socialProfiles', uid), {
@@ -240,6 +241,7 @@ export async function stopSharing() {
 /** Account deletion: removes the friend profile, shared statistics and every friendship of this user. */
 export async function deleteSocialData() {
   const { db, uid } = await context();
+  await (await import('./conquest')).leaveAllConquests();
   const [sent, received] = await Promise.all([
     getDocs(query(collection(db, 'friendships'), where('from', '==', uid))),
     getDocs(query(collection(db, 'friendships'), where('to', '==', uid))),

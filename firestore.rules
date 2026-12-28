@@ -192,6 +192,90 @@ service cloud.firestore {
         && request.resource.data.toTotal == resource.data.fromTotal
         && request.resource.data.playedAt == request.time;
     }
+    // "Verover de wereld": a week on one map with friends (src/lib/conquest.ts). The host invites accepted friends one
+    // by one; a member takes a country with a result that beats its owner's, at most 10 attacks per game day.
+    match /conquests/{id} {
+      function path(uid) { return /databases/$(database)/documents/conquests/$(id)/players/$(uid); }
+      function game() { return getAfter(/databases/$(database)/documents/conquests/$(id)).data; }
+      function gone() { return !existsAfter(/databases/$(database)/documents/conquests/$(id)); }
+      function running(g) { return request.time < g.startedAt + duration.value(7, 'd'); }
+      function profileName(uid) { return get(/databases/$(database)/documents/socialProfiles/$(uid)).data.name; }
+      function onlyChanged(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['host', 'hostName', 'members', 'joined', 'startedAt'])
+        && request.resource.data.host == request.auth.uid
+        && request.resource.data.members == [request.auth.uid] && request.resource.data.joined == [request.auth.uid]
+        && request.resource.data.startedAt == request.time
+        && active(request.auth.uid) && request.resource.data.hostName == profileName(request.auth.uid)
+        && existsAfter(path(request.auth.uid));
+      allow update: if signedIn() && (invites() || joins() || leaves());
+      allow delete: if signedIn() && resource.data.host == request.auth.uid;
+      function invites() {
+        let before = resource.data.members;
+        let after = request.resource.data.members;
+        let added = after.removeAll(before);
+        return resource.data.host == request.auth.uid && running(resource.data) && onlyChanged(['members'])
+          && after.size() == before.size() + 1 && after.size() <= 8 && after == before.concat(added) && added.size() == 1
+          && active(added[0]) && (accepted(request.auth.uid, added[0]) || accepted(added[0], request.auth.uid));
+      }
+      function joins() {
+        return running(resource.data) && onlyChanged(['joined'])
+          && request.auth.uid in resource.data.members && !(request.auth.uid in resource.data.joined)
+          && request.resource.data.joined == resource.data.joined.concat([request.auth.uid])
+          && existsAfter(path(request.auth.uid));
+      }
+      function leaves() {
+        return request.auth.uid in resource.data.members && request.auth.uid != resource.data.host
+          && onlyChanged(['members', 'joined'])
+          && request.resource.data.members == resource.data.members.removeAll([request.auth.uid])
+          && request.resource.data.joined == resource.data.joined.removeAll([request.auth.uid])
+          && !existsAfter(path(request.auth.uid));
+      }
+      match /players/{uid} {
+        allow read: if signedIn() && request.auth.uid in game().members;
+        allow create: if signedIn() && request.auth.uid == uid && uid in game().joined && running(game())
+          && request.resource.data.keys().hasOnly(['name', 'day', 'used', 'land', 'landAt'])
+          && request.resource.data.name == profileName(uid)
+          && request.resource.data.day == 0 && request.resource.data.used == 0 && request.resource.data.land == ''
+          && request.resource.data.landAt == request.time;
+        allow update: if signedIn() && request.auth.uid == uid && uid in game().joined && running(game())
+          && (startsAttack() || (onlyChanged(['land']) && request.resource.data.land == ''));
+        // Leaving the game, or cleaning up a game that its host ended. Never while playing: that would reset the attacks.
+        allow delete: if signedIn() && (gone() || (request.auth.uid == uid && !(uid in game().members)));
+        // An attack counts as soon as it starts, so a bad start can't be tried again for free. A few minutes of
+        // difference between the phone's clock and the server's is fine.
+        function startsAttack() {
+          let d = request.resource.data;
+          let since = request.time.toMillis() - game().startedAt.toMillis();
+          return onlyChanged(['day', 'used', 'land', 'landAt'])
+            && d.land is string && d.land.matches('^[A-Z]{3}$') && d.landAt == request.time
+            && d.day is int && d.used is int && d.used >= 1 && d.used <= 10
+            && since >= d.day * 86400000 - 300000 && since <= (d.day + 1) * 86400000 + 300000
+            && ((d.day > resource.data.day && d.used == 1) || (d.day == resource.data.day && d.used == resource.data.used + 1));
+        }
+      }
+      match /lands/{land} {
+        allow read: if signedIn() && request.auth.uid in game().members;
+        allow create: if signedIn() && validTake() && request.resource.data.from == '' && request.resource.data.takes == 1;
+        allow update: if signedIn() && validTake()
+          && request.resource.data.from == resource.data.owner && request.resource.data.takes == resource.data.takes + 1
+          && (request.resource.data.correct > resource.data.correct
+            || (request.resource.data.correct == resource.data.correct && request.resource.data.ms < resource.data.ms));
+        allow delete: if signedIn() && (gone() || (resource.data.owner == request.auth.uid && !(request.auth.uid in game().members)));
+        // Only the country of your own open attack, which this write finishes.
+        function validTake() {
+          let d = request.resource.data;
+          let me = get(path(request.auth.uid)).data;
+          return d.keys().hasOnly(['owner', 'from', 'correct', 'ms', 'takes', 'at'])
+            && d.owner == request.auth.uid && running(game()) && request.auth.uid in game().joined
+            && me.land == land && getAfter(path(request.auth.uid)).data.land == ''
+            && d.correct is int && d.correct >= 3 && d.correct <= 5
+            && d.ms is int && d.ms >= 1000 && d.ms <= request.time.toMillis() - me.landAt.toMillis() + 5000
+            && d.at == request.time;
+        }
+      }
+    }
     match /friendships/{id} {
       allow read: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
       allow create: if signedIn()

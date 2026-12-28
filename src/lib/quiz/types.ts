@@ -29,6 +29,8 @@ export interface QuizConfig {
   event?: string;
   /** boss fight (lib/bosses): the boss's id */
   boss?: string;
+  /** An attack in "Verover de wereld" (lib/conquest): all questions are about the country in `focusIds`. */
+  conquest?: string;
   /** Spookrace: uid of the friend whose best attempt at this level you race (lib/ghost). */
   ghost?: string;
   /** Only the N best-known countries of the region (used by levels to grow from easy to hard). */

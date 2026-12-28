@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownUp, ArrowRight, Brush, Clock3, Footprints, Ghost, PartyPopper, Plane, Puzzle, Route, Search, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ArrowRight, Brush, Clock3, Footprints, Ghost, Globe2, PartyPopper, Plane, Puzzle, Route, Search, type LucideIcon } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT, type TKey } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { dayKey } from '@/lib/random';
 import { STOPS, caseFor, caseScore, caseWeek, currentStop } from '@/lib/detective';
+import { isRunning } from '@/lib/conquest';
+import { useConquestList } from '@/state/conquestList';
 import { travelIds } from '@/lib/travel';
 
 /** This week's detective case: how far you got. */
@@ -26,9 +28,11 @@ export function GamesRow() {
   const flags = useProgress((s) => s.records['flagdraw:best']?.value);
   const lines = useProgress((s) => s.counters['lines:done'] || 0);
   const ghosts = useProgress((s) => s.counters['ghost:won'] || 0);
+  const conquests = useConquestList((s) => s.games).filter((x) => isRunning(x)).length;
   type Card = { to: string; icon: LucideIcon; title: TKey; text: string; tone: string };
   const card = {
     puzzle: { to: '/puzzle', icon: Puzzle, title: 'puzzle.title', text: puzzles ? t('games.puzzleDone', { n: puzzles }) : t('games.puzzle'), tone: 'bg-accent/15 text-accent' },
+    conquest: { to: '/conquest', icon: Globe2, title: 'conquest.title', text: conquests ? t('games.conquestOn') : t('games.conquest'), tone: 'bg-good/15 text-good' },
     detective: { to: '/detective', icon: Search, title: 'detective.title', text: c.stop >= STOPS ? t('games.caseDone', { n: c.score }) : t('games.case', { n: c.number, stop: c.stop + 1 }), tone: 'bg-sand/20 text-sand' },
     party: { to: '/party', icon: PartyPopper, title: 'party.title', text: t('games.party'), tone: 'bg-warn/15 text-warn' },
     travel: { to: '/travels', icon: Plane, title: 'travel.title', text: been ? t('games.travelN', { n: been }) : t('games.travel'), tone: 'bg-ocean/15 text-ocean' },
@@ -42,7 +46,7 @@ export function GamesRow() {
   // Grouped by how you play them: games you can always play, puzzles that change every day or week, and the
   // places to look around (world clock, antipodes, your own travels).
   const groups: { id: 'play' | 'daily' | 'explore'; cards: Card[] }[] = [
-    { id: 'play', cards: [card.puzzle, card.flag, card.lines, card.ghost, card.party] },
+    { id: 'play', cards: [card.conquest, card.puzzle, card.flag, card.lines, card.ghost, card.party] },
     { id: 'daily', cards: [card.hop, card.detective] },
     { id: 'explore', cards: [card.clock, card.antipode, card.travel] },
   ];
