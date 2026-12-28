@@ -60,35 +60,47 @@ export default function Atlas() {
     setParams(p, { replace: true });
   }, [selected, feature, layer, view, setParams]);
 
-  // initial focus from URL (country, point)
+  const pad = { padRight: 470, padBottom: isMobile ? window.innerHeight * 0.45 : 0 };
+  const flyToFeature = useCallback((f: PhysFeature) => {
+    if (view === '2d') mapRef.current?.flyToPoint(f.lng, f.lat, f.kind === 'ocean' ? 1.5 : f.kind === 'sea' ? 2.5 : 4);
+    else void globeRef.current?.flyToPoint(f.lng, f.lat, f.kind === 'ocean' ? 1 : f.kind === 'sea' ? 1.6 : 3);
+  }, [view]);
+
+  // focus what is chosen when the page opens (from the URL) and again after switching between map and globe
+  const opened = useRef(false);
   useEffect(() => {
-    const lng = Number(params.get('lng')), lat = Number(params.get('lat'));
-    const label = params.get('label');
     const timer = setTimeout(() => {
-      if (selected) mapRef.current?.flyTo([selected], { padRight: 470, padBottom: isMobile ? window.innerHeight * 0.45 : 0 });
-      else if (feature) { const f = atlas.featureById.get(feature); if (f) mapRef.current?.flyToPoint(f.lng, f.lat, 3); }
-      else if (Number.isFinite(lng) && Number.isFinite(lat) && params.has('lat')) { setPoint({ lng, lat, kind: 'pin', label: label ?? undefined }); mapRef.current?.flyToPoint(lng, lat, 5); }
+      let at = point;
+      if (!opened.current) {
+        opened.current = true;
+        const lng = Number(params.get('lng')), lat = Number(params.get('lat'));
+        if (!selected && !feature && params.has('lat') && Number.isFinite(lng) && Number.isFinite(lat)) { at = { lng, lat, kind: 'pin', label: params.get('label') ?? undefined }; setPoint(at); }
+      }
+      const f = feature ? atlas.featureById.get(feature) : null;
+      if (at) { if (view === '2d') mapRef.current?.flyToPoint(at.lng, at.lat, 5); else void globeRef.current?.flyToPoint(at.lng, at.lat, 4); }
+      else if (f) flyToFeature(f);
+      else if (selected) { if (view === '2d') mapRef.current?.flyTo([selected], pad); else void globeRef.current?.flyTo(selected); }
     }, 350);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [view]);
 
   const selectCountry = useCallback((id: string | null, fly = true) => {
     setSelected(id);
     setFeature(null);
     setPoint(null);
     if (id && fly) {
-      if (view === '2d') mapRef.current?.flyTo([id], { padRight: 470, padBottom: isMobile ? window.innerHeight * 0.45 : 0 });
+      if (view === '2d') mapRef.current?.flyTo([id], pad);
       else void globeRef.current?.flyTo(id);
     }
-  }, [view]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, isMobile]);
 
   const onFeature = useCallback((f: PhysFeature) => {
     setFeature(f.id);
     setPoint(null);
-    if (view === '3d') setView('2d');
-    setTimeout(() => mapRef.current?.flyToPoint(f.lng, f.lat, f.kind === 'ocean' ? 1.5 : f.kind === 'sea' ? 2.5 : 4), 50);
-  }, [view]);
+    flyToFeature(f);
+  }, [flyToFeature]);
   const onPoint = useCallback((lng: number, lat: number, label: string) => {
     setPoint({ lng, lat, kind: 'pin', label });
     if (view === '2d') mapRef.current?.flyToPoint(lng, lat, 7);
@@ -126,6 +138,13 @@ export default function Atlas() {
     return () => document.removeEventListener('fullscreenchange', h);
   }, []);
 
+  const flyToContinent = (c: Continent | 'world') => {
+    const ids = atlas.playable.filter((x) => x.continent === c && x.id !== 'RUS').map((x) => x.id);
+    if (view === '2d') mapRef.current?.flyTo(c === 'world' ? null : ids);
+    else if (c === 'world') globeRef.current?.reset();
+    else void globeRef.current?.flyToAll(ids);
+  };
+
   const randomCountry = async () => {
     const c = atlas.playable[Math.floor(Math.random() * atlas.playable.length)];
     if (view === '3d') { await globeRef.current?.spinTo(c.id); setSelected(c.id); }
@@ -135,16 +154,20 @@ export default function Atlas() {
   const markers: MapMarker[] = [];
   if (point) markers.push(point);
   if (measure) measure.forEach((p, i) => markers.push({ lng: p[0], lat: p[1], kind: 'pin', label: i === 0 ? 'A' : 'B' }));
+  const measureLine = measure && measure.length === 2 ? [{ from: measure[0], to: measure[1] }] : undefined;
   const measureKm = measure && measure.length === 2 ? distanceKm(measure[0], measure[1]) : null;
 
   return (
     <div ref={wrapRef} className="relative h-full w-full overflow-hidden bg-bg">
       {view === '2d' ? (
         <WorldMap ref={mapRef} layer={layer} projection={projection} selected={selected} onCountryClick={(id) => selectCountry(id === selected ? null : id)}
-          onMapClick={onMapClick} markers={markers} lines={measure && measure.length === 2 ? [{ from: measure[0], to: measure[1] }] : undefined}
+          onMapClick={onMapClick} markers={markers} lines={measureLine}
           showLabels={showLabels} showCapitals={showCapitals} highlightFeature={feature} dayNight={dayNight} />
       ) : (
-        <Globe ref={globeRef} showLabels={showLabels} layer={layer === 'knowledge' || layer === 'explore' ? 'knowledge' : 'political'} selected={selected} markers={markers} onCountryClick={(id) => { setSelected(id); void globeRef.current?.flyTo(id); }} dayNight={dayNight} />
+        <Globe ref={globeRef} layer={layer} selected={selected} onCountryClick={measure ? undefined : (id) => selectCountry(id === selected ? null : id)}
+          onMapClick={onMapClick} markers={markers} lines={measureLine}
+          showLabels={showLabels} showCapitals={showCapitals} highlightFeature={feature} dayNight={dayNight}
+          inset={selected ? { right: isMobile ? 0 : pad.padRight, bottom: pad.padBottom } : undefined} />
       )}
 
       {/* search */}
@@ -179,7 +202,7 @@ export default function Atlas() {
           <ToolBtn label={t('atlas.labels')} active={showLabels} onClick={() => set({ showLabels: !showLabels })}><Type className="h-[18px] w-[18px]" /></ToolBtn>
           <ToolBtn label={t('atlas.capitals')} active={showCapitals} onClick={() => set({ showCapitals: !showCapitals })}><Landmark className="h-[18px] w-[18px]" /></ToolBtn>
           <ToolBtn label={t('atlas.dayNight')} active={dayNight} onClick={() => setDayNight(!dayNight)}><Sun className="h-[18px] w-[18px]" /></ToolBtn>
-          <ToolBtn label={t('atlas.measure')} active={!!measure} onClick={() => { setMeasure(measure ? null : []); if (view === '3d') setView('2d'); }}><Ruler className="h-[18px] w-[18px]" /></ToolBtn>
+          <ToolBtn label={t('atlas.measure')} active={!!measure} onClick={() => setMeasure(measure ? null : [])}><Ruler className="h-[18px] w-[18px]" /></ToolBtn>
           <ToolBtn label={t('atlas.clock')} active={panel === 'clock'} onClick={() => setPanel(panel === 'clock' ? null : 'clock')}><Clock className="h-[18px] w-[18px]" /></ToolBtn>
           <ToolBtn label={t('atlas.random')} onClick={randomCountry}><Shuffle className="h-[18px] w-[18px]" /></ToolBtn>
           <ToolBtn label={fs ? t('atlas.exitFullscreen') : t('atlas.fullscreen')} onClick={toggleFs}>{fs ? <Minimize2 className="h-[18px] w-[18px]" /> : <Maximize2 className="h-[18px] w-[18px]" />}</ToolBtn>
@@ -198,7 +221,7 @@ export default function Atlas() {
             <div className="mb-2 flex items-center justify-between"><span className="label">{t('atlas.layers')}</span><button onClick={() => setPanel(null)} aria-label={t('common.close')}><X className="h-4 w-4 text-muted" /></button></div>
             <div className="grid gap-1">
               {LAYERS.map((l) => (
-                <button key={l} onClick={() => { setLayer(l); if (view === '3d' && !['political', 'knowledge', 'explore'].includes(l)) setView('2d'); }} className={`rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${layer === l ? 'bg-accent/10 text-accent' : 'hover:bg-raised'}`}>
+                <button key={l} onClick={() => setLayer(l)} className={`rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${layer === l ? 'bg-accent/10 text-accent' : 'hover:bg-raised'}`}>
                   {t(`layer.${l}` as never)}
                   <span className="block text-[11px] font-normal text-muted">{t(`layer.${l}.desc` as never)}</span>
                 </button>
@@ -231,7 +254,7 @@ export default function Atlas() {
         <div className="no-scrollbar pointer-events-auto flex max-w-full gap-1.5 overflow-x-auto pb-1">
           {CONTINENTS.map((c) => (
             <button key={c} className="chip shrink-0 bg-surface/95 shadow-card backdrop-blur hover:border-accent/50 hover:text-ink"
-              onClick={() => { setSelected(null); if (view === '3d') setView('2d'); setTimeout(() => mapRef.current?.flyTo(c === 'world' ? null : atlas.playable.filter((x) => x.continent === c && x.id !== 'RUS').map((x) => x.id)), 30); }}>
+              onClick={() => { setSelected(null); flyToContinent(c); }}>
               {tx.continent(c)}
             </button>
           ))}

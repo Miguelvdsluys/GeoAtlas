@@ -30,7 +30,7 @@ describe('phone back button inside a page', () => {
 
 describe('bottom navigation', () => {
   it('keeps the games under Quizzen', () => {
-    for (const r of ['/hop', '/flag-draw', '/lines', '/ghost', '/clock', '/antipode', '/puzzle']) expect(navOwner(r)).toBe('/quizzes');
+    for (const r of ['/hop', '/flag-draw', '/lines', '/world-trip', '/ghost', '/clock', '/antipode', '/puzzle']) expect(navOwner(r)).toBe('/quizzes');
     expect(QUIZ_ROUTES).not.toContain('/travels');
     expect(navOwner('/friends')).toBe('/friends');
   });
