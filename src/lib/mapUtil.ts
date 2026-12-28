@@ -68,6 +68,8 @@ export function politicalColoring(countries: Country[], ncolors = 6): Map<string
   return res;
 }
 
+/** Colour of countries still under the fog on the discovery map. */
+export const FOG = '#5d6b7a';
 export const MASTERY_COLORS = ['var(--m0)', 'var(--m1)', 'var(--m2)', 'var(--m3)', 'var(--m4)'];
 
 export function lerpColor(a: string, b: string, t: number): string {
