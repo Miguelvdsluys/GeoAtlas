@@ -148,7 +148,7 @@ function TripGame({ initial, onExit }: { initial: Trip; onExit: () => void }) {
     if (end === 'travelling') return;
     const gained = tripXp(next);
     setXp(gained);
-    st.addGameResult(gained, { 'trip80:done': 1, ...(end === 'won' ? { 'trip80:won': 1 } : {}) });
+    st.addGameResult(gained, { 'trip80:done': 1, ...(end === 'won' ? { 'trip80:won': 1, ...(next.legs.every((l) => l.correct) ? { 'trip80:flawless': 1 } : {}) } : {}) });
     if (end === 'won') st.setRecord(TRIP_BEST, TRIP_DAYS - tripUsed(next));
   };
   const travelOn = () => {

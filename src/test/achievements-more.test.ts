@@ -40,6 +40,21 @@ describe('achievements', () => {
     expect(ids).not.toContain('boss-untouchable');
   });
 
+  it('has badges for the world trip, conquest, daily pins and mix-ups, but not for just trying them', () => {
+    const now = Date.now();
+    const pair = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`A${i}~B${i}`, { n: 2, ts: now - 10, s: 'flag' as const, ok: now }]));
+    const base = emptyProgress();
+    const day = (pins: number[]) => ({ score: 1, correct: 10, total: 10, xp: 0, ts: 1, pins });
+    const tried = { ...base, counters: { 'trip80:won': 1, 'conquest:taken': 1, 'mixups:perfect': 1 }, records: { 'trip80:best': { value: 20, ts: 1 } }, daily: { '2026-12-29': day([100, 100, 100, 100, 100]) }, mixups: pair(1) };
+    expect(newlyUnlocked(tried, atlas)).toEqual([]);
+    const good = { ...base, counters: { 'trip80:won': 5, 'trip80:flawless': 3, 'conquest:taken': 50, 'conquest:stolen': 25, 'conquest:win:g1': 1, 'mixups:perfect': 25 },
+      records: { 'trip80:best': { value: 40, ts: 1 } }, daily: { '2026-12-29': day([100, 150, 200, 200, 200]) }, mixups: pair(10) };
+    expect(newlyUnlocked(good, atlas).sort()).toEqual(['conquest-50', 'conquest-stolen-25', 'conquest-win', 'dagprik-850', 'mixups-10', 'mixups-perfect-25', 'trip-40-days', 'trip-flawless-3', 'trip-won-5']);
+    const top = { ...base, counters: { 'conquest:taken': 250, ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`conquest:win:g${n}`, 1])) }, records: { 'trip80:best': { value: 45, ts: 1 } },
+      daily: Object.fromEntries([1, 2, 3].map((n) => [`2027-01-0${n}`, day([100, 150, 200, 200, 300])])), mixups: pair(50) };
+    expect(newlyUnlocked(top, atlas)).toEqual(expect.arrayContaining(['trip-35-days', 'conquest-250', 'conquest-win-5', 'dagprik-bullseye-10', 'dagprik-last-3', 'dagprik-950', 'mixups-50']));
+  });
+
   it('counts collector badges together with the badges unlocked in the same go', () => {
     const have = Object.fromEntries(ACHIEVEMENTS.filter((a) => a.cat !== 'collector' && a.id !== 'party-1').slice(0, 24).map((a) => [a.id, 1]));
     const p = { ...emptyProgress(), achievements: have, counters: { 'party:played': 1 } };
