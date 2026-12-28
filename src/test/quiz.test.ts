@@ -3,7 +3,7 @@ import { loadTestAtlas, loadPhysGeoms } from './fixtures';
 import { makeT } from '@/i18n';
 import { levelQuestions, nextQuestion, priorLevelSubjects, quizPool, orderScore, neighborScore, mysteryScore, routeScore, optionCount, regionPool, type GenContext } from '@/lib/quiz/engine';
 import { dailyConfig, dailyTheme } from '@/lib/quiz/daily';
-import type { QuizConfig, QuizModeId, Question } from '@/lib/quiz/types';
+import { MODE_META, type QuizConfig, type QuizModeId, type Question } from '@/lib/quiz/types';
 import { seeded } from '@/lib/random';
 import { review } from '@/lib/srs';
 import { useProgress, mergeProgress, emptyProgress, liveStreak, progressSnapshot } from '@/state/progress';
@@ -78,7 +78,14 @@ describe('question generators', () => {
     expect(beginner.length).toBeLessThan(expert.length);
     expect(beginner.map((c) => c.id)).toContain('DEU');
     expect(optionCount(cfgOf('flags', { difficulty: 'beginner' }))).toBe(4);
+    expect(optionCount(cfgOf('flags', { difficulty: 'advanced' }))).toBe(6);
     expect(optionCount(cfgOf('flags', { difficulty: 'expert' }))).toBe(6);
+  });
+  it('shows four or six answers in every region, also for countries with few known cities', () => {
+    for (const region of ['world', 'europe', 'africa', 'asia', 'north-america', 'south-america', 'oceania'] as const)
+      for (const variant of MODE_META.trivia.variants) for (const difficulty of ['medium', 'advanced', 'expert'] as const)
+        for (const q of generate(cfgOf('trivia', { region, variant, difficulty }), 40, `${region}${variant}`))
+          if (q.kind === 'choice') expect([4, 6], `${region}/${variant}: ${q.title}`).toContain(q.options.length);
   });
   it('expert mode respects explicitly requested typing', () => {
     const qs = generate(cfgOf('name-country', { difficulty: 'expert', input: 'type' }), 3, 'typed');
