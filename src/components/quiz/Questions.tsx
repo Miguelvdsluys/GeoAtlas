@@ -90,7 +90,7 @@ export function ChoiceQuestion({ q, onAnswer, answered, practice, onSkip }: QPro
     setChosen(id);
     const ok = id === q.answer;
     onAnswer({ countries: q.prompt.type === 'map' && q.skill === 'loc' ? { guesses: [id], target: q.answer } : undefined,
-      score: ok ? 1 : 0, correct: ok, given: q.options.find((o) => o.id === id)?.label ?? '', expected: q.options.find((o) => o.id === q.answer)?.label ?? '', hints: hintUsed ? 1 : 0 });
+      score: ok ? 1 : 0, correct: ok, picked: id, given: q.options.find((o) => o.id === id)?.label ?? '', expected: q.options.find((o) => o.id === q.answer)?.label ?? '', hints: hintUsed ? 1 : 0 });
   };
   const hint = () => {
     const wrong = q.options.filter((o) => o.id !== q.answer).map((o) => o.id);
@@ -165,13 +165,15 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
     if (answered || !text.trim()) return;
     let ok: boolean;
     let countries: AnswerResult['countries'];
+    let picked: string | undefined;
     if (q.answerCountry) {
       const m = bestMatch(text, atlas.playable, countrySpell);
       ok = m?.item.id === q.answerCountry;
+      picked = m?.item.id;
       if (m && q.prompt.type === 'map') countries = { guesses: [m.item.id], target: q.answerCountry };
     } else ok = isAccepted(text, q.accepted);
     setGiven({ text, ok });
-    onAnswer({ countries, score: ok ? 1 : 0, correct: ok, given: text, expected: q.display, hints: hintUsed ? 1 : 0 });
+    onAnswer({ countries, score: ok ? 1 : 0, correct: ok, picked, given: text, expected: q.display, hints: hintUsed ? 1 : 0 });
   };
   return (
     <div className="question-body space-y-5">
@@ -220,7 +222,7 @@ export function MapClickQuestion({ q, onAnswer, answered, practice, regionFocus,
     if (!c?.sovereign) return;
     setClicked(id);
     const ok = id === q.target;
-    onAnswer({ countries: { guesses: [id], target: q.target }, score: ok ? 1 : 0, correct: ok, given: name(c), expected: name(atlas.byId.get(q.target)), hints: hintUsed ? 1 : 0, detail: ok ? undefined : t('quiz.youClicked', { name: name(c) }) });
+    onAnswer({ countries: { guesses: [id], target: q.target }, score: ok ? 1 : 0, correct: ok, picked: id, given: name(c), expected: name(atlas.byId.get(q.target)), hints: hintUsed ? 1 : 0, detail: ok ? undefined : t('quiz.youClicked', { name: name(c) }) });
     if (!ok) setTimeout(() => mapRef.current?.flyTo([q.target, id], { maxZoom: 6 }), 200);
   };
   useEffect(() => {
