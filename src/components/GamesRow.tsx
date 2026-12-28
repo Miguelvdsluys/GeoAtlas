@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownUp, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, PartyPopper, Plane, Puzzle, Route, Search, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ArrowLeftRight, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, PartyPopper, Plane, Puzzle, Route, Search, type LucideIcon } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT, type TKey } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { dayKey } from '@/lib/random';
 import { STOPS, caseFor, caseScore, caseWeek, currentStop } from '@/lib/detective';
 import { travelIds } from '@/lib/travel';
+import { useMixups } from '@/components/quiz/MixupHint';
 import { TRIP_BEST } from '@/lib/worldTrip';
 
 /** This week's detective case: how far you got. */
@@ -28,6 +29,7 @@ export function GamesRow() {
   const trip = useProgress((s) => s.records[TRIP_BEST]?.value);
   const lines = useProgress((s) => s.counters['lines:done'] || 0);
   const ghosts = useProgress((s) => s.counters['ghost:won'] || 0);
+  const mixups = useMixups().open.length;
   type Card = { to: string; icon: LucideIcon; title: TKey; text: string; tone: string };
   const card = {
     puzzle: { to: '/puzzle', icon: Puzzle, title: 'puzzle.title', text: puzzles ? t('games.puzzleDone', { n: puzzles }) : t('games.puzzle'), tone: 'bg-accent/15 text-accent' },
@@ -39,13 +41,14 @@ export function GamesRow() {
     trip80: { to: '/world-trip', icon: Earth, title: 'trip80.title', text: trip !== undefined ? t('games.trip80Best', { n: trip }) : t('games.trip80'), tone: 'bg-ocean/15 text-ocean' },
     ghost: { to: '/ghost', icon: Ghost, title: 'ghost.title', text: ghosts ? t('games.ghostWon', { n: ghosts }) : t('games.ghost'), tone: 'bg-sky-400/15 text-sky-500' },
     hop: { to: '/hop', icon: Footprints, title: 'hop.title', text: t('games.hop'), tone: 'bg-accent/15 text-accent' },
+    mixups: { to: '/mixups', icon: ArrowLeftRight, title: 'mix.title', text: mixups === 1 ? t('mix.countOne') : mixups ? t('mix.countN', { n: mixups }) : t('games.mixups'), tone: 'bg-bad/15 text-bad' },
     clock: { to: '/clock', icon: Clock3, title: 'clock.title', text: t('games.clock'), tone: 'bg-warn/15 text-warn' },
     antipode: { to: '/antipode', icon: ArrowDownUp, title: 'antipode.title', text: t('games.antipode'), tone: 'bg-ocean/15 text-ocean' },
   } satisfies Record<string, Card>;
   // Grouped by how you play them: games you can always play, puzzles that change every day or week, and the
   // places to look around (world clock, antipodes, your own travels).
   const groups: { id: 'play' | 'daily' | 'explore'; cards: Card[] }[] = [
-    { id: 'play', cards: [card.trip80, card.puzzle, card.flag, card.lines, card.ghost, card.party] },
+    { id: 'play', cards: [card.trip80, card.puzzle, card.flag, card.lines, card.mixups, card.ghost, card.party] },
     { id: 'daily', cards: [card.hop, card.detective] },
     { id: 'explore', cards: [card.clock, card.antipode, card.travel] },
   ];

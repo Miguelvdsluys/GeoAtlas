@@ -13,6 +13,7 @@ import { JOURNEY, stageUnlocked } from '@/lib/journey';
 import { addDays, dayKey, daysBetween, shuffle } from '@/lib/random';
 import { dueKeys } from '@/lib/quiz/review';
 import { ReviewCard } from '@/components/ReviewCard';
+import { MixupCard } from '@/components/quiz/MixupHint';
 import { QuizRunner } from '@/components/quiz/QuizRunner';
 import { checkAchievements } from '@/components/quiz/rewards';
 import { PageHeader, ProgressBar, Seg, EmptyState, Ring } from '@/components/ui';
@@ -136,6 +137,7 @@ function SessionTab() {
           </dl>
         </div>
         <ReviewCard min={1} />
+        <MixupCard />
         <div className="card card-pad text-sm text-muted">
           <h3 className="label mb-2">{t('learn.howTitle')}</h3>
           <p>{t('learn.how')}</p>

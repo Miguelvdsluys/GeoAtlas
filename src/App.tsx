@@ -40,6 +40,7 @@ const WorldTrip = lazy(() => import('@/pages/WorldTrip'));
 const GhostRace = lazy(() => import('@/pages/GhostRace'));
 const Clock = lazy(() => import('@/pages/Clock'));
 const Antipode = lazy(() => import('@/pages/Antipode'));
+const Mixups = lazy(() => import('@/pages/Mixups'));
 const Wrapped = lazy(() => import('@/pages/Wrapped'));
 
 function useThemeSync() {
@@ -181,6 +182,7 @@ export default function App() {
               <Route path="/ghost" element={<GhostRace />} />
               <Route path="/clock" element={<Clock />} />
               <Route path="/antipode" element={<Antipode />} />
+              <Route path="/mixups" element={<Mixups />} />
               <Route path="/wrapped" element={<Wrapped />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

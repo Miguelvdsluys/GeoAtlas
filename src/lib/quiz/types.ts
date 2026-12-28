@@ -105,6 +105,8 @@ export interface AnswerResult {
   score: number; // 0..1
   correct: boolean;
   given: string;
+  /** id of the option or country that was chosen, when the answer was one (lib/mixups) */
+  picked?: string;
   expected: string;
   ms: number;
   hints: number;

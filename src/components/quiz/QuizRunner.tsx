@@ -32,6 +32,8 @@ import { BossHud, BossOutcome, type BossResult } from './Boss';
 import { DagprikScore } from './DagprikScore';
 import { GhostBar, GhostOutcome, useGhost } from './Ghost';
 import { encodeTrail } from '@/lib/ghost';
+import { detectMixup } from '@/lib/mixups';
+import { MixupHint } from './MixupHint';
 import { useBackHandler } from '@/hooks/useBackHandler';
 
 /** `at`: time since the start of the quiz when the answer was given (for the ghost trail of a level). */
@@ -253,6 +255,8 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     const st = useProgress.getState();
     for (const key of current.items) st.recordAnswer(key, { score: r.score, ms, hints: r.hints });
     if (r.itemScores) for (const [k, v] of Object.entries(r.itemScores)) if (!current.items.includes(k)) st.recordAnswer(k, { score: v, ms, hints: 0 });
+    const mixup = detectMixup(atlas, current, r);
+    if (mixup) st.addMixup(atlas, mixup.key, mixup.skill);
     const newStreak = r.correct ? streak + 1 : 0;
     setStreak(newStreak);
     setBestStreak((b) => Math.max(b, newStreak));
@@ -275,7 +279,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         if (ctx && ctx.cfg.difficulty !== diff) ctx.cfg = { ...ctx.cfg, difficulty: diff };
       }
     }
-  }, [current, answer, streak, cfg, done, usesLives, boss, bossHp, startTs]);
+  }, [atlas, current, answer, streak, cfg, done, usesLives, boss, bossHp, startTs]);
 
   const next = useCallback(() => {
     // answerLock is cleared by the first call: a double tap must not skip a question
@@ -505,6 +509,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
             </ul>
           </div>
         )}
+        <MixupHint done={done} />
         <div className="flex flex-wrap gap-2 p-5">
           {!embedded && <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('quiz.backToLibrary')}</button>}
           {embedded && <button className="btn-primary" onClick={onExit}>{t('common.continue')}</button>}
