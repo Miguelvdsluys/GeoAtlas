@@ -203,7 +203,8 @@ service cloud.firestore {
       function onlyChanged(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
       allow read: if signedIn() && request.auth.uid in resource.data.members;
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['host', 'hostName', 'members', 'joined', 'startedAt'])
+        && request.resource.data.keys().hasOnly(['host', 'hostName', 'members', 'joined', 'startedAt', 'questions'])
+        && request.resource.data.get('questions', 5) in [5, 10]
         && request.resource.data.host == request.auth.uid
         && request.resource.data.members == [request.auth.uid] && request.resource.data.joined == [request.auth.uid]
         && request.resource.data.startedAt == request.time
@@ -264,13 +265,15 @@ service cloud.firestore {
             || (request.resource.data.correct == resource.data.correct && request.resource.data.ms < resource.data.ms));
         allow delete: if signedIn() && (gone() || (resource.data.owner == request.auth.uid && !(request.auth.uid in game().members)));
         // Only the country of your own open attack, which this write finishes.
+        // Ten questions per attack, seven of them right; games without that number have five and three.
         function validTake() {
           let d = request.resource.data;
           let me = get(path(request.auth.uid)).data;
+          let total = game().get('questions', 5);
           return d.keys().hasOnly(['owner', 'from', 'correct', 'ms', 'takes', 'at'])
             && d.owner == request.auth.uid && running(game()) && request.auth.uid in game().joined
             && me.land == land && getAfter(path(request.auth.uid)).data.land == ''
-            && d.correct is int && d.correct >= 3 && d.correct <= 5
+            && d.correct is int && d.correct >= (total == 10 ? 7 : 3) && d.correct <= total
             && d.ms is int && d.ms >= 1000 && d.ms <= request.time.toMillis() - me.landAt.toMillis() + 5000
             && d.at == request.time;
         }

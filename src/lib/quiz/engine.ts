@@ -15,6 +15,7 @@ import type {
 import { CULTURE, type CultureCat } from '@/data/culture';
 import { SKYLINES, type SkylineCity } from '@/data/skylines';
 import { hasPhoto } from '@/lib/photos';
+import { landQuestion } from './land';
 import { FAMOUS_FEATURES, featureKindLabel, featurePhrase, goodFeatureName } from './features';
 
 export interface GenContext {
@@ -120,7 +121,7 @@ function chooseCountry(ctx: GenContext, pool: Country[], skill: string, filter?:
 }
 
 /** Distractor countries: similar ones (same continent / neighbours) at higher difficulty. */
-function distractors(ctx: GenContext, correct: Country, n: number, filter?: (c: Country) => boolean, labelOf?: (c: Country) => string): Country[] {
+export function distractors(ctx: GenContext, correct: Country, n: number, filter?: (c: Country) => boolean, labelOf?: (c: Country) => string): Country[] {
   const { atlas, cfg, rng } = ctx;
   const base = atlas.playable.filter((c) => c.id !== correct.id && (!filter || filter(c)));
   const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
@@ -156,7 +157,7 @@ function choiceOrType(ctx: GenContext, base: Omit<ChoiceQ, 'kind' | 'options' | 
 }
 
 let qid = 0;
-const nid = (p: string) => `${p}-${++qid}-${Date.now().toString(36)}`;
+export const nid = (p: string) => `${p}-${++qid}-${Date.now().toString(36)}`;
 
 // ------------------------------------------------------------------------------------ generators
 type Gen = (ctx: GenContext, pool: Country[]) => Question | null;
@@ -305,7 +306,7 @@ function nearFeature(atlas: AtlasData, cs: Country[], at: [number, number]): Cou
   return ds.filter((x) => x.d <= Math.min(min + 200, 700)).map((x) => x.c);
 }
 /** "het meer Titicaca", "de Noordzee" … */
-const featureName = (tx: T, f: PhysFeature) => featurePhrase(tx.lang, f, tx.fname(f), tx.kind(featureKindLabel(f)));
+export const featureName = (tx: T, f: PhysFeature) => featurePhrase(tx.lang, f, tx.fname(f), tx.kind(featureKindLabel(f)));
 
 const pinpoint: Gen = (ctx, pool) => {
   const { tx, cfg, rng, atlas } = ctx;
@@ -842,54 +843,6 @@ export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
   'find-country': findCountry, 'name-country': nameCountry, capitals, flags, silhouettes, neighbors, pinpoint, 'higher-lower': higherLower,
   landscape, physical, border, mystery, ranking, trivia, culture, skylines,
 };
-
-/**
- * Questions about one country for "Verover de wereld" (lib/conquest). The player knows which country it is, so only
- * questions that name the country and ask something about it: never "which country is this?".
- */
-const LAND_TOPICS: { id: string; mode: QuizModeId; variants: string[] }[] = [
-  { id: 'capital', mode: 'capitals', variants: ['capital-of', 'click'] },
-  { id: 'flag', mode: 'flags', variants: ['country-to-flag'] },
-  { id: 'neighbors', mode: 'neighbors', variants: ['default'] },
-  { id: 'highest', mode: 'physical', variants: ['highest'] },
-  { id: 'climate', mode: 'physical', variants: ['climate'] },
-  { id: 'city', mode: 'trivia', variants: ['largest-city'] },
-  { id: 'currency', mode: 'trivia', variants: ['currency'] },
-  { id: 'language', mode: 'trivia', variants: ['language'] },
-  { id: 'year', mode: 'trivia', variants: ['independence', 'eu', 'euro'] },
-  { id: 'population', mode: 'higher-lower', variants: ['population'] },
-  { id: 'area', mode: 'higher-lower', variants: ['area'] },
-];
-function landQuestion(ctx: GenContext): Question | null {
-  const { atlas, rng, used } = ctx;
-  const land = atlas.byId.get(ctx.cfg.focusIds?.[0] ?? '');
-  if (!land) return null;
-  const free = (id: string) => !used.has(`land:${id}`);
-  const ask = (topic: (typeof LAND_TOPICS)[number]): Question | null => {
-    used.add(`land:${topic.id}`);
-    for (const variant of shuffle(topic.variants, rng)) {
-      const c = { ...ctx, cfg: { ...ctx.cfg, mode: topic.mode, variant } };
-      let q: Question | null = null;
-      if (topic.mode === 'higher-lower') {
-        // against a random other country, until the difference is big enough to be fair
-        for (const other of sample(atlas.playable.filter((x) => x.id !== land.id), 12, rng)) if ((q = GENERATORS[topic.mode]!(c, [land, other]))) break;
-      } else q = GENERATORS[topic.mode]!(c, [land]);
-      // the flag above another question would give away the flag question
-      if (q) return q.kind === 'choice' && q.prompt.type === 'flag' ? { ...q, prompt: { type: 'text' } } : q;
-    }
-    return null;
-  };
-  // two-answer questions only when there is little else to ask about this country
-  const open = shuffle(LAND_TOPICS.filter((x) => free(x.id)), rng).sort((a, b) => Number(a.mode === 'higher-lower') - Number(b.mode === 'higher-lower'));
-  for (let topic of open) {
-    if (!free(topic.id)) continue;
-    // the explanation of the largest city names the capital too, so the capital is asked first
-    if (topic.id === 'city' && free('capital')) topic = LAND_TOPICS[0];
-    const q = ask(topic);
-    if (q) return q;
-  }
-  return null;
-}
 
 /** Generate the next question for a quiz; returns null when nothing more can be produced. */
 export function nextQuestion(ctx: GenContext): Question | null {

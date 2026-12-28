@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { Timestamp, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { deleteSocialData } from '@/state/social';
 import { finishAttack, inviteToConquest, joinConquest, leaveConquest, startAttack, startConquest, watchConquests } from '@/state/conquest';
 import { useConquestList } from '@/state/conquestList';
@@ -22,7 +22,7 @@ const db = (uid: string) => env.authenticatedContext(uid).firestore();
 const as = (uid: string) => { current.uid = uid; current.db = db(uid); };
 const admin = async <T,>(fn: (s: ReturnType<typeof db>) => Promise<T>) => { let r!: T; await env.withSecurityRulesDisabled(async (c) => { r = await fn(c.firestore() as never); }); return r; };
 const read = (...path: [string, ...string[]]) => admin(async (s) => (await getDoc(doc(s, ...path))).data());
-const game = async (id: string): Promise<ConquestGame> => { const v = (await read('conquests', id))!; return { id, host: v.host, hostName: v.hostName, members: v.members, joined: v.joined, startedAt: v.startedAt.toMillis() }; };
+const game = async (id: string): Promise<ConquestGame> => { const v = (await read('conquests', id))!; return { id, host: v.host, hostName: v.hostName, members: v.members, joined: v.joined, startedAt: v.startedAt.toMillis(), questions: v.questions ?? 5 }; };
 /** Moves the start of the game back, as if `ms` went by. */
 const age = (id: string, ms: number) => admin((s) => updateDoc(doc(s, 'conquests', id), { startedAt: Timestamp.fromMillis(Date.now() - ms) }));
 /** The attack started a minute ago, so an answering time below that is believable. */
@@ -60,20 +60,47 @@ beforeEach(async () => {
 describe('conquer the world', () => {
   it('only a better result takes a country over', async () => {
     const id = await newGame();
-    expect(await play(id, 'alice', 'FRA', 2, 9000)).toBe('missed');
-    expect(await play(id, 'alice', 'FRA', 4, 20000)).toBe('taken');
-    expect(await play(id, 'bob', 'FRA', 4, 25000)).toBe('held');
-    expect(await play(id, 'bob', 'FRA', 4, 15000)).toBe('taken');
-    expect(await read('conquests', id, 'lands', 'FRA')).toMatchObject({ owner: 'bob', from: 'alice', correct: 4, ms: 15000, takes: 2 });
-    expect(await play(id, 'alice', 'FRA', 5, 50000)).toBe('taken');
-    expect(await play(id, 'alice', 'FRA', 5, 30000)).toBe('taken'); // strengthening your own country
+    expect(await play(id, 'alice', 'FRA', 6, 9000)).toBe('missed');
+    expect(await play(id, 'alice', 'FRA', 8, 20000)).toBe('taken');
+    expect(await play(id, 'bob', 'FRA', 8, 25000)).toBe('held');
+    expect(await play(id, 'bob', 'FRA', 8, 15000)).toBe('taken');
+    expect(await read('conquests', id, 'lands', 'FRA')).toMatchObject({ owner: 'bob', from: 'alice', correct: 8, ms: 15000, takes: 2 });
+    expect(await play(id, 'alice', 'FRA', 10, 50000)).toBe('taken');
+    expect(await play(id, 'alice', 'FRA', 10, 30000)).toBe('taken'); // strengthening your own country
     expect(await read('conquests', id, 'players', 'alice')).toMatchObject({ day: 0, used: 4, land: '' });
   });
   it('a result that was already stored is reported as such when it is sent again', async () => {
     const id = await newGame();
-    expect(await play(id, 'alice', 'ITA', 4, 20000)).toBe('taken');
-    expect(await finishAttack(await game(id), 'ITA', { correct: 4, ms: 20000 })).toBe('taken');
+    expect(await play(id, 'alice', 'ITA', 8, 20000)).toBe('taken');
+    expect(await finishAttack(await game(id), 'ITA', { correct: 8, ms: 20000 })).toBe('taken');
     expect(await read('conquests', id, 'lands', 'ITA')).toMatchObject({ takes: 1 });
+  });
+  it('a week that started with five questions goes on with five', async () => {
+    const id = await newGame();
+    await admin((s) => updateDoc(doc(s, 'conquests', id), { questions: deleteField() }));
+    expect(await play(id, 'alice', 'FRA', 2, 9000)).toBe('missed');
+    expect(await play(id, 'alice', 'FRA', 3, 9000)).toBe('taken');
+    as('bob');
+    await startAttack(await game(id), 'FRA');
+    await wait(id, 'bob');
+    const b = db('bob');
+    const batch = writeBatch(b);
+    batch.set(doc(b, 'conquests', id, 'lands', 'FRA'), { owner: 'bob', from: 'alice', correct: 6, ms: 20000, takes: 2, at: serverTimestamp() });
+    batch.update(doc(b, 'conquests', id, 'players', 'bob'), { land: '' });
+    await assertFails(batch.commit());
+  });
+  it('the number of questions is five or ten and never changes', async () => {
+    const id = await newGame();
+    await assertFails(updateDoc(doc(db('alice'), 'conquests', id), { questions: 5 }));
+    const make = (extra: object) => {
+      const s = db('alice'), ref = doc(collection(s, 'conquests')), batch = writeBatch(s);
+      batch.set(ref, { host: 'alice', hostName: 'alice', members: ['alice'], joined: ['alice'], startedAt: serverTimestamp(), ...extra });
+      batch.set(doc(s, 'conquests', ref.id, 'players', 'alice'), { name: 'alice', day: 0, used: 0, land: '', landAt: serverTimestamp() });
+      return batch.commit();
+    };
+    await assertFails(make({ questions: 1 }));
+    await assertSucceeds(make({ questions: 10 }));
+    await assertSucceeds(make({})); // an app that is not updated yet
   });
   it('ten attacks per game day, and new ones the next day', async () => {
     const id = await newGame();
@@ -96,7 +123,7 @@ describe('conquer the world', () => {
     await startAttack(await game(id), 'DEU');
     await wait(id, 'bob');
     const b = db('bob');
-    const land = (x: object = {}) => ({ owner: 'bob', from: '', correct: 5, ms: 20000, takes: 1, at: serverTimestamp(), ...x });
+    const land = (x: object = {}) => ({ owner: 'bob', from: '', correct: 10, ms: 20000, takes: 1, at: serverTimestamp(), ...x });
     const take = (code: string, v: object, finish = true) => {
       const batch = writeBatch(b);
       batch.set(doc(b, 'conquests', id, 'lands', code), v);
@@ -105,8 +132,8 @@ describe('conquer the world', () => {
     };
     await assertFails(take('BEL', land())); // not the country under attack
     await assertFails(take('DEU', land(), false)); // the attack must be closed
+    await assertFails(take('DEU', land({ correct: 11 })));
     await assertFails(take('DEU', land({ correct: 6 })));
-    await assertFails(take('DEU', land({ correct: 2 })));
     await assertFails(take('DEU', land({ ms: 10 })));
     await assertFails(take('DEU', land({ ms: 900000 })));
     await assertFails(take('DEU', land({ owner: 'alice' })));
@@ -150,8 +177,8 @@ describe('conquer the world', () => {
   });
   it('leaving frees your countries; the host leaving, or deleting the account, ends the game', async () => {
     const id = await newGame();
-    await play(id, 'alice', 'FRA', 4, 20000);
-    await play(id, 'bob', 'ESP', 4, 20000);
+    await play(id, 'alice', 'FRA', 8, 20000);
+    await play(id, 'bob', 'ESP', 8, 20000);
     as('carol');
     await leaveConquest(await game(id)); // declining
     as('bob');

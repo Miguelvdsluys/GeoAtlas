@@ -10,7 +10,7 @@ import { useSocialData } from '@/state/social';
 import { useConquestList } from '@/state/conquestList';
 import { finishAttack, inviteToConquest, joinConquest, leaveConquest, startAttack, startConquest, useConquestGame } from '@/state/conquest';
 import {
-  CONQUEST_ATTACKS, CONQUEST_DAYS, CONQUEST_MAX_PLAYERS, CONQUEST_MIN, CONQUEST_QUESTIONS, attackConfig, attacksLeft, conquestColor, conquestWinKey, endsAt, isConquestWin, isRunning, nextAttacksAt, standings,
+  CONQUEST_ATTACKS, CONQUEST_DAYS, CONQUEST_MAX_PLAYERS, CONQUEST_MIN, CONQUEST_QUESTIONS, attackConfig, attacksLeft, conquestColor, conquestWinKey, endsAt, isConquestWin, isRunning, minCorrect, nextAttacksAt, standings,
   type AttackResult, type ConquestGame, type ConquestLand, type ConquestScore,
 } from '@/lib/conquest';
 import type { QuizConfig } from '@/lib/quiz/types';
@@ -83,10 +83,10 @@ export default function Conquest() {
   );
 }
 
-function Rules() {
+function Rules({ q = CONQUEST_QUESTIONS, min = CONQUEST_MIN }: { q?: number; min?: number }) {
   const { t } = useT();
   const rows = [
-    [FlagIcon, t('conquest.how1', { q: CONQUEST_QUESTIONS, min: CONQUEST_MIN })],
+    [FlagIcon, t('conquest.how1', { q, min })],
     [Swords, t('conquest.how2')],
     [Trophy, t('conquest.how3', { n: CONQUEST_ATTACKS, days: CONQUEST_DAYS })],
   ] as const;
@@ -198,7 +198,7 @@ function Game({ game, uid, name, friends, now, onPlaying }: { game: ConquestGame
           </div>
           {problem && <p role="alert" className="text-sm text-bad">{problem}</p>}
         </section>
-        <Rules />
+        <Rules q={game.questions} min={minCorrect(game)} />
       </>
     );
   }
@@ -222,7 +222,7 @@ function Game({ game, uid, name, friends, now, onPlaying }: { game: ConquestGame
   const begin = (land: string) => run(async () => {
     const p = await startAttack(game, land);
     if (!p) { setProblem(t('conquest.noAttacks')); return; }
-    setAttack({ land, cfg: attackConfig(game.id, uid, p) });
+    setAttack({ land, cfg: attackConfig(game, uid, p) });
   }, t('conquest.clock'));
 
   return (
@@ -241,7 +241,7 @@ function Game({ game, uid, name, friends, now, onPlaying }: { game: ConquestGame
         <section className="card flex flex-wrap items-center gap-3 border-accent/40 p-4" data-testid="conquest-pending">
           <Swords className="h-5 w-5 shrink-0 text-accent" />
           <div className="min-w-0 flex-1 basis-48 text-sm"><div className="font-semibold">{t('conquest.pending', { land: country(me.land) })}</div><div className="text-muted">{t('conquest.pendingNote')}</div></div>
-          <button className="btn-primary" onClick={() => setAttack({ land: me.land, cfg: attackConfig(game.id, uid, me) })}>{t('conquest.resume')}</button>
+          <button className="btn-primary" onClick={() => setAttack({ land: me.land, cfg: attackConfig(game, uid, me) })}>{t('conquest.resume')}</button>
         </section>
       )}
 
@@ -253,7 +253,7 @@ function Game({ game, uid, name, friends, now, onPlaying }: { game: ConquestGame
           </div>
           <div ref={panelRef} className="scroll-mb-24 space-y-3 border-t border-line p-4 lg:scroll-mb-4">
             {selected
-              ? <LandPanel name={country(selected)} land={landById.get(selected)} owner={landById.has(selected) ? playerName(landById.get(selected)!.owner) : ''} mine={landById.get(selected)?.owner === uid}
+              ? <LandPanel total={game.questions} min={minCorrect(game)} name={country(selected)} land={landById.get(selected)} owner={landById.has(selected) ? playerName(landById.get(selected)!.owner) : ''} mine={landById.get(selected)?.owner === uid}
                   color={fills[selected]} running={running} left={left} busy={busy} onAttack={() => begin(selected)} />
               : <p className="text-sm text-muted">{t('conquest.pick')}</p>}
             {problem && <p role="alert" className="text-sm text-bad">{problem}</p>}
@@ -286,7 +286,7 @@ function Game({ game, uid, name, friends, now, onPlaying }: { game: ConquestGame
                     <span className="mt-1 h-3 w-3 shrink-0 rounded-full" style={{ background: fills[l.id] }} />
                     <span className="min-w-0 flex-1">
                       {t(!l.from ? 'conquest.eventTook' : l.from === l.owner ? 'conquest.eventKept' : 'conquest.eventFrom', { name: playerName(l.owner), land: country(l.id), from: l.from === uid ? t('conquest.you') : playerName(l.from) })}
-                      <span className="block text-xs text-muted">{tx.date(l.at, { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · {t('conquest.result', { correct: l.correct, total: CONQUEST_QUESTIONS, time: fmtDuration(l.ms) })}</span>
+                      <span className="block text-xs text-muted">{tx.date(l.at, { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · {t('conquest.result', { correct: l.correct, total: game.questions, time: fmtDuration(l.ms) })}</span>
                     </span>
                   </button>
                 </li>
@@ -296,7 +296,7 @@ function Game({ game, uid, name, friends, now, onPlaying }: { game: ConquestGame
           <Players game={game} uid={uid} friends={friends} running={running} onLeave={() => setLeaving(true)} />
         </div>
       </div>
-      <Rules />
+      <Rules q={game.questions} min={minCorrect(game)} />
       <Modal open={leaving} onClose={() => setLeaving(false)} title={game.host === uid ? t('conquest.stop') : t('conquest.leave')}>
         <p className="mb-4 text-sm text-muted">{game.host === uid ? t('conquest.stopText') : t('conquest.leaveText')}</p>
         <button className="btn-primary" disabled={busy} onClick={() => run(async () => { await leaveConquest(game); setLeaving(false); })}>{game.host === uid ? t('conquest.stop') : t('conquest.leave')}</button>
@@ -317,12 +317,11 @@ function Stat({ label, value, sub, testId }: { label: string; value: string; sub
 }
 
 /** The chosen country: who has it, what you need, and the button. No flag here, because that can be a question. */
-function LandPanel({ name, land, owner, mine, color, running, left, busy, onAttack }: {
-  name: string; land?: ConquestLand; owner: string; mine: boolean; color?: string; running: boolean; left: number; busy: boolean; onAttack: () => void;
+function LandPanel({ total, min, name, land, owner, mine, color, running, left, busy, onAttack }: {
+  total: number; min: number; name: string; land?: ConquestLand; owner: string; mine: boolean; color?: string; running: boolean; left: number; busy: boolean; onAttack: () => void;
 }) {
   const { t } = useT();
-  const total = CONQUEST_QUESTIONS;
-  const need = !land ? t('conquest.needFree', { min: CONQUEST_MIN, total })
+  const need = !land ? t('conquest.needFree', { min, total })
     : land.correct >= total ? t('conquest.needFaster', { total, time: fmtDuration(land.ms) })
       : t('conquest.needBeat', { correct: land.correct, time: fmtDuration(land.ms) });
   return (
@@ -413,7 +412,7 @@ function Attack({ game, uid, owner, land, cfg, onExit }: { game: ConquestGame; u
       : (
         <div className="flex items-center gap-3" role="status" data-testid="conquest-result">
           <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${result === 'taken' ? 'bg-good/15 text-good' : 'bg-warn/15 text-warn'}`}>{result === 'taken' ? <FlagIcon className="h-6 w-6" /> : <Shield className="h-6 w-6" />}</span>
-          <p className="font-display text-lg font-semibold">{t(`conquest.out.${result}`, { land: name, min: CONQUEST_MIN })}</p>
+          <p className="font-display text-lg font-semibold">{t(`conquest.out.${result}`, { land: name, min: minCorrect(game) })}</p>
         </div>
       );
   return (

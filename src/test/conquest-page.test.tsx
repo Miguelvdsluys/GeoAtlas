@@ -29,9 +29,9 @@ vi.mock('@/state/conquest', () => ({
   startConquest: mock.start, joinConquest: mock.join, leaveConquest: mock.leave, startAttack: mock.attack, finishAttack: mock.finish, inviteToConquest: vi.fn().mockResolvedValue([]),
 }));
 
-const game = (o: Partial<ConquestGame> = {}): ConquestGame => ({ id: 'g1', host: 'sam', hostName: 'Sam', members: ['sam', 'me'], joined: ['sam', 'me'], startedAt: Date.now() - 1000, ...o });
+const game = (o: Partial<ConquestGame> = {}): ConquestGame => ({ id: 'g1', host: 'sam', hostName: 'Sam', members: ['sam', 'me'], joined: ['sam', 'me'], startedAt: Date.now() - 1000, questions: 10, ...o });
 const player = (uid: string, name: string, o: Partial<ConquestPlayer> = {}): ConquestPlayer => ({ uid, name, day: 0, used: 0, land: '', ...o });
-const land = (id: string, owner: string, o: Partial<ConquestLand> = {}): ConquestLand => ({ id, owner, from: '', correct: 4, ms: 30000, takes: 1, at: Date.now() - 500, ...o });
+const land = (id: string, owner: string, o: Partial<ConquestLand> = {}): ConquestLand => ({ id, owner, from: '', correct: 8, ms: 30000, takes: 1, at: Date.now() - 500, ...o });
 const mount = (games: ConquestGame[]) => {
   useConquestList.setState({ status: 'ready', games });
   return render(<MemoryRouter><AtlasContextProvider value={atlas}><Conquest /><ConquestCard /></AtlasContextProvider></MemoryRouter>);
@@ -67,17 +67,21 @@ describe('conquer the world page', () => {
   });
   it('shows what it takes to win a country, and tells which ones were taken from you', () => {
     localStorage.setItem('geoatlas-conquest-visit:g1', String(Date.now() - 60000));
-    mock.lands = [land('ITA', 'sam', { from: 'me' }), land('FRA', 'sam', { correct: 5 }), land('ESP', 'me')];
+    mock.lands = [land('ITA', 'sam', { from: 'me' }), land('FRA', 'sam', { correct: 10 }), land('ESP', 'me')];
     mount([game()]);
     expect(screen.getByTestId('conquest-lost')).toHaveTextContent('Afgepakt sinds je vorige bezoek: Italië (Sam)');
     expect(screen.getByTestId('conquest-standings')).toHaveTextContent('Sam2 landen');
     expect(screen.getByTestId('conquest-attacks')).toHaveTextContent('7 van 10');
     choose('Frankrijk');
-    expect(screen.getByTestId('conquest-land')).toHaveTextContent('Haal alle 5 goed in minder dan 30 s.');
+    expect(screen.getByTestId('conquest-land')).toHaveTextContent('Haal alle 10 goed in minder dan 30 s.');
     choose('Italië');
-    expect(screen.getByTestId('conquest-land')).toHaveTextContent('Haal meer dan 4 goed, of 4 in minder dan 30 s.');
+    expect(screen.getByTestId('conquest-land')).toHaveTextContent('Haal meer dan 8 goed, of 8 in minder dan 30 s.');
     choose('Spanje');
     expect(screen.getByTestId('conquest-attack')).toHaveTextContent('Verdediging versterken');
+    choose('Peru');
+    expect(screen.getByTestId('conquest-land')).toHaveTextContent('Haal minstens 7 van de 10 goed.');
+    cleanup();
+    mount([game({ questions: 5 })]); // a week that started with five questions
     choose('Peru');
     expect(screen.getByTestId('conquest-land')).toHaveTextContent('Haal minstens 3 van de 5 goed.');
   });
