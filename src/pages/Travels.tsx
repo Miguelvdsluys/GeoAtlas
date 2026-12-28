@@ -16,7 +16,6 @@ import { FriendsTravels } from '@/components/travel/FriendsTravels';
 import { TravelFactsCard } from '@/components/travel/TravelFactsCard';
 import { AntipodeTravelCard } from '@/pages/Antipode';
 import { Globe, type GlobeHandle } from '@/components/map/Globe';
-import { countsAs } from '@/lib/overseas';
 import { travelFacts } from '@/lib/travelFacts';
 import { useKeyboardInset } from '@/lib/useKeyboardInset';
 import { quizUrl } from '@/lib/quiz/url';
@@ -72,13 +71,6 @@ export default function Travels() {
     for (const id of travelIds(travel, 'been')) f[id] = BEEN_FILL;
     return f;
   }, [travel]);
-  // the globe draws whole countries: a visited part (England, Réunion) colours its country
-  const globeFills = useMemo(() => {
-    const f: Record<string, string> = {};
-    for (const id of countsAs(travelIds(travel, 'wish'))) f[id] = WISH_FILL;
-    for (const id of countsAs(travelIds(travel, 'been'))) f[id] = BEEN_FILL;
-    return f;
-  }, [travel]);
 
   const toggle = (id: string) => {
     if (!pickable.has(id)) return;
@@ -93,10 +85,8 @@ export default function Travels() {
     // wait for the keyboard to close and the map to get its full size again
     setTimeout(() => {
       if (view === 'globe') {
-        if ('id' in target) {
-          const shape = atlas.shapeById.has(target.id) ? target.id : [...countsAs([target.id])].find((x) => atlas.shapeById.has(x));
-          if (shape) void globeRef.current?.flyTo(shape);
-        } else void globeRef.current?.flyToPoint(target.lng, target.lat, 6);
+        if ('id' in target) void globeRef.current?.flyTo(target.id);
+        else void globeRef.current?.flyToPoint(target.lng, target.lat, 6);
       } else if ('id' in target) mapRef.current?.flyTo([target.id], { maxZoom: 5 });
       else mapRef.current?.flyToPoint(target.lng, target.lat, 14);
     }, 350);
@@ -122,7 +112,7 @@ export default function Travels() {
   );
 
   const map = view === 'globe'
-    ? <Globe ref={globeRef} layer="plain" fast showLabels strongBorders fills={globeFills} markers={markers} onCountryClick={(id) => toggle(id)} ariaLabel={t('travel.title')} />
+    ? <Globe ref={globeRef} layer="plain" fast showLabels strongBorders fills={fills} areas={areas} markers={markers} onCountryClick={(id) => toggle(id)} ariaLabel={t('travel.title')} />
     : <WorldMap ref={mapRef} layer="plain" className="travel-map" fills={fills} areas={areas} onCountryClick={(id) => toggle(id)} showLabels markers={markers} />;
   const legend = (
     <>

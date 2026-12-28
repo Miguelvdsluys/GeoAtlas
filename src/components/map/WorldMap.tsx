@@ -7,19 +7,13 @@ import 'd3-transition';
 import type { Feature, Geometry, MultiPolygon, Polygon } from 'geojson';
 import { useAtlas, useClimate, usePhysical } from '@/data/atlas';
 import type { AtlasData, CountryShape, PhysFeature } from '@/data/types';
-import { useProgress } from '@/state/progress';
 import { useReducedMotion, type ProjectionId } from '@/state/settings';
-import { countryMastery } from '@/lib/srs';
-import { DISCOVERED_LEVEL } from '@/lib/explore';
-import { subsolarPoint, zoneOffsetMinutes, koppenColor } from '@/lib/geo';
-import {
-  makeProjection, focusGeometry, politicalColoring, MASTERY_COLORS, ramp, DENSITY_STOPS, ELEV_STOPS, TZ_COLORS,
-  densityT, elevT, tzBand,
-} from '@/lib/mapUtil';
+import { subsolarPoint, koppenColor } from '@/lib/geo';
+import { makeProjection, focusGeometry, FOG } from '@/lib/mapUtil';
+import { useCountryFill } from './useCountryFill';
 import { useT } from '@/i18n';
 
-/** Colour of countries still under the fog on the discovery map. */
-export const FOG = '#5d6b7a';
+export { FOG };
 export interface PhysLayers { lakes?: boolean; rivers?: boolean; ranges?: boolean; deserts?: boolean }
 export type MapLayer = 'political' | 'physical' | 'density' | 'terrain' | 'climate' | 'timezones' | 'water' | 'mountains' | 'knowledge' | 'explore' | 'plain';
 export type CountryMark = 'correct' | 'wrong' | 'target' | 'hint' | 'dim' | 'chosen' | 'route' | 'start' | 'end';
@@ -118,12 +112,6 @@ function geoEntry(atlas: AtlasData, projId: ProjectionId): GeoEntry {
   });
   PATH_CACHE.set(projId, entry);
   return entry;
-}
-const COLORING = new WeakMap<object, Map<string, number>>();
-function cachedColoring(atlas: ReturnType<typeof useAtlas>) {
-  let c = COLORING.get(atlas);
-  if (!c) { c = politicalColoring(atlas.countries); COLORING.set(atlas, c); }
-  return c;
 }
 
 interface Projected { id: string; d: string; cx: number; cy: number; areaPx: number; small: boolean; playable: boolean }
@@ -233,7 +221,6 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
   const [hiTick, setHiTick] = useState(0);
   const transformRef = useRef<ZoomTransform>(zoomIdentity);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
-  const items = useProgress((s) => (layer === 'knowledge' || layer === 'explore' ? s.items : null));
 
   const needsPhys = physicalOverlay || !!highlightFeature || !!(physLayers && Object.values(physLayers).some(Boolean)) || ['physical', 'terrain', 'water', 'mountains'].includes(layer);
   const { phys } = usePhysicalMaybe(needsPhys);
@@ -270,43 +257,7 @@ export const WorldMap = forwardRef<MapHandle, WorldMapProps>(function WorldMap(p
     });
   }, [geo, fit]);
 
-  const coloring = useMemo(() => cachedColoring(atlas), [atlas]);
-  const fillFn = useMemo(() => {
-    const masteryCache = new Map<string, number>();
-    const exploreSeen = new Set<string>();
-    if (items) for (const c of atlas.playable) {
-      const m = countryMastery(items, c.id);
-      masteryCache.set(c.id, m.level);
-      if (m.attempts > 0) exploreSeen.add(c.id);
-    }
-    const now = new Date();
-    return (id: string): string => {
-      if (fills?.[id]) return fills[id];
-      const c = atlas.byId.get(id);
-      if (!c || c.status === 'special') return 'var(--land-special)';
-      switch (layer) {
-        case 'plain': return 'var(--land)';
-        case 'political': return c.sovereign ? `var(--pol-${coloring.get(id) ?? 0})` : 'var(--land-territory)';
-        case 'knowledge': return c.sovereign ? MASTERY_COLORS[masteryCache.get(id) ?? 0] : 'var(--land-territory)';
-        case 'explore': {
-          if (!c.sovereign) return FOG;
-          const l = masteryCache.get(id) ?? 0;
-          const pol = `var(--pol-${coloring.get(id) ?? 0})`;
-          return l >= DISCOVERED_LEVEL ? pol : exploreSeen.has(id) ? `color-mix(in srgb, ${pol} 40%, ${FOG})` : FOG;
-        }
-        case 'density': return c.density != null ? ramp(DENSITY_STOPS, densityT(c.density)) : 'var(--land-territory)';
-        case 'terrain': return c.highest ? ramp(ELEV_STOPS, elevT(c.highest.elevation)) : 'var(--land-territory)';
-        case 'timezones': {
-          const off = c.capitalTz ? zoneOffsetMinutes(c.capitalTz, now) : c.timezones[0] ?? null;
-          return off == null ? 'var(--land-territory)' : TZ_COLORS[tzBand(off)];
-        }
-        case 'physical': return c.climate[0] ? `color-mix(in srgb, ${koppenColor(c.climate[0].k)} 55%, var(--land-physical))` : 'var(--land-physical)';
-        case 'climate': return 'transparent';
-        case 'water': case 'mountains': return 'var(--land-muted)';
-        default: return 'var(--land)';
-      }
-    };
-  }, [atlas, layer, fills, coloring, items]);
+  const fillFn = useCountryFill(layer, fills);
 
   // On tall, narrow containers (phones) start zoomed in so the map fills the height.
   const baseTransform = useMemo(() => {

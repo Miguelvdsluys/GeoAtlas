@@ -115,14 +115,15 @@ export function useAtlas(): AtlasData {
 }
 
 /** Lazily load the physical geography layer. */
-export function usePhysical() {
+export function usePhysical(enabled = true) {
   const [phys, setPhys] = useState<AtlasData['physical']>(null);
   const [error, setError] = useState<Error | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     loadPhysical().then((p) => alive && setPhys(p)).catch((e) => alive && setError(e));
     return () => { alive = false; };
-  }, []);
+  }, [enabled]);
   return { phys, error };
 }
 

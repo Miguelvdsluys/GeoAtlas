@@ -3,18 +3,22 @@ import { geoOrthographic, geoPath, geoGraticule10, geoContains, geoBounds, geoCi
 import { feature } from 'topojson-client';
 import { presimplify, simplify, quantile } from 'topojson-simplify';
 import type { Topology, GeometryCollection } from 'topojson-specification';
-import { useAtlas } from '@/data/atlas';
+import type { Feature } from 'geojson';
+import { useAtlas, useClimate, usePhysical } from '@/data/atlas';
 import type { CountryShape } from '@/data/types';
-import { useProgress } from '@/state/progress';
 import { useReducedMotion } from '@/state/settings';
-import { countryMastery } from '@/lib/srs';
 import { subsolarPoint } from '@/lib/geo';
-import { focusGeometry, politicalColoring } from '@/lib/mapUtil';
+import { focusGeometry } from '@/lib/mapUtil';
+import { CITY_DOT } from '@/lib/travelColors';
 import { useT } from '@/i18n';
-import type { CountryMark, MapMarker } from './WorldMap';
+import { type Cap, capOf, climateRaster, paintClimate, resolveColor, thinned } from './globeDraw';
+import { useCountryFill } from './useCountryFill';
+import type { CountryMark, MapArea, MapLayer, MapLine, MapMarker } from './WorldMap';
 
 export interface GlobeHandle {
   flyTo: (id: string, opts?: { duration?: number; zoom?: number }) => Promise<void>;
+  /** Turns to a group of countries (a continent) and zooms so they fit. */
+  flyToAll: (ids: string[]) => Promise<void>;
   flyToPoint: (lng: number, lat: number, zoom?: number) => Promise<void>;
   spinTo: (id: string) => Promise<void>;
   reset: () => void;
@@ -22,11 +26,14 @@ export interface GlobeHandle {
 }
 
 export interface GlobeProps {
-  layer?: 'political' | 'knowledge' | 'plain';
+  layer?: MapLayer;
+  /** Clickable places on top of the countries (overseas parts), as on the flat map. */
+  areas?: MapArea[];
   fills?: Record<string, string>;
   marks?: Record<string, CountryMark>;
   selected?: string | null;
   markers?: MapMarker[];
+  lines?: MapLine[];
   onCountryClick?: (id: string, lngLat: [number, number]) => void;
   /** A tap on the globe (sea included), with the point that was tapped. */
   onMapClick?: (lngLat: [number, number]) => void;
@@ -39,6 +46,12 @@ export interface GlobeProps {
   fast?: boolean;
   /** Draw country names on the visible side (more names as you zoom in). */
   showLabels?: boolean;
+  /** Mark the capitals; their names appear once there is room for them. */
+  showCapitals?: boolean;
+  /** River, lake, sea, ... to light up. */
+  highlightFeature?: string | null;
+  /** Part of the frame covered by a panel: the globe moves to the middle of what is left. */
+  inset?: { right?: number; bottom?: number };
   /** Darker, thicker country borders (like the travel map). */
   strongBorders?: boolean;
 }
@@ -77,9 +90,9 @@ const MARK_VAR: Record<CountryMark, string> = {
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, ref) {
-  const { layer = 'political', fills, marks, selected, markers, onCountryClick, onMapClick, autoRotate = false, dayNight = false, interactive = true, className = '', ariaLabel, fast = false, showLabels = false, strongBorders = false } = props;
+  const { layer = 'political', areas, fills, marks, selected, markers, lines, onCountryClick, onMapClick, autoRotate = false, dayNight = false, interactive = true, className = '', ariaLabel, fast = false, showLabels = false, showCapitals = false, highlightFeature, inset, strongBorders = false } = props;
   const atlas = useAtlas();
-  const { name, t } = useT();
+  const { name, fname, lang, t } = useT();
   const reduced = useReducedMotion();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -89,7 +102,6 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
   const busy = useRef(false); // animating or dragging → use low-res geometry
   const raf = useRef<number | null>(null);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
-  const items = useProgress((s) => (layer === 'knowledge' ? s.items : null));
   const [themeTick, setThemeTick] = useState(0);
 
   useEffect(() => {
@@ -107,52 +119,84 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
   const tinyShapes = useMemo(() => simplified(atlas, 0.12), [atlas]);
   // bounding cap per shape (centre + radius in degrees), so shapes on the far side are skipped
   const caps = useMemo(() => {
-    const m = new Map<string, { c: [number, number]; r: number }>();
+    const m = new Map<string, Cap>();
     for (const s of tinyShapes) {
-      const c = geoCentroid(s) as [number, number];
-      let r = 0;
-      const walk = (a: unknown): void => {
-        if (Array.isArray(a) && typeof a[0] === 'number') { r = Math.max(r, geoDistanceDeg(c, a as [number, number])); return; }
-        if (Array.isArray(a)) a.forEach(walk);
-      };
-      walk((s.geometry as { coordinates?: unknown }).coordinates);
+      const { c, r } = capOf(s);
       m.set(s.id, { c, r: r + 1.5 }); // a little slack for the full-detail outline
     }
     return m;
   }, [tinyShapes]);
   const bounds = useMemo(() => atlas.shapes.map((s) => ({ s, b: geoBounds(s) })), [atlas]);
-  const coloring = useMemo(() => politicalColoring(atlas.countries), [atlas]);
 
   const colors = useMemo(() => {
     void themeTick;
     if (typeof document === 'undefined') return null;
-    const pol = Array.from({ length: 6 }, (_, i) => cssVar(`--pol-${i}`));
-    const m = Array.from({ length: 5 }, (_, i) => cssVar(`--m${i}`));
     const marksC = Object.fromEntries(Object.entries(MARK_VAR).map(([k, v]) => [k, cssVar(v)])) as Record<CountryMark, string>;
     const dark = document.documentElement.dataset.theme === 'dark';
-    return { pol, m, marks: marksC, land: cssVar('--land'), territory: cssVar('--land-territory'), border: cssVar('--border'), ocean: cssVar('--ocean-fill'), ocean2: cssVar('--ocean-fill-2'), grat: cssVar('--graticule'), accent: `rgb(${cssVar('--accent').split(' ').join(',')})`, dark };
+    return { marks: marksC, land: cssVar('--land'), border: cssVar('--border'), ocean: cssVar('--ocean-fill'), ocean2: cssVar('--ocean-fill-2'), grat: cssVar('--graticule'), river: cssVar('--river'), lake: cssVar('--lake'), range: cssVar('--range'), rangeStroke: cssVar('--range-stroke'), desert: cssVar('--desert-dot'), label: cssVar('--label'), halo: cssVar('--label-halo'), accent: `rgb(${cssVar('--accent').split(' ').join(',')})`, dark };
   }, [themeTick]);
 
+  const layerFill = useCountryFill(layer, fills);
   const fillOf = useMemo(() => {
-    const mastery = new Map<string, number>();
-    if (items) for (const c of atlas.playable) mastery.set(c.id, countryMastery(items, c.id).level);
+    const cache = new Map<string, string>(); // resolving a CSS variable is slow, so once per country
     return (id: string): string => {
       if (!colors) return '#ccc';
       const mk = marks?.[id];
       if (mk) return colors.marks[mk];
-      if (fills?.[id]) return fills[id];
-      const c = atlas.byId.get(id);
-      if (!c || !c.sovereign) return colors.territory;
-      if (layer === 'plain') return colors.land;
-      if (layer === 'knowledge') return colors.m[mastery.get(id) ?? 0];
-      return colors.pol[coloring.get(id) ?? 0];
+      let c = cache.get(id);
+      if (!c) { c = resolveColor(layerFill(id), cssVar); cache.set(id, c); }
+      return c;
     };
-  }, [colors, marks, fills, atlas, layer, items, coloring]);
+  }, [colors, marks, layerFill]);
+
+  const areaList = useMemo(() => (areas ?? []).map((a) => ({ ...a, cap: capOf(a.geometry), km2: geoArea(a.geometry) * 6371 ** 2 })), [areas]);
+  const areaById = useMemo(() => new Map(areaList.map((a) => [a.id, a])), [areaList]);
 
   // biggest countries first, so they win when names overlap
-  const labelList = useMemo(() => (showLabels
-    ? atlas.countries.filter((c) => c.centroid && c.area).sort((a, b) => (b.area ?? 0) - (a.area ?? 0)).map((c) => ({ c, label: name(c) }))
-    : []), [atlas, showLabels, name]);
+  const labelList = useMemo(() => {
+    if (!showLabels) return [];
+    const covered = new Set(areaList.map((a) => a.covers));
+    return [
+      ...atlas.countries.filter((c) => c.centroid && c.area && c.status !== 'special' && !covered.has(c.id)).map((c) => ({ at: c.centroid, km2: c.area ?? 0, bold: c.sovereign, label: name(c) })),
+      ...areaList.map((a) => ({ at: a.cap.c, km2: a.km2, bold: false, label: a.label })),
+    ].sort((a, b) => b.km2 - a.km2);
+  }, [atlas, showLabels, name, areaList]);
+  const capitalList = useMemo(() => (showCapitals
+    ? atlas.playable.filter((c) => c.capitals.length).sort((a, b) => (b.area ?? 0) - (a.area ?? 0)).map((c) => ({ id: c.id, at: [c.capitals[0].lng, c.capitals[0].lat] as [number, number], label: c.capitals[0][lang] }))
+    : []), [atlas, showCapitals, lang]);
+
+  // ---- layers: rivers, lakes, mountains, deserts, climate zones ------------------------------
+  const physLayer = ['physical', 'terrain', 'water', 'mountains'].includes(layer);
+  const { phys } = usePhysical(physLayer || !!highlightFeature);
+  const physItems = useMemo(() => {
+    if (!phys || !physLayer) return [];
+    const item = (kind: 'desert' | 'range' | 'lake' | 'river') => (f: Feature) => ({ kind, f, thin: thinned(f), cap: capOf(f), rank: atlas.featureById.get(String(f.id))?.rank ?? 6 });
+    const region = (k: string) => phys.regions.filter((f) => String(f.id).startsWith(`${k}:`));
+    return [
+      ...(layer === 'physical' ? region('desert').map(item('desert')) : []),
+      ...(layer !== 'water' ? region('range').map(item('range')) : []),
+      ...(layer !== 'mountains' ? [...phys.lakes.map(item('lake')), ...phys.rivers.map(item('river'))] : []),
+    ];
+  }, [phys, physLayer, layer, atlas]);
+  const highlight = useMemo(() => (phys && highlightFeature
+    ? [...phys.rivers, ...phys.lakes, ...phys.regions, ...phys.marine].find((f) => String(f.id) === highlightFeature) ?? null
+    : null), [phys, highlightFeature]);
+  const seas = useMemo(() => (layer === 'physical' || layer === 'water' ? atlas.features.filter((f) => (f.kind === 'ocean' || f.kind === 'sea') && (f.rank ?? 9) <= 3) : []), [atlas, layer]);
+  const peaks = useMemo(() => (layer === 'terrain' || layer === 'mountains' ? atlas.features.filter((f) => f.kind === 'peak' && (f.elevation ?? 0) > 3000) : []), [atlas, layer]);
+  const climateGrid = useClimate(layer === 'climate');
+  const climate = useMemo(() => (layer === 'climate' && climateGrid ? climateRaster(climateGrid) : null), [layer, climateGrid]);
+  const climateCanvas = useRef<{ key: string; el: HTMLCanvasElement } | null>(null);
+
+  // the night moves along while the globe is open
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!dayNight) return;
+    setNow(new Date());
+    const id = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(id);
+  }, [dayNight]);
+
+  const shift = useRef<[number, number]>([0, 0]);
 
   const lastBusy = useRef(0);
   const sharpen = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -170,38 +214,57 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     const r = (Math.min(w, h) / 2 - 14) * zoom.current;
-    projection.translate([w / 2, h / 2]).scale(r).rotate(rot.current);
+    const cx = w / 2 + shift.current[0], cy = h / 2 + shift.current[1];
+    projection.translate([cx, cy]).scale(r).rotate(rot.current);
     const path = geoPath(projection, ctx);
 
     // atmosphere glow
-    const glow = ctx.createRadialGradient(w / 2, h / 2, r * 0.92, w / 2, h / 2, r * 1.12);
+    const glow = ctx.createRadialGradient(cx, cy, r * 0.92, cx, cy, r * 1.12);
     glow.addColorStop(0, colors.dark ? 'rgba(90,170,220,0.35)' : 'rgba(40,120,170,0.22)');
     glow.addColorStop(1, 'rgba(40,120,170,0)');
     ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(w / 2, h / 2, r * 1.12, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, r * 1.12, 0, Math.PI * 2); ctx.fill();
 
     // ocean sphere with light
-    const og = ctx.createRadialGradient(w / 2 - r * 0.35, h / 2 - r * 0.4, r * 0.1, w / 2, h / 2, r);
+    const og = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
     og.addColorStop(0, colors.ocean);
     og.addColorStop(1, colors.ocean2);
     ctx.beginPath(); path({ type: 'Sphere' }); ctx.fillStyle = og; ctx.fill();
 
     ctx.beginPath(); path(geoGraticule10()); ctx.strokeStyle = colors.grat; ctx.lineWidth = 0.6; ctx.stroke();
 
-    const center = projection.invert?.([w / 2, h / 2]) as [number, number] | undefined;
+    const center: [number, number] = [-rot.current[0], -rot.current[1]];
+    const moving = busy.current;
+    if (climate) {
+      // coarse while moving, sharp once still; kept until the view changes
+      const s = moving ? 0.4 : Math.min(1.5, dpr);
+      const ck = `${rot.current.join(',')}|${zoom.current}|${cx},${cy}|${w}x${h}|${s}`;
+      if (climateCanvas.current?.key !== ck) {
+        const el = climateCanvas.current?.el ?? document.createElement('canvas');
+        el.width = Math.ceil(w * s); el.height = Math.ceil(h * s);
+        const c2 = el.getContext('2d')!;
+        const img = c2.createImageData(el.width, el.height);
+        paintClimate(img, climate, cx * s, cy * s, r * s, center);
+        c2.putImageData(img, 0, 0);
+        climateCanvas.current = { key: ck, el };
+      }
+      const { el } = climateCanvas.current!;
+      ctx.drawImage(el, 0, 0, el.width / s, el.height / s);
+    }
     // detail: light while moving; once still, first medium and a moment later full detail when zoomed in,
     // so the last frame of a movement never stalls on the heavy outlines
-    const now = performance.now();
-    if (busy.current) lastBusy.current = now;
-    const settling = now - lastBusy.current < 250;
+    const time = performance.now();
+    if (moving) lastBusy.current = time;
+    const settling = time - lastBusy.current < 250;
     if (!busy.current && settling && zoom.current >= 2.2) { if (sharpen.current) clearTimeout(sharpen.current); sharpen.current = setTimeout(() => { sharpen.current = null; drawRef.current(); }, 260); }
     const all = busy.current ? tinyShapes : zoom.current < 2.2 || settling ? lowShapes : atlas.shapes;
     // only what is on screen: the near side, and when zoomed in only the part inside the frame
-    const halfDiag = Math.hypot(w, h) / 2;
+    const halfDiag = Math.hypot(w / 2 + Math.abs(shift.current[0]), h / 2 + Math.abs(shift.current[1]));
     const reach = halfDiag < r ? (Math.asin(halfDiag / r) * 180) / Math.PI + 2 : 90;
-    const shapes = center ? all.filter((s) => { const cap = caps.get(s.id); return !cap || geoDistanceDeg(center, cap.c) - cap.r < reach; }) : all;
+    const near = (cap?: Cap) => !cap || geoDistanceDeg(center, cap.c) - cap.r < reach;
+    const shapes = all.filter((s) => near(caps.get(s.id)));
     // projected outlines are cached per view, so a redraw for new colours (a tap) skips the projection work
-    const key = `${rot.current.join(',')}|${zoom.current}|${w}x${h}|${all === tinyShapes ? 't' : all === lowShapes ? 'l' : 'f'}`;
+    const key = `${rot.current.join(',')}|${zoom.current}|${cx},${cy}|${w}x${h}|${all === tinyShapes ? 't' : all === lowShapes ? 'l' : 'f'}`;
     if (pathCache.current.key !== key) {
       const geo = geoPath(projection);
       pathCache.current = { key, paths: shapes.map((sh) => { const p2 = new Path2D(); geo.context(p2 as unknown as CanvasRenderingContext2D)(sh); return [sh.id, p2] as const; }) };
@@ -212,83 +275,150 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
       ctx.fill(p2);
     }
     if (strongBorders) { ctx.strokeStyle = colors.dark ? 'rgba(225,235,245,0.75)' : 'rgba(30,45,55,0.8)'; ctx.lineWidth = 0.9; ctx.lineJoin = 'round'; }
-    else { ctx.strokeStyle = colors.border; ctx.lineWidth = 0.5; }
+    else { ctx.strokeStyle = climate ? 'rgba(30, 40, 50, 0.6)' : colors.border; ctx.lineWidth = 0.5; }
     for (const [, p2] of cached) ctx.stroke(p2);
+    for (const a of areaList) {
+      if (!near(a.cap)) continue;
+      ctx.beginPath(); path(a.geometry);
+      ctx.fillStyle = fills?.[a.id] ?? colors.land; ctx.fill(); ctx.stroke();
+    }
+    for (const { kind, f, thin, cap, rank } of physItems) {
+      if (!near(cap)) continue;
+      ctx.beginPath(); path(moving ? thin : f);
+      if (kind === 'river') { ctx.strokeStyle = colors.river; ctx.lineWidth = Math.max(0.5, 2.2 - rank * 0.25); ctx.stroke(); }
+      else if (kind === 'desert') { ctx.fillStyle = desertPattern(ctx, colors.desert); ctx.fill(); }
+      else {
+        ctx.fillStyle = kind === 'lake' ? colors.lake : colors.range; ctx.fill();
+        ctx.strokeStyle = kind === 'lake' ? colors.river : colors.rangeStroke; ctx.lineWidth = 0.5; ctx.stroke();
+      }
+    }
+    if (layer === 'timezones') {
+      ctx.beginPath();
+      for (let lon = -172.5; lon <= 180; lon += 15) path({ type: 'LineString', coordinates: Array.from({ length: 37 }, (_, i) => [lon, -85 + i * (170 / 36)]) });
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = colors.dark ? 'rgba(140, 190, 220, 0.4)' : 'rgba(22, 78, 112, 0.35)'; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
+    }
     const outlined = new Set<string>();
     if (selected) outlined.add(selected);
     if (marks) Object.entries(marks).forEach(([id, m]) => m !== 'dim' && outlined.add(id));
     if (hover) outlined.add(hover.id);
     for (const id of outlined) {
-      const s = atlas.shapeById.get(id);
+      const s = atlas.shapeById.get(id) ?? areaById.get(id)?.geometry;
       if (!s) continue;
       ctx.beginPath(); path(s);
       ctx.strokeStyle = id === selected ? colors.accent : colors.dark ? '#e9d8b4' : '#0b1b2b';
       ctx.lineWidth = id === selected ? 2.2 : 1.4;
       ctx.stroke();
     }
+    if (highlight) {
+      ctx.beginPath(); path(highlight);
+      const river = highlightFeature?.startsWith('river:');
+      if (!river) { ctx.fillStyle = 'rgba(240, 184, 77, 0.35)'; ctx.fill(); }
+      ctx.strokeStyle = '#c47f12'; ctx.lineWidth = river ? 4 : 2.5; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt';
+    }
     // small countries: dots
     for (const c of atlas.playable) {
       if (c.area && c.area > 2500) continue;
       const p = projection(c.centroid);
       if (!p) continue;
-      const center = projection.invert?.([w / 2, h / 2]);
-      if (center && geoDistanceDeg(center as [number, number], c.centroid) > 88) continue;
+      if (geoDistanceDeg(center, c.centroid) > 88) continue;
       ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, Math.PI * 2);
       ctx.fillStyle = fillOf(c.id); ctx.fill();
       ctx.strokeStyle = c.id === selected ? colors.accent : colors.border; ctx.lineWidth = c.id === selected ? 2 : 0.8; ctx.stroke();
     }
 
+    for (const a of areaList) {
+      if (!a.tiny || geoDistanceDeg(center, a.cap.c) > 88) continue;
+      const p = projection(a.cap.c)!;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, Math.PI * 2);
+      ctx.fillStyle = fills?.[a.id] ?? colors.land; ctx.fill();
+      ctx.strokeStyle = colors.border; ctx.lineWidth = 0.8; ctx.stroke();
+    }
+
+    /** Where a place is on screen, or null when it is on the far side. */
+    const spot = (at: [number, number], max = 88) => (geoDistanceDeg(center, at) > max ? null : projection(at));
     if (dayNight) {
-      const [slng, slat] = subsolarPoint(new Date());
-      ctx.beginPath(); path(geoCircle().center([slng + 180, -slat]).radius(90)());
-      ctx.fillStyle = 'rgba(3,12,26,0.35)'; ctx.fill();
+      const [slng, slat] = subsolarPoint(now);
+      const night = geoCircle().center([slng + 180, -slat]);
+      ctx.fillStyle = 'rgba(3,12,26,0.12)'; ctx.beginPath(); path(night.radius(96)()); ctx.fill();
+      ctx.fillStyle = 'rgba(3,12,26,0.35)'; ctx.beginPath(); path(night.radius(90)()); ctx.fill();
+      const sun = spot([slng, slat]);
+      if (sun) { ctx.beginPath(); ctx.arc(sun[0], sun[1], 7, 0, Math.PI * 2); ctx.fillStyle = '#f6c344'; ctx.fill(); ctx.strokeStyle = '#fff4c9'; ctx.lineWidth = 2; ctx.stroke(); }
     }
-    if (markers) {
-      const center = projection.invert?.([w / 2, h / 2]) as [number, number] | undefined;
-      for (const m of markers) {
-        if (center && geoDistanceDeg(center, [m.lng, m.lat]) > 89) continue;
-        const p = projection([m.lng, m.lat]);
-        if (!p) continue;
-        if (m.kind === 'target' || m.kind === 'pin') {
-          // a ring around the point, so a chosen spot stands out from ordinary dots
-          ctx.beginPath(); ctx.arc(p[0], p[1], 10, 0, Math.PI * 2);
-          ctx.strokeStyle = m.color || colors.accent; ctx.lineWidth = 2.5; ctx.stroke();
-        }
-        ctx.beginPath(); ctx.arc(p[0], p[1], 5, 0, Math.PI * 2);
-        ctx.fillStyle = m.color || colors.accent; ctx.fill();
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+    for (const l of lines ?? []) {
+      ctx.beginPath(); path({ type: 'LineString', coordinates: [l.from, l.to] });
+      ctx.setLineDash(l.dashed ? [6, 5] : []); ctx.strokeStyle = l.color || colors.accent; ctx.lineWidth = 2.2; ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    // names: one that would cover an earlier name is left out (or moves to another side of its dot)
+    const boxes: [number, number, number, number][] = [];
+    const write = (text: string, x: number, y: number, fs: number, o: { weight?: number; align?: 'center' | 'left' | 'right'; color?: string; font?: string; force?: boolean } = {}): boolean => {
+      ctx.font = `${o.font ?? ''} ${o.weight ?? 600} ${fs}px ${o.font ? 'Fraunces, Georgia, serif' : 'Manrope, system-ui, sans-serif'}`.trim();
+      const tw = ctx.measureText(text).width;
+      const x0 = o.align === 'left' ? x : o.align === 'right' ? x - tw : x - tw / 2;
+      const box: [number, number, number, number] = [x0 - 2, y - fs / 2 - 1, x0 + tw + 2, y + fs / 2 + 1];
+      if (!o.force && boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return false;
+      boxes.push(box);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = colors.halo; ctx.lineWidth = 3; ctx.strokeText(text, x0, y);
+      ctx.fillStyle = o.color ?? colors.label; ctx.fillText(text, x0, y);
+      return true;
+    };
+    for (const { at, label, km2, bold } of labelList) {
+      const px = (Math.sqrt(km2) / 6371) * r; // rough on-screen size of the country
+      if (px < 15) break; // sorted by size
+      const p = spot(at, 80);
+      if (p) write(label, p[0], p[1], Math.max(8.5, Math.min(14, 7.5 + px / 18)), { weight: bold ? 700 : 500 });
+    }
+    for (const f of seas) {
+      const p = spot([f.lng, f.lat], 75);
+      if (p) write(f.kind === 'ocean' ? fname(f).toUpperCase() : fname(f), p[0], p[1], f.kind === 'ocean' ? 12 : 9.5, { font: 'italic', color: colors.dark ? '#79aecb' : '#3d7392' });
+    }
+    for (const f of peaks) {
+      const p = spot([f.lng, f.lat]);
+      if (!p) continue;
+      ctx.beginPath(); ctx.moveTo(p[0], p[1] - 6); ctx.lineTo(p[0] + 5, p[1] + 3); ctx.lineTo(p[0] - 5, p[1] + 3); ctx.closePath();
+      ctx.fillStyle = '#8a5a33'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.8; ctx.stroke();
+      if (r > NAMES_FROM_RADIUS && geoDistanceDeg(center, [f.lng, f.lat]) < NAMES_WITHIN) write(`${fname(f)} · ${f.elevation} m`, p[0], p[1] + 10, 9);
+    }
+    if (layer === 'timezones') {
+      // the offsets stay in view, near the bottom of what you see
+      const lat = Math.max(-75, Math.min(75, center[1] - reach * 0.7));
+      for (let off = -12; off < 12; off++) {
+        const p = spot([off * 15, lat], 80);
+        if (p) write(off === 0 ? 'UTC' : `${off > 0 ? '+' : '−'}${Math.abs(off)}`, p[0], p[1], 10, { weight: 700 });
       }
     }
-    if (showLabels) {
-      const center = projection.invert?.([w / 2, h / 2]) as [number, number] | undefined;
-      const halo = colors.dark ? 'rgba(10,20,32,0.85)' : 'rgba(255,255,255,0.9)';
-      ctx.fillStyle = colors.dark ? '#eef3f7' : '#14263a';
-      ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.lineJoin = 'round';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const boxes: [number, number, number, number][] = [];
-      for (const { c, label } of labelList) {
-        if (center) {
-          const d = geoDistanceDeg(center, c.centroid);
-          if (d > 80) continue;
-        }
-        // rough on-screen size of the country, in px
-        const px = (Math.sqrt(c.area ?? 0) / 6371) * r;
-        if (px < 15) continue;
-        const p = projection(c.centroid);
-        if (!p) continue;
-        const fs = Math.max(8.5, Math.min(14, 7.5 + px / 18));
-        ctx.font = `${c.sovereign ? 700 : 500} ${fs}px Manrope, system-ui, sans-serif`;
-        const tw = ctx.measureText(label).width;
-        const box: [number, number, number, number] = [p[0] - tw / 2 - 2, p[1] - fs / 2 - 1, p[0] + tw / 2 + 2, p[1] + fs / 2 + 1];
-        if (boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-        boxes.push(box);
-        ctx.strokeText(label, p[0], p[1]);
-        ctx.fillText(label, p[0], p[1]);
+    const caps2 = capitalList.map((c) => ({ ...c, p: spot(c.at) })).filter((c) => c.p && c.p[0] > -80 && c.p[0] < w + 80 && c.p[1] > -20 && c.p[1] < h + 20);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0b1b2b'; ctx.lineWidth = 1.2;
+    for (const { p } of caps2) {
+      const [x, y] = p!;
+      ctx.beginPath(); ctx.moveTo(x, y - 3.7); ctx.lineTo(x + 3.7, y); ctx.lineTo(x, y + 3.7); ctx.lineTo(x - 3.7, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    // the capital of the chosen country always gets its name, the others where there is room
+    const chosen = caps2.find((c) => c.id === selected);
+    if (chosen) write(chosen.label, chosen.p![0] + 7, chosen.p![1], 11, { align: 'left', weight: 700, force: true });
+    if (r > NAMES_FROM_RADIUS) for (const { p, label, at, id } of caps2) {
+      if (id === selected || geoDistanceDeg(center, at) > NAMES_WITHIN) continue;
+      const [x, y] = p!;
+      if (!write(label, x + 7, y, 10, { align: 'left' }) && !write(label, x - 7, y, 10, { align: 'right' }) && !write(label, x, y + 10, 10)) write(label, x, y - 10, 10);
+    }
+    for (const m of markers ?? []) {
+      const p = spot([m.lng, m.lat], 89);
+      if (!p) continue;
+      const color = m.color || (m.kind === 'visit' ? CITY_DOT : colors.accent);
+      if (m.kind === 'target' || m.kind === 'pin') {
+        // a ring around the point, so a chosen spot stands out from ordinary dots
+        ctx.beginPath(); ctx.arc(p[0], p[1], 10, 0, Math.PI * 2);
+        ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.stroke();
       }
+      ctx.beginPath(); ctx.arc(p[0], p[1], m.kind === 'visit' ? 2.8 : 5, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = m.kind === 'visit' ? 1 : 1.5; ctx.stroke();
+      if (m.label) write(m.label, p[0] + 14, p[1], 11, { align: 'left', weight: 700, force: true });
     }
     // rim
     ctx.beginPath(); path({ type: 'Sphere' }); ctx.strokeStyle = colors.dark ? 'rgba(180,210,230,0.35)' : 'rgba(11,27,43,0.25)'; ctx.lineWidth = 1; ctx.stroke();
-  }, [size, colors, projection, atlas, lowShapes, fillOf, selected, marks, hover, dayNight, markers, showLabels, strongBorders, labelList, tinyShapes, caps]);
+  }, [size, colors, projection, atlas, lowShapes, fillOf, fills, selected, marks, hover, dayNight, now, markers, lines, strongBorders, labelList, capitalList, tinyShapes, caps, areaList, areaById, physItems, highlight, highlightFeature, seas, peaks, climate, layer, fname]);
 
   const drawRef = useRef(draw);
   drawRef.current = draw;
@@ -297,6 +427,25 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
     raf.current = requestAnimationFrame(() => { raf.current = null; drawRef.current(); });
   }, []);
   useEffect(() => { schedule(); }, [draw, schedule]);
+
+  // slide the globe out from under a panel
+  const [sx, sy] = [inset?.right && size.w > 900 ? -inset.right / 2 : 0, inset?.bottom ? -Math.min(inset.bottom, size.h * 0.7) / 2 : 0];
+  useEffect(() => {
+    const from = shift.current;
+    if (from[0] === sx && from[1] === sy) return;
+    if (reduced) { shift.current = [sx, sy]; schedule(); return; }
+    const start = performance.now();
+    let id = 0;
+    const step = (time: number) => {
+      const p = Math.min(1, Math.max(0, time - start) / 450), e = ease(p);
+      shift.current = [from[0] + (sx - from[0]) * e, from[1] + (sy - from[1]) * e];
+      lastBusy.current = time; // light outlines until it has settled
+      schedule();
+      if (p < 1) id = requestAnimationFrame(step);
+    };
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  }, [sx, sy, reduced, schedule]);
 
   // auto-rotation: low-detail geometry at ~30 fps, paused while the globe is off-screen or the tab is hidden
   const dragging = useRef(false);
@@ -348,16 +497,25 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
 
   const zoomFor = useCallback((id: string) => {
     const c = atlas.byId.get(id);
-    const area = c?.area ?? 100000;
+    const area = c?.area ?? areaById.get(id)?.km2 ?? 100000;
     return Math.max(1.1, Math.min(6, 2.6 - Math.log10(area) * 0.3 + 1.5));
-  }, [atlas]);
+  }, [atlas, areaById]);
 
   useImperativeHandle(ref, () => ({
     flyTo: (id, opts = {}) => {
       const s = atlas.shapeById.get(id);
-      if (!s) return Promise.resolve();
-      const [lng, lat] = geoCentroid(focusGeometry(s));
+      const at = s ? geoCentroid(focusGeometry(s)) : areaById.get(id)?.cap.c;
+      if (!at) return Promise.resolve();
+      const [lng, lat] = at;
       return animateTo([-lng, -lat, 0], opts.zoom ?? zoomFor(id), opts.duration ?? (fast ? 650 : 1400));
+    },
+    flyToAll: (ids) => {
+      const features = ids.map((id) => atlas.shapeById.get(id)).filter((s): s is CountryShape => !!s).map(focusGeometry);
+      if (!features.length) return Promise.resolve();
+      const c = geoCentroid({ type: 'FeatureCollection', features }) as [number, number];
+      const far = Math.max(...features.map((f) => geoDistanceDeg(c, geoCentroid(f) as [number, number])));
+      const z = 0.95 / Math.sin((Math.min(80, far + 6) * Math.PI) / 180);
+      return animateTo([-c[0], -c[1], 0], Math.max(1, Math.min(6, z)), fast ? 650 : 1200);
     },
     flyToPoint: (lng, lat, z = 2.5) => animateTo([-lng, -lat, 0], z, fast ? 600 : 1200),
     spinTo: async (id) => {
@@ -370,19 +528,24 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
     },
     reset: () => { void animateTo([rot.current[0], -25, 0], 1, 700); },
     zoomBy: (f) => { zoom.current = Math.max(0.8, Math.min(12, zoom.current * f)); drawRef.current(); },
-  }), [atlas, animateTo, zoomFor, fast]);
+  }), [atlas, areaById, animateTo, zoomFor, fast]);
 
   // hit testing
   const countryAt = useCallback((x: number, y: number): { id: string; ll: [number, number] } | null => {
     const ll = projection.invert?.([x, y]) as [number, number] | undefined;
     if (!ll || !Number.isFinite(ll[0])) return null;
-    const center = projection.invert?.([size.w / 2, size.h / 2]) as [number, number];
+    const center: [number, number] = [-rot.current[0], -rot.current[1]];
     if (geoDistanceDeg(center, ll) > 90) return null;
     // small countries first (dots)
     for (const c of atlas.playable) {
       if (c.area && c.area > 2500) continue;
       const p = projection(c.centroid);
       if (p && Math.hypot(p[0] - x, p[1] - y) < 7 && geoDistanceDeg(center, c.centroid) < 88) return { id: c.id, ll };
+    }
+    for (const a of areaList) {
+      const p = a.tiny && geoDistanceDeg(center, a.cap.c) < 88 ? projection(a.cap.c) : null;
+      if (p && Math.hypot(p[0] - x, p[1] - y) < 7) return { id: a.id, ll };
+      if (geoDistanceDeg(ll, a.cap.c) <= a.cap.r + 1 && geoContains(a.geometry, ll)) return { id: a.id, ll };
     }
     for (const { s, b } of bounds) {
       const [[w0, s0], [e0, n0]] = b;
@@ -391,7 +554,7 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
       if (geoContains(s, ll)) return { id: s.id, ll };
     }
     return null;
-  }, [projection, bounds, atlas, size]);
+  }, [projection, bounds, atlas, areaList]);
 
   // pointer interaction
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -469,8 +632,8 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
       if (hit) onCountryClick!(hit.id, hit.ll);
       else if (onMapClick) {
         const ll = projection.invert?.([x, y]) as [number, number] | undefined;
-        const center = projection.invert?.([size.w / 2, size.h / 2]) as [number, number] | undefined;
-        if (ll && center && Number.isFinite(ll[0]) && geoDistanceDeg(center, ll) <= 90) onMapClick(ll);
+        const center: [number, number] = [-rot.current[0], -rot.current[1]];
+        if (ll && Number.isFinite(ll[0]) && geoDistanceDeg(center, ll) <= 90) onMapClick(ll);
       }
     }
     downAt.current = null;
@@ -500,12 +663,13 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
     if (k[e.key]) { e.preventDefault(); k[e.key](); schedule(); }
   };
 
+  const hoverFlag = hover ? atlas.byId.get(hover.id)?.cca2 ?? areaById.get(hover.id)?.flag : null;
   return (
     <div ref={wrapRef} className={`relative h-full w-full ${className}`}>
       <canvas
         ref={canvasRef}
         style={{ width: size.w, height: size.h }}
-        className={`block touch-none outline-none ${interactive ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        className={`block touch-none outline-none ${onMapClick && !onCountryClick ? 'cursor-crosshair' : interactive ? 'cursor-grab active:cursor-grabbing' : ''}`}
         role="application"
         aria-label={ariaLabel ?? t('map.globeAria')}
         tabIndex={interactive ? 0 : -1}
@@ -519,12 +683,34 @@ export const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe(props, r
       />
       {hover && (
         <div className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-lg bg-navy/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lift" style={{ left: hover.x, top: hover.y - 40 }}>
-          {name(atlas.byId.get(hover.id))}
+          <span className="flex items-center gap-1.5">
+            {hoverFlag && <img src={`/flags/${hoverFlag.toLowerCase()}.svg`} alt="" className="h-3 w-4 rounded-[2px] object-cover" />}
+            {areaById.get(hover.id)?.label ?? name(atlas.byId.get(hover.id))}
+          </span>
         </div>
       )}
     </div>
   );
 });
+
+/** From this globe radius (px) on, capitals and peaks get their name; below it the dots are too close together. */
+const NAMES_FROM_RADIUS = 300;
+/** Names of dots stop this many degrees from the middle: at the edge they would hang outside the globe. */
+const NAMES_WITHIN = 72;
+
+let desertCache: { color: string; pattern: CanvasPattern } | null = null;
+/** The same dotted pattern as deserts have on the flat map. */
+function desertPattern(ctx: CanvasRenderingContext2D, color: string): CanvasPattern | string {
+  if (desertCache?.color === color) return desertCache.pattern;
+  const el = document.createElement('canvas');
+  el.width = el.height = 6;
+  const c = el.getContext('2d')!;
+  c.fillStyle = color; c.beginPath(); c.arc(1.5, 1.5, 0.7, 0, Math.PI * 2); c.fill();
+  const pattern = ctx.createPattern(el, 'repeat');
+  if (!pattern) return 'transparent';
+  desertCache = { color, pattern };
+  return pattern;
+}
 
 function geoDistanceDeg(a: [number, number], b: [number, number]) {
   const r = Math.PI / 180;
