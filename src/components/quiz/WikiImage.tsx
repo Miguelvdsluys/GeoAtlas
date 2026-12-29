@@ -38,16 +38,17 @@ export function fetchWikiImage(title: string, width = 960): Promise<Summary> {
   return cache.get(key)!;
 }
 
-export function WikiImage({ title, className = '', onError, hideCaption = false, alt, fallback }: { title: string; className?: string; onError?: () => void; hideCaption?: boolean; alt?: string; fallback?: React.ReactNode }) {
+/** Shows `photo` when given (a hand-picked one of our own), otherwise the photo for the Wikipedia article `title`. */
+export function WikiImage({ title, photo, className = '', onError, hideCaption = false, alt, fallback }: { title: string; photo?: { file: string; page: string } | null; className?: string; onError?: () => void; hideCaption?: boolean; alt?: string; fallback?: React.ReactNode }) {
   const { t } = useT();
   const [state, setState] = useState<{ s?: Summary; err?: boolean; loaded?: boolean }>({});
   useEffect(() => {
     let alive = true;
     setState({});
-    fetchWikiImage(title).then((s) => alive && setState({ s })).catch(() => { if (alive) { setState({ err: true }); onError?.(); } });
+    (photo ? Promise.resolve({ src: PHOTO_BASE + photo.file, page: photo.page, title }) : fetchWikiImage(title)).then((s) => alive && setState({ s })).catch(() => { if (alive) { setState({ err: true }); onError?.(); } });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title]);
+  }, [title, photo?.file]);
   if (state.err && fallback) return <>{fallback}</>;
   if (state.err) {
     return (
