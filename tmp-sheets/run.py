@@ -16,21 +16,24 @@ def search(q):
     i=(p.get('imageinfo') or [None])[0]
     if i and i['mime']=='image/jpeg' and i['width']>=1000 and 1.2<i['width']/i['height']<3.2: o.append(dict(file=p['title'][5:],w=i['width'],h=i['height']))
   return o
-R=json.load(open(D+'/lead.json')); N=9; W,H=208,112
+R={}; N=9; W,H=208,112
 def p(f): return '/tmp/th/'+hashlib.md5(f.encode()).hexdigest()+'.jpg'
-for l in open(D+'/list.txt'):
+for l in open(D+'/q2.txt'):
   if not l.strip(): continue
-  id,_,q=l.strip().split('|'); c=R[id][:5]
-  try:
-    c+=search(q+' haswbstatement:P6731=Q63348049|P6731=Q63348069')[:5]
-    if len(c)<8: c+=search(q)
-  except Exception as e: print('S',id,e)
+  id,q=l.strip().split('|'); c=[]
+  qs=q.split(';'); n=9//len(qs)
+  for q in qs:
+    try:
+      r=search(q+' haswbstatement:P6731=Q63348049|P6731=Q63348069')[:n]
+      if len(r)<n: r+=[x for x in search(q) if x['file'] not in {y['file'] for y in r}][:n-len(r)]
+      c+=r
+    except Exception as e: print('S',id,e)
   s=set(); R[id]=[x for x in c if not(x['file'] in s or s.add(x['file']))][:N]
   for x in R[id]:
     n=x['file'].replace(' ','_'); h=hashlib.md5(n.encode()).hexdigest(); q=urllib.parse.quote(n)
     try: open(p(x['file']),'wb').write(get(f'https://upload.wikimedia.org/wikipedia/commons/thumb/{h[0]}/{h[:2]}/{q}/330px-{q}'))
     except Exception as e: print('T',id,n,e,flush=True)
-json.dump(R,open(D+'/cand.json','w'),indent=1)
+json.dump(R,open(D+'/cand2.json','w'),indent=1)
 ids=list(R)
 for n in range(0,len(ids),12):
   S=Image.new('RGB',(W*N,12*(H+13)),'white'); d=ImageDraw.Draw(S)
@@ -39,5 +42,5 @@ for n in range(0,len(ids),12):
       try: im=Image.open(p(x['file'])).convert('RGB')
       except Exception: continue
       s=max(W/im.width,H/im.height); im=im.resize((round(im.width*s),round(im.height*s))); a=(im.width-W)//2;b=(im.height-H)//2
-      S.paste(im.crop((a,b,a+W-2,b+H)),(k*W,r*(H+13))); d.text((k*W+1,r*(H+13)+H),f"{id}{k} {x.get('art') or x['file']}"[:33].encode('ascii','replace').decode(),fill='black')
-  S.save(f'{D}/s-{n//12:02}.jpg',quality=82)
+      S.paste(im.crop((a,b,a+W-2,b+H)),(k*W,r*(H+13))); d.text((k*W+1,r*(H+13)+H),f"{id}{k} {x['file']}"[:33].encode('ascii','replace').decode(),fill='black')
+  S.save(f'{D}/t-{n//12:02}.jpg',quality=82)

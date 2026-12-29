@@ -1,0 +1,41 @@
+BHS|Exuma Bahamas;Bahamas aerial island turquoise
+CMR|Rhumsiki;Kribi Lobe falls Cameroon;Ekom Nkam waterfall
+CAF|Dzanga bai elephants;Boali falls Central African Republic;Central African Republic forest river
+COM|Moheli island beach;Grande Comore coast;Anjouan Comoros
+DJI|Lac Abbé Djibouti;Lac Assal Djibouti;Tadjoura
+FLK|Falkland Islands rockhopper penguin;Volunteer Point king penguins;Stanley Christ Church whalebone arch
+ATF|Kerguelen elephant seal penguins;Iles Kerguelen paysage;Crozet islands
+GRD|Grand Anse beach Grenada;Carenage St. George's Grenada
+GIN|Fouta Djallon;chute Guinée Dalaba;Mont Loura Guinée
+GNB|Bijagos;Bubaque beach;Orango Bijagos
+GUY|Kaieteur Falls Guyana;Guyana rainforest Essequibo
+HKG|Hong Kong skyline Victoria Peak;Hong Kong Victoria Harbour night
+CIV|Basilique Notre-Dame de la Paix Yamoussoukro;Assinie plage;Grand-Bassam
+KWT|Kuwait Towers;Kuwait City skyline
+MDV|Maldives atoll aerial;Maldives overwater bungalows;Maldives beach
+NIC|Ometepe Concepcion volcano;Masaya volcano lava;Granada Nicaragua cathedral aerial
+NIU|Niue coast;Niue chasm;Niue island reef
+COG|Odzala gorilla;Congo rainforest Republic of the Congo;Chutes de la Loufoulakari
+SOM|Mogadishu Lido beach;Berbera Somaliland coast;Laas Geel
+SSD|South Sudan cattle camp;South Sudan landscape;Imatong
+TON|Vava'u Tonga;Tonga beach;Haapai
+UMI|Palmyra Atoll aerial;Midway Atoll albatross;Midway Atoll beach
+WLF|Wallis island lagoon;Futuna island Wallis;Uvea Wallis ilot
+ESH|Dakhla lagoon kitesurf;Western Sahara landscape;Dakhla dune blanche
+COL|Valle de Cocora;Guatape Penol view;Caño Cristales;Las Lajas
+SEN|Ile de Gorée;Saint-Louis Senegal pirogues;Baobab Senegal;Lac Rose
+CHL|Cuernos del Paine Lago Pehoe;Torres del Paine lago
+IRL|Cliffs of Moher;Dingle peninsula coast
+BDI|Lake Tanganyika Bujumbura beach;Burundi hills tea;Burundi drummers
+LBR|Liberia beach palm;Robertsport beach
+GMB|Gambia beach Kololi;Gambia river boat mangrove
+LAO|Kuang Si;Vang Vieng karst
+DZA|Tassili n'Ajjer;Tadrart Rouge Algerie
+GTM|Lake Atitlan volcano;Lago de Atitlan
+PHL|Chocolate Hills Bohol
+MNG|Mongolia ger steppe;Khuvsgul lake
+AFG|Band-e Amir lake;Band-e Amir National Park
+OMN|Wahiba Sands dunes
+SYC|Anse Source d'Argent beach La Digue
+PCN|Bounty Bay Pitcairn;Pitcairn Adamstown
+MWI|Lake Malawi beach;Mulanje massif
