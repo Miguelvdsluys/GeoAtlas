@@ -283,7 +283,7 @@ export const en: Dict = {
   'quiz.stop': 'Stop quiz', 'quiz.progress': 'Quiz progress', 'quiz.lives': '{n} lives left', 'quiz.streak': 'Correct-answer streak',
   'quiz.correct': 'Correct!', 'quiz.partial': 'Partly correct ({pct}%)', 'quiz.wrong': 'Not quite', 'quiz.youClicked': 'You clicked {name}', 'quiz.answerWas': 'Correct answer: {answer}', 'quiz.showOnMap': 'Show {name}', 'quiz.yourAnswer': 'Your answer: {answer}', 'quiz.results': 'Results', 'quiz.next': 'Next',
   'quiz.accuracy': 'score', 'quiz.newRecord': 'New personal record!', 'quiz.bonusXp': 'incl. {n} bonus XP', 'quiz.correctCount': 'Correct', 'quiz.avgTime': 'Avg. time', 'quiz.bestStreak': 'Best streak',
-  'quiz.duration': 'Duration', 'quiz.improve': 'Personal points to improve', 'quiz.backToLibrary': 'Back to library', 'quiz.playAgain': 'Play again', 'quiz.practiceMistakes': 'Practise {n} missed countries', 'quiz.review': 'Review your answers',
+  'quiz.duration': 'Duration', 'quiz.improve': 'Personal points to improve', 'quiz.playAgain': 'Play again', 'quiz.practiceMistakes': 'Practise {n} missed countries', 'quiz.review': 'Review your answers',
   'result.perfect': 'Flawless!', 'result.excellent': 'Excellent – nearly flawless!', 'result.good': 'Well done!', 'result.ok': 'On the right track', 'result.practice': 'Practice pays off',
 
   'all.placeholder': 'Type a country…', 'all.help': 'Correct names are recognised automatically, even without accents.', 'all.duplicate': 'You already named that one!', 'all.stop': 'I’m done',
@@ -1471,7 +1471,7 @@ export const en: Dict = {
   "lines.tap": "Type a country that lies on the line.",
   "lines.placeholder": "Type a country on the line…",
   "lines.wrong": "{n} wrong",
-  "lines.again": "Again",
+  "lines.other": "Another line", "lines.again": "Again",
   "lines.reveal": "Show",
   "lines.missed": "missed",
   "games.trip80": "80 days, once around the earth",

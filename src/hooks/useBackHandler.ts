@@ -9,9 +9,12 @@ type Handler = () => boolean | void;
 const handlers = new Map<number, () => boolean | void>();
 let seq = 0;
 
-/** While `fn` is set, the back button calls it. Return false to let the next screen (or the page history) handle it. */
-export function useBackHandler(fn: Handler | null | false | undefined) {
-  const [id] = useState(() => ++seq);
+/**
+ * While `fn` is set, the back button calls it. Return false to let the next screen (or the page history) handle it.
+ * `overlay`: a dialog or menu on top of everything else, which always goes first.
+ */
+export function useBackHandler(fn: Handler | null | false | undefined, overlay = false) {
+  const [id] = useState(() => ++seq + (overlay ? 1e9 : 0));
   const ref = useRef(fn);
   ref.current = fn;
   const on = !!fn;

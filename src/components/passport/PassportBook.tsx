@@ -3,6 +3,7 @@ import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Globe2, Map as MapIcon, Star, Target } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAtlas } from '@/data/atlas';
+import { useBackHandler } from '@/hooks/useBackHandler';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { useAuth } from '@/state/auth';
@@ -64,6 +65,7 @@ export function PassportBook() {
   const [dir, setDir] = useState(1);
   const [detail, setDetail] = useState<Country | null>(null);
   const seen = useRef<Set<string>>(readSeen());
+  useBackHandler(open && (() => { setOpen(false); setPage(0); }));
 
   const mastery = useMemo(() => new Map(atlas.playable.map((c) => [c.id, countryMastery(items, c.id)])), [atlas, items]);
   const byContinent = useMemo(() => {

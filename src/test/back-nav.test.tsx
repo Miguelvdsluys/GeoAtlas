@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Modal, PageHeader } from '@/components/ui';
 import { useBackHandler, runBackHandlers } from '@/hooks/useBackHandler';
-import { navOwner, QUIZ_ROUTES } from '@/components/layout/Shell';
+import { navOwner, parentRoute, QUIZ_ROUTES } from '@/lib/navRoutes';
 
 describe('phone back button inside a page', () => {
   it('closes the innermost open screen first, and nothing when none is open', () => {
@@ -33,5 +35,50 @@ describe('bottom navigation', () => {
     for (const r of ['/hop', '/flag-draw', '/lines', '/world-trip', '/ghost', '/clock', '/antipode', '/puzzle', '/conquest']) expect(navOwner(r)).toBe('/quizzes');
     expect(QUIZ_ROUTES).not.toContain('/travels');
     expect(navOwner('/friends')).toBe('/friends');
+  });
+});
+
+describe('"Terug" on the screen', () => {
+  const Where = () => { const l = useLocation(); return <output>{l.pathname + l.search}</output>; };
+  const App = () => (
+    <BrowserRouter>
+      <Where />
+      <Routes>
+        <Route path="/learn" element={<><PageHeader title="Leren" /><Link to="/lines">open</Link></>} />
+        <Route path="*" element={<PageHeader title="Spel" />} />
+      </Routes>
+    </BrowserRouter>
+  );
+  beforeEach(() => { cleanup(); });
+  const at = () => screen.getByRole('status').textContent;
+
+  it('goes to the page you came from', async () => {
+    window.history.replaceState(null, '', '/learn');
+    render(<App />);
+    expect(screen.queryByTestId('back')).toBeNull(); // a page of the bottom bar needs no back button
+    fireEvent.click(screen.getByText('open'));
+    expect(at()).toBe('/lines');
+    fireEvent.click(screen.getByTestId('back'));
+    await screen.findByText('Leren');
+    expect(at()).toBe('/learn');
+  });
+  it('goes to the page above when the app opened on this one', () => {
+    window.history.replaceState(null, '', '/lines');
+    render(<App />);
+    fireEvent.click(screen.getByTestId('back'));
+    expect(at()).toBe('/quizzes');
+  });
+  it('knows the page above every kind of link', () => {
+    expect(parentRoute('/quizzes', '?mode=flags&start=1')).toBe('/quizzes');
+    expect(parentRoute('/mixups', '?pair=A~B')).toBe('/mixups');
+    expect(parentRoute('/mixups')).toBe('/quizzes');
+    expect(parentRoute('/atlas', '?c=NLD')).toBe('/');
+  });
+  it('closes a dialog before the screen under it, one per press', () => {
+    const log: string[] = [];
+    function Late() { useBackHandler(() => { log.push('screen'); }); return null; }
+    render(<><Modal open onClose={() => log.push('dialog')} title="x">x</Modal><Late /></>);
+    act(() => { runBackHandlers(); });
+    expect(log).toEqual(['dialog']);
   });
 });

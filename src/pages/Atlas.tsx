@@ -5,6 +5,8 @@ import {
   Search, Layers, Globe2, Map as MapIcon, Maximize2, Minimize2, Plus, Minus, LocateFixed, Ruler, Clock, Sun, Type, Landmark, X, MapPin, Shuffle,
 } from 'lucide-react';
 import { useBackHandler } from '@/hooks/useBackHandler';
+import { useGoBack } from '@/hooks/useGoBack';
+import { canGoBack } from '@/lib/navRoutes';
 import { useAtlas } from '@/data/atlas';
 import type { PhysFeature } from '@/data/types';
 import { useT } from '@/i18n';
@@ -46,9 +48,12 @@ export default function Atlas() {
   const mapRef = useRef<MapHandle>(null);
   const globeRef = useRef<GlobeHandle>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  // phone back button: first close a country you opened here; one you came for (a link) goes back to that page
-  const openedWith = useRef(selected);
-  useBackHandler(!!selected && selected !== openedWith.current && (() => setSelected(null)));
+  // The country a link brought you here for (its back button returns to that page), and the countries you went through
+  // inside the panel, such as a neighbour: back returns to the one before.
+  const [linked, setLinked] = useState(() => (canGoBack() ? params.get('c') : null));
+  const [trail, setTrail] = useState<string[]>([]);
+  const close = () => { setSelected(null); setTrail([]); setLinked(null); };
+  const goBack = useGoBack();
 
   // URL sync
   useEffect(() => {
@@ -59,6 +64,18 @@ export default function Atlas() {
     if (view === '3d') p.set('view', '3d');
     setParams(p, { replace: true });
   }, [selected, feature, layer, view, setParams]);
+
+  const previous = trail[trail.length - 1];
+  // the phone's back button (and "Terug" in the panel) undoes one step at a time before it leaves the page
+  useBackHandler(
+    panel ? () => setPanel(null)
+      : q ? () => setQ('')
+        : previous ? () => { selectCountry(previous); setTrail(trail.slice(0, -1)); }
+          : selected && selected !== linked ? close
+            : measure ? () => setMeasure(null)
+              : fs && (() => toggleFs()),
+  );
+  const panelBack = previous || (selected && selected === linked) ? goBack : undefined;
 
   const pad = { padRight: 470, padBottom: isMobile ? window.innerHeight * 0.45 : 0 };
   const flyToFeature = useCallback((f: PhysFeature) => {
@@ -87,6 +104,7 @@ export default function Atlas() {
 
   const selectCountry = useCallback((id: string | null, fly = true) => {
     setSelected(id);
+    setTrail([]);
     setFeature(null);
     setPoint(null);
     if (id && fly) {
@@ -95,6 +113,8 @@ export default function Atlas() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, isMobile]);
+
+  const openFromPanel = (id: string) => { if (id === selected) return; selectCountry(id); if (selected) setTrail([...trail, selected]); };
 
   const onFeature = useCallback((f: PhysFeature) => {
     setFeature(f.id);
@@ -125,7 +145,7 @@ export default function Atlas() {
     setQ('');
     if (h.type === 'country') selectCountry(h.id);
     else if (h.type === 'feature') onFeature(h.f);
-    else { setSelected(h.id); onPoint(h.lng, h.lat, h.label); }
+    else { setSelected(h.id); setTrail([]); onPoint(h.lng, h.lat, h.label); }
   };
 
   const toggleFs = () => {
@@ -147,7 +167,7 @@ export default function Atlas() {
 
   const randomCountry = async () => {
     const c = atlas.playable[Math.floor(Math.random() * atlas.playable.length)];
-    if (view === '3d') { await globeRef.current?.spinTo(c.id); setSelected(c.id); }
+    if (view === '3d') { await globeRef.current?.spinTo(c.id); setSelected(c.id); setTrail([]); }
     else selectCountry(c.id);
   };
 
@@ -210,7 +230,7 @@ export default function Atlas() {
         <div className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-lift">
           <ToolBtn label={t('atlas.zoomIn')} onClick={() => (view === '2d' ? mapRef.current?.zoomBy(1.6) : globeRef.current?.zoomBy(1.3))}><Plus className="h-[18px] w-[18px]" /></ToolBtn>
           <ToolBtn label={t('atlas.zoomOut')} onClick={() => (view === '2d' ? mapRef.current?.zoomBy(1 / 1.6) : globeRef.current?.zoomBy(1 / 1.3))}><Minus className="h-[18px] w-[18px]" /></ToolBtn>
-          <ToolBtn label={t('atlas.reset')} onClick={() => { setSelected(null); setFeature(null); setPoint(null); if (view === '2d') mapRef.current?.reset(); else globeRef.current?.reset(); }}><LocateFixed className="h-[18px] w-[18px]" /></ToolBtn>
+          <ToolBtn label={t('atlas.reset')} onClick={() => { close(); setFeature(null); setPoint(null); if (view === '2d') mapRef.current?.reset(); else globeRef.current?.reset(); }}><LocateFixed className="h-[18px] w-[18px]" /></ToolBtn>
         </div>
       </div>
 
@@ -265,13 +285,13 @@ export default function Atlas() {
       <AnimatePresence>
         {selected && (
           isMobile ? (
-            <MobileSheet key="sheet" onClose={() => setSelected(null)}>
-              {(onScrollTop, full) => <CountryPanel key={selected} id={selected} onScrollTop={onScrollTop} compact={full} actions={{ onSelectCountry: (id) => selectCountry(id), onFeature, onPoint, onClose: () => setSelected(null) }} />}
+            <MobileSheet key="sheet" onClose={close}>
+              {(onScrollTop, full) => <CountryPanel key={selected} id={selected} onScrollTop={onScrollTop} compact={full} actions={{ onSelectCountry: openFromPanel, onFeature, onPoint, onClose: close, onBack: panelBack }} />}
             </MobileSheet>
           ) : (
           <motion.aside key="panel" initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ type: 'spring', damping: 30, stiffness: 300 }}
             className="absolute bottom-3 right-16 top-3 z-30 w-[400px] overflow-hidden rounded-3xl border border-line bg-surface shadow-lift">
-            <CountryPanel key={selected} id={selected} actions={{ onSelectCountry: (id) => selectCountry(id), onFeature, onPoint, onClose: () => setSelected(null) }} />
+            <CountryPanel key={selected} id={selected} actions={{ onSelectCountry: openFromPanel, onFeature, onPoint, onClose: close, onBack: panelBack }} />
           </motion.aside>
           )
         )}
@@ -319,10 +339,10 @@ function MobileSheet({ children, onClose }: { children: (onScrollTop: (top: numb
       initial={{ y: '100%' }} animate={{ y: Math.max(0, dragY), height: full ? 'calc(100% - 6px)' : '56%' }} exit={{ y: '100%' }}
       transition={{ type: 'spring', damping: 32, stiffness: 320 }}
       className="absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-lift"
-      role="dialog" aria-modal="false"
+      data-testid="country-sheet"
     >
       <button type="button" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-        className="absolute inset-x-0 top-0 z-20 flex h-7 touch-none items-start justify-center pt-2" aria-label={full ? t('atlas.sheetCollapse') : t('atlas.sheetExpand')} aria-expanded={full}>
+        className="absolute inset-x-28 top-0 z-20 flex h-7 touch-none items-start justify-center pt-2" aria-label={full ? t('atlas.sheetCollapse') : t('atlas.sheetExpand')} aria-expanded={full}>
         <span className="h-1.5 w-11 rounded-full bg-white/70 shadow" />
       </button>
       <div className="min-h-0 flex-1">{children(onScrollTop, full)}</div>

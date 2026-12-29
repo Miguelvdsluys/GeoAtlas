@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Building2, FileUp, Globe2, Map as MapIcon, MapPinned, Maximize2, Minimize2, Plane, Play, Route, Share2, X } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
+import { useBackHandler } from '@/hooks/useBackHandler';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { CountryInput, PageHeader, ProgressBar, Seg, StatCard } from '@/components/ui';
@@ -41,6 +42,7 @@ export default function Travels() {
   const pickable = useMemo(() => new Set(pool.map((c) => c.id)), [pool]);
   const areas = useMemo<MapArea[]>(() => travelAreas(atlas).map((a) => ({ id: a.id, geometry: a.geometry, label: name(a.country), flag: a.country.cca2, tiny: a.tiny, covers: a.covers })), [atlas, name]);
   const [full, setFull] = useState(false);
+  useBackHandler(full && (() => setFull(false)), true);
   const [importing, setImporting] = useState(false);
   const cities = useProgress((s) => s.cities);
   const [showCities, setShowCities] = useState(true);

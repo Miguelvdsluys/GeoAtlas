@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Play, Plane, Heart, Users, Maximize, Mountain, Clock, Languages, MapPin, Landmark, Sparkles, Compass, Flag as FlagIcon, Info, Thermometer, Navigation, Camera } from 'lucide-react';
+import { ChevronLeft, X, Play, Plane, Heart, Users, Maximize, Mountain, Clock, Languages, MapPin, Landmark, Sparkles, Compass, Flag as FlagIcon, Info, Thermometer, Navigation, Camera } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import type { Country, PhysFeature } from '@/data/types';
 import { useT } from '@/i18n';
@@ -22,6 +22,8 @@ export interface PanelActions {
   onFeature: (f: PhysFeature) => void;
   onPoint: (lng: number, lat: number, label: string) => void;
   onClose: () => void;
+  /** Set when there is something to go back to: the previous country, or the page that linked here. */
+  onBack?: () => void;
 }
 
 function Section({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
@@ -81,12 +83,13 @@ export function CountryPanel({ id, actions, onScrollTop, compact = false }: { id
 
   return (
     <article className="flex h-full flex-col" aria-label={name(c)}>
-      <div className={`relative shrink-0 overflow-hidden bg-navy transition-[height] duration-300 ${compact ? 'h-24' : 'h-44 sm:h-52'}`}>
+      <div className={`relative shrink-0 overflow-hidden bg-navy transition-[height] duration-300 ${compact ? 'h-28' : 'h-44 sm:h-52'}`}>
         {photo ? (
           <WikiImage key={photo.file} title={photo.en} photo={photo} className="h-full w-full" alt={photo[lang]} hideCaption onError={() => setPhotoFailed(true)} fallback={hero} />
         ) : hero}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy via-navy/30 to-transparent" />
-        <button onClick={actions.onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/40 text-white backdrop-blur hover:bg-black/60" aria-label={t('common.close')}><X className="h-5 w-5" /></button>
+        {actions.onBack && <button type="button" onClick={actions.onBack} className="absolute left-3 top-3 z-10 flex h-9 items-center gap-0.5 rounded-full bg-black/40 pl-2 pr-3.5 text-sm font-bold text-white backdrop-blur hover:bg-black/60" data-testid="panel-back"><ChevronLeft className="h-5 w-5" />{t('common.back')}</button>}
+        <button onClick={actions.onClose} className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full bg-black/40 text-white backdrop-blur hover:bg-black/60" aria-label={t('common.close')}><X className="h-5 w-5" /></button>
         <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4">
           <Flag code={c.cca2} className="h-11 w-16 shrink-0 shadow-lift" alt={t('panel.flagOf', { country: name(c) })} />
           <div className="min-w-0 text-white">

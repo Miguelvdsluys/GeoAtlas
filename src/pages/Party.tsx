@@ -5,7 +5,7 @@ import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { useGameScreen } from '@/hooks/useGameScreen';
-import { Confetti, PageHeader, ProgressBar, Seg } from '@/components/ui';
+import { BackButton, Confetti, PageHeader, ProgressBar, Seg } from '@/components/ui';
 import { ModePicker, Podium, QuestionVisual } from '@/components/multiplayer/Extras';
 import { Flag } from '@/components/map/Silhouette';
 import type { MatchMode, MatchQuestion, MatchRound } from '@/lib/multiplayer';
@@ -140,6 +140,7 @@ function PartyGame({ game, onExit, onAgain }: { game: Game; onExit: () => void; 
     return (
       <div className="mx-auto max-w-3xl" data-testid="party-final">
         <Confetti show />
+        <BackButton className="mb-1" />
         <section className="card card-pad space-y-4 text-center">
           <h2 className="h-display text-3xl">{t('party.winner', { name: scores.filter((s) => s.rank === 1).map((s) => s.name).join(' & ') })}</h2>
           <Podium scores={scores} />

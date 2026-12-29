@@ -14,6 +14,7 @@ import { QuizRunner } from '@/components/quiz/QuizRunner';
 import { AllCountries } from '@/components/quiz/AllCountries';
 import { MODE_META, type GameMode, type InputMode, type QuizConfig, type QuizModeId, type RegionId } from '@/lib/quiz/types';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
+import { canGoBack } from '@/lib/navRoutes';
 import { nextQuestion, regionPool } from '@/lib/quiz/engine';
 import { randomRng } from '@/lib/random';
 export { quizUrl };
@@ -41,6 +42,9 @@ export const QUIZ_GROUPS: { id: 'basics' | 'map' | 'facts' | 'photos' | 'challen
 ];
 export const ORDER: Mode[] = QUIZ_GROUPS.flatMap((g) => g.modes);
 
+/** History entries of quizzes that were played to the end. */
+const finishedRuns = new Set<string>();
+
 export default function Quizzes() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -55,9 +59,17 @@ export default function Quizzes() {
 
   const loc = useLocation();
   const start = (cfg: QuizConfig) => { setSetup(null); setRunKey((k) => k + 1); navigate(quizUrl(cfg), { replace: !!running, state: { fromApp: true } }); };
-  // a quiz started from within the app goes back one step (to the page it came from), so the quiz is not
-  // still waiting behind it in the history; a quiz opened from a link goes to the quiz list
-  const exit = () => { if ((loc.state as { fromApp?: boolean } | null)?.fromApp) navigate(-1); else setParams({}); };
+  // a quiz goes back one step (to the page it was started from), so it is not still waiting behind it in the
+  // history; when it was the first page opened (a shared link) it goes to the quiz list
+  const exit = () => { if ((loc.state as { fromApp?: boolean } | null)?.fromApp || canGoBack()) navigate(-1); else setParams({}, { replace: true }); };
+  // Coming back to a quiz that is already finished (say from a link on its results): don't start it all over, go on to
+  // the page before it.
+  const shownRun = useRef('');
+  const revisited = !!running && shownRun.current !== loc.key && finishedRuns.has(loc.key);
+  if (running && !revisited) shownRun.current = loc.key;
+  const passedOn = useRef('');
+  useEffect(() => { if (revisited && passedOn.current !== loc.key) { passedOn.current = loc.key; exit(); } }, [revisited]); // eslint-disable-line react-hooks/exhaustive-deps
+  const markDone = () => { finishedRuns.add(loc.key); };
   // leaving a level (its close button or the phone's back button) returns to that quiz type's level overview,
   // not to the list of all quiz types
   const lastLevel = useRef<Mode | null>(null);
@@ -67,10 +79,11 @@ export default function Quizzes() {
     else if (!running && lastLevel.current) { setSetup(lastLevel.current); lastLevel.current = null; }
   }, [levelMode, !running]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (revisited) return null;
   if (running) {
     return running.mode === 'all-countries'
-      ? <AllCountries key={runKey + params.toString()} cfg={running} onExit={exit} onRestart={start} />
-      : <QuizRunner key={runKey + params.toString()} cfg={running} onExit={exit} onRestart={start} />;
+      ? <AllCountries key={runKey + params.toString()} cfg={running} onExit={exit} onRestart={start} onFinished={markDone} />
+      : <QuizRunner key={runKey + params.toString()} cfg={running} onExit={exit} onRestart={start} onFinished={markDone} />;
   }
 
   return (

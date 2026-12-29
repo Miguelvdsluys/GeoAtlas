@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, ArrowRight, Check, ChevronLeft, Lightbulb, Play, RotateCcw, X } from 'lucide-react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeftRight, ArrowRight, Check, Lightbulb, Play, RotateCcw, X } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import type { Country } from '@/data/types';
 import { TRICKS } from '@/data/tricks';
@@ -15,7 +15,7 @@ import { Flag, Silhouette } from '@/components/map/Silhouette';
 import { WorldMap, type CountryMark } from '@/components/map/WorldMap';
 import { mixupUrl, useMixups } from '@/components/quiz/MixupHint';
 import { checkAchievements } from '@/components/quiz/rewards';
-import { Confetti, PageHeader, ProgressBar } from '@/components/ui';
+import { BackButton, Confetti, PageHeader, ProgressBar } from '@/components/ui';
 
 const CLASSICS_SHOWN = 6;
 
@@ -34,7 +34,7 @@ function PairLink({ id, sub }: { id: string; sub?: string }) {
   const { t, name } = useT();
   const [a, b] = pairOf(atlas, id)!;
   return (
-    <Link to={mixupUrl(id)} className="card group flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift" data-testid={`pair-${id}`}>
+    <Link to={mixupUrl(id)} state={{ overview: true }} className="card group flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift" data-testid={`pair-${id}`}>
       <span className="flex shrink-0 items-center gap-1"><Flag code={a.cca2} className="h-6 w-9 rounded" /><Flag code={b.cca2} className="h-6 w-9 rounded" /></span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold leading-snug">{t('mix.and', { a: name(a), b: name(b) })}</span>
@@ -116,6 +116,8 @@ function PairView({ id }: { id: string }) {
   const tx = useT();
   const { t, name } = tx;
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const fromOverview = !!(state as { overview?: boolean } | null)?.overview;
   const { open } = useMixups();
   const [round, setRound] = useState(0);
   const pair = pairOf(atlas, id)!;
@@ -123,7 +125,7 @@ function PairView({ id }: { id: string }) {
   const next = open.find((m) => m.key !== id)?.key;
   if (round) {
     return <PairRound key={round} id={id} questions={() => pairRound(atlas, id, randomRng(), skill)} onExit={() => setRound(0)} onAgain={() => setRound((n) => n + 1)}
-      onNext={next ? () => navigate(mixupUrl(next), { replace: true }) : undefined} />;
+      onNext={next ? () => navigate(mixupUrl(next), { replace: true, state }) : undefined} />;
   }
   const neighbours = (c: Country) => c.borders.map((x) => name(atlas.byId.get(x))).filter(Boolean).join(', ') || t('mix.noNeighbours');
   const rows: [string, string, string][] = ([
@@ -135,7 +137,10 @@ function PairView({ id }: { id: string }) {
   ] as [string, string, string][]).filter(([, x, y]) => x !== y);
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <Link to="/mixups" className="btn-ghost -ml-2 inline-flex"><ChevronLeft className="h-4 w-4" />{t('mix.allPairs')}</Link>
+      <div className="flex items-center justify-between gap-3">
+        <BackButton />
+        {!fromOverview && <Link to="/mixups" replace className="btn-ghost">{t('mix.allPairs')}</Link>}
+      </div>
       <h1 className="h-display text-3xl">{t('mix.and', { a: name(pair[0]), b: name(pair[1]) })}</h1>
       <TrickCard id={id} />
       <button type="button" className="btn-primary w-full" onClick={() => setRound(1)} data-testid="pair-start"><Play className="h-4 w-4" />{t('mix.practise')}</button>
