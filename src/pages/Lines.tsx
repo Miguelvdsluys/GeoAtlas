@@ -110,7 +110,7 @@ function LineGame({ id, onExit, onRestart }: { id: LineId; onExit: () => void; o
         )}
         <div className="flex flex-wrap items-center gap-3 border-t border-line p-3 sm:p-4">
           {done ? (
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3" role="status" data-testid="lines-result">
+            <div className="flex min-w-0 flex-1 basis-60 flex-wrap items-center gap-3" role="status" data-testid="lines-result">
               <span className="font-bold">{t('lines.result', { found: r.found, total: r.total, wrong: r.wrong })}</span>
               <span className="text-sm text-accent">+{lineXp(r)} XP</span>
             </div>
@@ -120,6 +120,7 @@ function LineGame({ id, onExit, onRestart }: { id: LineId; onExit: () => void; o
               {wrong.length > 0 && <span className="ml-2 text-xs">· {t('lines.wrong', { n: wrong.length })}</span>}
             </p>
           )}
+          {done && <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('lines.other')}</button>}
           {done
             ? <button className="btn-primary" onClick={onRestart}><RotateCcw className="h-4 w-4" />{t('lines.again')}</button>
             : <button className="btn-secondary" onClick={() => finish(found, wrong)} data-testid="lines-giveup"><Eye className="h-4 w-4" />{t('lines.reveal')}</button>}

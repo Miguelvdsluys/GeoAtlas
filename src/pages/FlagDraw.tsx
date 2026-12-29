@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Brush, Check, RotateCcw, Share2, Star } from 'lucide-react';
+import { ArrowRight, Brush, Check, RotateCcw, Share2, Star, X } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { useGameScreen } from '@/hooks/useGameScreen';
-import { Confetti, PageHeader } from '@/components/ui';
+import { useGoBack } from '@/hooks/useGoBack';
+import { Confetti, PageHeader, ProgressBar } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { FH, FLAG_COLORS, FW, LAYOUTS, LAYOUT_IDS, UNPAINTED, flagRound, flagScore, flagStars, flagXp, shapeProps, type Drawing, type FlagAnswer, type FlagColor, type Layout } from '@/lib/flagDraw';
 import { shareText } from '@/lib/share';
@@ -49,6 +50,7 @@ function FlagGame({ seed, onRestart }: { seed: string; onRestart: () => void }) 
   const [shared, setShared] = useState<string | null>(null);
   const addGame = useProgress((s) => s.addGameResult);
   const setRecord = useProgress((s) => s.setRecord);
+  const back = useGoBack();
   const finished = i >= round.length;
   const revealed = played.length > i;
   useGameScreen(!finished, i);
@@ -108,7 +110,16 @@ function FlagGame({ seed, onRestart }: { seed: string; onRestart: () => void }) 
   const last = played[i];
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader eyebrow={`${t('flagdraw.title')} · ${i + 1}/${round.length}`} title={t('flagdraw.draw', { name: name(country) })} subtitle={t('flagdraw.subtitle')} icon={<Brush className="h-6 w-6" />} />
+      <div className="mb-4 flex items-center gap-3">
+        <button type="button" className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={back} aria-label={t('quiz.stop')} data-testid="flagdraw-stop"><X className="h-5 w-5" /></button>
+        <div className="flex-1"><ProgressBar value={played.length / round.length} label={t('quiz.progress')} /></div>
+        <span className="chip tabular-nums">{i + 1}/{round.length}</span>
+      </div>
+      <header className="mb-5">
+        <div className="label mb-1 flex items-center gap-2"><Brush className="h-4 w-4" />{t('flagdraw.title')}</div>
+        <h1 className="h-display text-2xl sm:text-3xl">{t('flagdraw.draw', { name: name(country) })}</h1>
+        <p className="mt-1 text-sm text-muted">{t('flagdraw.subtitle')}</p>
+      </header>
       <div className="card p-4 sm:p-6">
         {!revealed && (
           <>

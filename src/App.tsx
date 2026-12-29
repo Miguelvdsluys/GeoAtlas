@@ -12,6 +12,7 @@ import Dashboard from '@/pages/Dashboard';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { initNative, setStatusBar } from '@/lib/native';
 import { runBackHandlers } from '@/hooks/useBackHandler';
+import { usePreviousPage } from '@/hooks/useGoBack';
 import { onReminderTap, syncDailyReminders } from '@/lib/reminders';
 import { useProgress } from '@/state/progress';
 import { dayKey } from '@/lib/random';
@@ -74,14 +75,13 @@ function NativeBridge() {
   // once. (Registering them again per page stacked up back-button listeners, so one press went back many pages.)
   const navRef = useRef(navigate);
   navRef.current = navigate;
+  const previousPage = usePreviousPage();
   useEffect(() => {
     void initNative(() => {
-      if (document.querySelector('[role="dialog"]')) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return true; }
       if (runBackHandlers()) return true;
       const l = locRef.current;
       if (l.pathname === '/' && !l.search) return false;
-      // 'default' = the first page the app opened on: there is nothing to go back to inside the app
-      if (l.key !== 'default' && window.history.length > 1) navRef.current(-1); else navRef.current('/');
+      previousPage();
       return true;
     });
     void onReminderTap((route) => navRef.current(route));

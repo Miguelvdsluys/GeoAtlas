@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Timer, Layers, Target, Map as MapIcon, Play, Lock, Check, Trash2, Plus, RotateCcw, Brain, Repeat, Sparkles, Flag as FlagIcon, Landmark, Shapes, MapPin, BookOpen } from 'lucide-react';
+import { Timer, Layers, Target, Map as MapIcon, Play, Lock, Check, Trash2, Plus, RotateCcw, Brain, Repeat, Sparkles, Flag as FlagIcon, Landmark, Shapes, MapPin, BookOpen, X } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useBackHandler } from '@/hooks/useBackHandler';
 import { useT } from '@/i18n';
@@ -238,7 +238,7 @@ function FlashcardsTab({ initialRegion, journeyStage }: { initialRegion: RegionI
   );
   return (
     <div className="mx-auto max-w-xl">
-      <div className="mb-3 flex items-center gap-3"><ProgressBar value={idx / queue.length} /><span className="shrink-0 text-sm font-semibold text-muted">{idx + 1}/{queue.length}</span></div>
+      <div className="mb-3 flex items-center gap-3"><button type="button" className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={() => setQueue(null)} aria-label={t('cards.stop')}><X className="h-5 w-5" /></button><ProgressBar value={idx / queue.length} /><span className="shrink-0 text-sm font-semibold text-muted">{idx + 1}/{queue.length}</span></div>
       <div className="relative h-[380px] [perspective:1200px]">
         <motion.button type="button" onClick={() => setFlipped(!flipped)} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: 0.5, ease: [0.4, 0.1, 0.2, 1] }}
           className="absolute inset-0 rounded-3xl [transform-style:preserve-3d]" aria-label={t('cards.flip')}>
