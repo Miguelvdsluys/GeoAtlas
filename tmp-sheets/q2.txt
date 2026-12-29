@@ -1,13 +1,13 @@
-GIN|Fouta Djallon;Guinée paysage cascade
-GUY|Kaieteur Falls
-HKG|Hong Kong skyline Victoria Harbour
-MDV|Maldives island aerial;Maldives beach
-SOM|Mogadishu Lido beach;Berbera Somaliland
-ESH|Dakhla Western Sahara;Western Sahara desert
-GMB|Gambia river boat;Gambia beach
-GTM|Lake Atitlán volcano
-PCN|Pitcairn Island Bounty Bay
-TON|Tonga beach;Vavaʻu
-CIV|Yamoussoukro Basilica;Assinie Côte d'Ivoire plage
-COG|Congo-Brazzaville forest;Diosso gorge
-LBR|Liberia West Africa beach
+GIN|Category:Fouta Djallon;Fouta Djallon;Guinea;Geography of Guinea
+GUY|Category:Kaieteur Falls;Kaieteur Falls;Guyana
+HKG|Category:Victoria Harbour;Victoria Harbour;Hong Kong
+MDV|Category:Beaches of the Maldives;Maldives;Tourism in the Maldives
+SOM|Mogadishu;Berbera;Somalia;Laas Geel
+ESH|Category:Dakhla, Western Sahara;Dakhla, Western Sahara;Western Sahara
+GMB|Category:Gambia River;Gambia River;The Gambia
+GTM|Category:Lake Atitlán;Lake Atitlán
+PCN|Pitcairn Islands;Adamstown, Pitcairn Islands
+TON|Category:Beaches of Tonga;Tonga;Vavaʻu;Haʻapai
+CIV|Category:Basilica of Our Lady of Peace of Yamoussoukro;Basilica of Our Lady of Peace;Ivory Coast
+COG|Odzala-Kokoua National Park;Republic of the Congo;Category:Odzala National Park
+LBR|Liberia;Robertsport;Category:Beaches of Liberia;Monrovia
