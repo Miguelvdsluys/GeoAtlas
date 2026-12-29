@@ -24,6 +24,6 @@ describe('country photos', () => {
     const entries = Object.entries(COUNTRY_PHOTOS);
     expect(entries.filter(([id]) => !atlas.byId.has(id))).toEqual([]);
     expect(new Set(entries.map(([, p]) => p.page)).size).toBe(entries.length);
-    expect(Object.values(PHOTOS).filter((p) => !existsSync(`public/photos/${p.f}`))).toEqual([]);
+    expect(Object.values(PHOTOS as Record<string, { f: string }>).filter((p) => !existsSync(`public/photos/${p.f}`))).toEqual([]);
   });
 });

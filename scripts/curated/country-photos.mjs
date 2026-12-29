@@ -82,6 +82,7 @@ export const COUNTRY_PHOTOS = [
   ['HUN', 'Hungarian Parliament Building from across the Danube, 2025-01-11.jpg', 'Parlement in Boedapest', 'Hungarian Parliament in Budapest'],
   ['IMN', 'Laxey Wheel - panoramio (2).jpg', 'Laxey Wheel', 'Laxey Wheel'],
   ['IND', 'Taj Mahal (Edited).jpeg', 'Taj Mahal', 'Taj Mahal'],
+  ['IOT', 'West Island, part of Diego Garcia group.jpg', 'West Island bij Diego Garcia', 'West Island near Diego Garcia'],
   ['IRL', 'Ireland Cliffs of Moher BW 2025-09-11 14-27-07.jpg', 'Cliffs of Moher', 'Cliffs of Moher'],
   ['IRQ', '173606 The picturesque village of Amedye, Iraq in 2009.jpg', 'Amadiya', 'Amadiya'],
   ['ISR', 'The Hanging Gardens of Haifa, Israel (50099173503) (cropped).jpg', 'Haifa', 'Haifa'],
