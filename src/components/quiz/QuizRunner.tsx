@@ -14,7 +14,7 @@ import { useT } from '@/i18n';
 import { RegionTag } from './RegionTag';
 import { useProgress } from '@/state/progress';
 import { useReducedMotion } from '@/state/settings';
-import { levelQuestions, nextQuestion, priorLevelSubjects, quizPool, type GenContext } from '@/lib/quiz/engine';
+import { levelQuestions, nextQuestion, levelPrior, quizPool, type GenContext } from '@/lib/quiz/engine';
 import { MODE_META, type AnswerResult, type Question, type QuizConfig } from '@/lib/quiz/types';
 import { randomRng, seeded, dayKey, mulberry32 } from '@/lib/random';
 import { clearResume, loadResume, resumeKey, saveResume, type ResumeSnapshot } from '@/lib/quiz/resume';
@@ -110,7 +110,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         // other subjects than the earlier levels of this quiz
         const def = levelById(ctx.cfg.level);
         if (def && def.n > 1) {
-          ctx.prior = priorLevelSubjects(ctx, levelsFor(def.mode).slice(0, def.n - 1).map(levelConfig));
+          ctx.prior = levelPrior(ctx, def);
           ctx.prior.forEach((k) => ctx.used.add(k));
         }
         levelQueue.current = levelQuestions(ctx, ctx.cfg.count);

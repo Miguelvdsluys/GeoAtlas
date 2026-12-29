@@ -9,7 +9,7 @@ import { review } from '@/lib/srs';
 import { useProgress, mergeProgress, emptyProgress, liveStreak, progressSnapshot } from '@/state/progress';
 import { newlyUnlocked } from '@/lib/achievements';
 import { addDays, dayKey } from '@/lib/random';
-import { LEVEL_MODES, levelConfig, levelsFor } from '@/lib/levels';
+import { LEVEL_MODES, levelById, levelConfig, levelsFor } from '@/lib/levels';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
 import { resultGrade } from '@/lib/quiz/grade';
 
@@ -269,7 +269,7 @@ describe('level question sets', () => {
   const key = (q: Question) => JSON.stringify({ ...q, id: undefined });
   it('gives every attempt of a level the same questions, in a shuffled order', () => {
     for (const mode of ['flags', 'capitals', 'find-country', 'trivia', 'master'] as const) {
-      const cfg = levelConfig(levelsFor(mode)[2]);
+      const cfg = levelConfig(levelById(`${mode}:3`)!);
       expect(cfg.seed).toBe(`level:${mode}:3`);
       const run = (order: string) => levelQuestions({ ...ctxFor(cfg, cfg.seed), used: new Set() }, cfg.count, seeded(order)).map(key);
       const a = run('first'), b = run('second');

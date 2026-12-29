@@ -46,15 +46,17 @@ export function nearestPointToGeometry(p: [number, number], g: Geometry) {
   let point = p;
   let best = Infinity;
   const pts = positions(g);
+  // a degree of latitude is over 111 km: points further north or south than the best so far need no exact distance
+  const far = (lat: number) => Math.abs(lat - p[1]) * 111 > best;
   for (let i = 0; i < pts.length; i++) {
-    const d = distanceKm(p, pts[i] as [number, number]);
+    const d = far(pts[i][1]) ? Infinity : distanceKm(p, pts[i] as [number, number]);
     if (d < best) { best = d; point = pts[i] as [number, number]; }
     // sample midpoint of segments for long edges
     if (i > 0) {
       const a = pts[i - 1], b = pts[i];
       if (Math.abs(a[0] - b[0]) < 30) {
         const m: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        const dm = distanceKm(p, m);
+        const dm = far(m[1]) ? Infinity : distanceKm(p, m);
         if (dm < best) { best = dm; point = m; }
       }
     }

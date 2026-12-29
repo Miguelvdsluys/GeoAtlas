@@ -7,7 +7,7 @@ import { PUZZLE_REGIONS, puzzleRecordKey } from './puzzle';
 import { leagueState, DIVISIONS } from './league';
 import { eventsDone } from './events';
 import { travelStats } from './travel';
-import { LEVEL_MODES, LEVEL_COUNT } from './levels';
+import { LEVEL_MODES, TOTAL_LEVELS, isMasterLevel } from './levels';
 import { PIN_POINTS, sum } from './dagprik';
 import { isRealMixup, isSolved } from './mixups';
 import { TRIP_BEST, TRIP_DAYS } from './worldTrip';
@@ -49,7 +49,7 @@ const counter = (key: string, n: number) => (p: ProgressData) => ratio(p.counter
 const record = (key: string, n: number) => (p: ProgressData) => ratio(p.records[key]?.value ?? 0, n);
 const nameAllBest = (p: ProgressData) => Math.max(0, ...Object.entries(p.records).filter(([k]) => k.startsWith('all:')).map(([, v]) => v.value));
 const levelStars = (p: ProgressData) => Object.values(p.levels ?? {}).reduce((a, r) => a + r.stars, 0);
-const masters = (p: ProgressData) => Object.entries(p.levels ?? {}).filter(([id, r]) => id.endsWith(`:${LEVEL_COUNT}`) && r.stars >= 3).length;
+const masters = (p: ProgressData) => Object.entries(p.levels ?? {}).filter(([id, r]) => isMasterLevel(id) && r.stars >= 3).length;
 const nightQuizzes = (p: ProgressData) => Math.max(p.counters['quiz:night'] || 0, p.quizzes.filter((q) => { const h = new Date(q.ts).getHours(); return h >= 23 || h < 4; }).length);
 const earlyQuizzes = (p: ProgressData) => Math.max(p.counters['quiz:early'] || 0, p.quizzes.filter((q) => { const h = new Date(q.ts).getHours(); return h >= 5 && h < 7; }).length);
 /** Every world puzzle region without names, with three stars. */
@@ -70,7 +70,7 @@ const bestDagprik = (p: ProgressData) => Math.max(0, ...dagpriks(p).map(sum));
 const pairsSolved = (p: ProgressData) => Object.entries(p.mixups ?? {}).filter(([k, m]) => isRealMixup(k, m) && isSolved(m)).length;
 /** Home in at most this many days. */
 const tripWithin = (days: number) => record(TRIP_BEST, TRIP_DAYS - days);
-export const TOTAL_LEVEL_STARS = LEVEL_MODES.length * LEVEL_COUNT * 3;
+export const TOTAL_LEVEL_STARS = TOTAL_LEVELS * 3;
 
 const BASE_CAT: Record<string, AchCategory> = {
   'arena-debut': 'social', 'duel-first': 'social', 'coop-10': 'social', 'duel-10': 'social', 'arena-250': 'social', 'duel-100': 'social', 'arena-50': 'social',
@@ -111,7 +111,7 @@ const BASE: Achievement[] = ([
   { id: 'xp-100000', icon: 'Rocket', tier: 'mythic', check: (p) => ratio(p.xp, 100000) },
   { id: 'passport-complete', icon: 'Globe2', tier: 'mythic', check: (p, a) => ratio(passportCount(p, a), a.playable.length) },
   { id: 'stars-300', icon: 'Star', tier: 'platinum', check: (p) => ratio(Object.values(p.levels ?? {}).reduce((n, r) => n + r.stars, 0), 300) },
-  { id: 'master-of-masters', icon: 'Crown', tier: 'mythic', check: (p) => ratio(Object.entries(p.levels ?? {}).filter(([id, r]) => id.endsWith(':10') && r.stars >= 3).length, 10) },
+  { id: 'master-of-masters', icon: 'Crown', tier: 'mythic', check: (p) => ratio(Object.entries(p.levels ?? {}).filter(([id, r]) => isMasterLevel(id) && r.stars >= 3).length, 10) },
   { id: 'arena-50', icon: 'Swords', tier: 'platinum', check: (p) => ratio(p.counters['mp:wins'] || 0, 50) },
   { id: 'boss-crown', icon: 'Swords', tier: 'mythic', check: (p) => ratio(bossesDefeated(p.counters), 7) },
   { id: 'pinpoint-100', icon: 'Crosshair', tier: 'platinum', check: (p) => ratio(p.counters['pin:perfect'] || 0, 100) },

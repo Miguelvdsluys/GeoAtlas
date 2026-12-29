@@ -22,7 +22,7 @@ export interface QuizConfig {
   seed?: string;
   daily?: string; // day key when this is a daily challenge
   journey?: string; // learning journey stage id
-  level?: string; // level id (`${mode}:${n}`), see lib/levels
+  level?: string; // level id, see lib/levels
   /** id of the friend challenge this quiz answers (lib/challenge) */
   challenge?: string;
   /** theme event this quiz belongs to (`${id}:${year}`, lib/events) */
