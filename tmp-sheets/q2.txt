@@ -1,20 +1,13 @@
-GRD|Grand Anse Grenada;Grenada Saint George's;Grenada island beach
-GIN|Fouta Djallon;Guinea Conakry landscape mountain;Kindia Guinée
-GUY|Kaieteur Falls;Kaieteur;Kaieteur National Park
-HKG|Hong Kong skyline;Victoria Harbour Hong Kong;Hong Kong Peak view
-MDV|Maldives island;Maldives atoll;Maldives resort bungalows
-SOM|Mogadishu beach;Mogadishu;Berbera Somaliland
-UMI|Palmyra Atoll;Midway Atoll;Laysan albatross Midway
-ESH|Dakhla Western Sahara;Western Sahara;Dakhla lagoon
-GMB|Gambia beach;Gambia river;Kololi beach
-GTM|Lake Atitlan;Lago Atitlán;Atitlan volcano San Pedro
-NIU|Niue;Niue island;Niue arch
-NIC|Ometepe;Concepción volcano Nicaragua;Granada Nicaragua
-SEN|Gorée;Senegal Saint-Louis;Senegal pirogue beach
-PCN|Pitcairn;Bounty Bay;Pitcairn Islands Henderson
-TON|Tonga island;Vavau;Tongatapu
-CAF|Dzanga;Bayanga Sangha river;Central African Republic
-CIV|Yamoussoukro basilica;Basilique Yamoussoukro;Assinie
-COG|Odzala;Brazzaville;western lowland gorilla Congo
-LBR|Liberia Robertsport;Monrovia;Liberia coast
-SYC|Anse Source d'Argent;La Digue beach
+GIN|Fouta Djallon;Guinée paysage cascade
+GUY|Kaieteur Falls
+HKG|Hong Kong skyline Victoria Harbour
+MDV|Maldives island aerial;Maldives beach
+SOM|Mogadishu Lido beach;Berbera Somaliland
+ESH|Dakhla Western Sahara;Western Sahara desert
+GMB|Gambia river boat;Gambia beach
+GTM|Lake Atitlán volcano
+PCN|Pitcairn Island Bounty Bay
+TON|Tonga beach;Vavaʻu
+CIV|Yamoussoukro Basilica;Assinie Côte d'Ivoire plage
+COG|Congo-Brazzaville forest;Diosso gorge
+LBR|Liberia West Africa beach
