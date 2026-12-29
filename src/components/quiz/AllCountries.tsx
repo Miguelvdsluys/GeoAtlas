@@ -22,7 +22,7 @@ import { AnimatedNumber, Confetti, ProgressBar } from '@/components/ui';
 
 const spell = (c: Country) => [c.name.nl, c.name.en, c.official.nl, c.official.en, ...c.alt];
 
-export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onExit: () => void; onRestart: (c: QuizConfig) => void }) {
+export function AllCountries({ cfg, onExit, onRestart, onFinished }: { cfg: QuizConfig; onExit: () => void; onRestart: (c: QuizConfig) => void; onFinished?: () => void }) {
   const atlas = useAtlas();
   const tx = useT();
   const { t } = tx;
@@ -75,6 +75,7 @@ export function AllCountries({ cfg, onExit, onRestart }: { cfg: QuizConfig; onEx
     checkAchievements(atlas);
     sfx.finish();
     setResult({ xp, record });
+    onFinished?.();
   };
 
   // leaving before the first country counts for nothing: no 0-score in the history and averages

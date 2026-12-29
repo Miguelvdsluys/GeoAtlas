@@ -22,7 +22,7 @@ import { answerXp, quizBonusXp } from '@/lib/xp';
 import { sfx } from '@/lib/sound';
 import { QuestionView } from './Questions';
 import { checkAchievements } from './rewards';
-import { AnimatedNumber, Confetti, Modal, ProgressBar, Ring, Spinner } from '@/components/ui';
+import { BackButton, AnimatedNumber, Confetti, Modal, ProgressBar, Ring, Spinner } from '@/components/ui';
 import { levelById, levelConfig, levelScore, levelsFor, starsFor } from '@/lib/levels';
 import { GuessMap } from './GuessMap';
 import { LevelOutcomePanel, type LevelOutcome } from './LevelOutcome';
@@ -329,7 +329,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     if (!done.length) onExit(); else if (rKey) setLeaving(true); else finish(done);
   });
 
-  if (!ready) return <div className="grid min-h-[50vh] place-items-center"><Spinner label={t('quiz.loadingData')} /></div>;
+  if (!ready) return <div><BackButton /><div className="grid min-h-[50vh] place-items-center"><Spinner label={t('quiz.loadingData')} /></div></div>;
   if (empty || (offline && !done.length)) {
     return (
       <div className="card card-pad mx-auto max-w-lg text-center">
@@ -462,6 +462,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
   const grade = resultGrade(acc, correct, n);
   return (
     <div className="mx-auto max-w-4xl">
+      <BackButton className="mb-1" />
       <Confetti show={summary.newRecord || acc >= 0.999} />
       <div className="card overflow-hidden">
         <div className="topo-bg relative bg-navy px-6 py-8 text-white sm:px-10">
@@ -514,7 +515,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
         )}
         <MixupHint done={done} />
         <div className="flex flex-wrap gap-2 p-5">
-          {!embedded && <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('quiz.backToLibrary')}</button>}
+          {!embedded && <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('common.back')}</button>}
           {embedded && <button className="btn-primary" onClick={onExit}>{t('common.continue')}</button>}
           {onRestart && nextLevel && <button className="btn-primary" onClick={() => onRestart(levelConfig(nextLevel))} data-testid="next-level">{t('levels.goNext', { n: nextLevel.n })}<ArrowRight className="h-4 w-4" /></button>}
           {onRestart && !cfg.daily && !cfg.level && cfg.gameMode !== 'review' && <button className="btn-primary" onClick={() => onRestart(cfg)}><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}

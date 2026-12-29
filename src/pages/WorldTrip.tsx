@@ -6,7 +6,7 @@ import { useT, type T } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useBackHandler } from '@/hooks/useBackHandler';
-import { Confetti, PageHeader, ProgressBar, toast } from '@/components/ui';
+import { BackButton, Confetti, PageHeader, ProgressBar, toast } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { WorldMap, type CountryMark, type MapLine, type MapMarker } from '@/components/map/WorldMap';
 import { ChoiceQuestion } from '@/components/quiz/Questions';
@@ -165,6 +165,7 @@ function TripGame({ initial, onExit }: { initial: Trip; onExit: () => void }) {
     return (
       <div>
         <Confetti show={state === 'won'} />
+        <BackButton className="mb-1" />
         <TripResult result={result} code={encodeTrip(trip)} xp={xp} actions={<button className="btn-secondary" onClick={onExit} data-testid="trip-again"><RotateCcw className="h-4 w-4" />{t('trip80.again')}</button>} />
       </div>
     );

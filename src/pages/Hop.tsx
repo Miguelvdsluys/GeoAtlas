@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, ChevronLeft, Footprints, Share2 } from 'lucide-react';
+import { ArrowRight, Check, Footprints, Share2 } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
@@ -64,8 +64,7 @@ export default function HopPage() {
 
   return (
     <div>
-      <PageHeader eyebrow={t('nav.daily')} title={t('hop.title')} subtitle={t('hop.subtitle')} icon={<Footprints className="h-6 w-6" />}
-        actions={<Link to="/daily" className="btn-secondary"><ChevronLeft className="h-4 w-4" />{t('nav.daily')}</Link>} />
+      <PageHeader eyebrow={t('nav.daily')} title={t('hop.title')} subtitle={t('hop.subtitle')} icon={<Footprints className="h-6 w-6" />} />
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 border-b border-line p-3 text-sm font-semibold sm:p-4">

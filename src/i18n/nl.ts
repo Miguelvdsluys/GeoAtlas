@@ -285,7 +285,7 @@ export const nl = {
   'quiz.stop': 'Quiz stoppen', 'quiz.progress': 'Voortgang van de quiz', 'quiz.lives': '{n} levens over', 'quiz.streak': 'Reeks goede antwoorden',
   'quiz.correct': 'Goed!', 'quiz.partial': 'Gedeeltelijk goed ({pct}%)', 'quiz.wrong': 'Helaas, fout', 'quiz.youClicked': 'Jij klikte op {name}', 'quiz.answerWas': 'Juiste antwoord: {answer}', 'quiz.showOnMap': 'Toon {name}', 'quiz.yourAnswer': 'Jouw antwoord: {answer}', 'quiz.results': 'Resultaten', 'quiz.next': 'Volgende',
   'quiz.accuracy': 'score', 'quiz.newRecord': 'Nieuw persoonlijk record!', 'quiz.bonusXp': 'incl. {n} bonus-XP', 'quiz.correctCount': 'Goed', 'quiz.avgTime': 'Gem. tijd', 'quiz.bestStreak': 'Beste reeks',
-  'quiz.duration': 'Duur', 'quiz.improve': 'Persoonlijke verbeterpunten', 'quiz.backToLibrary': 'Naar bibliotheek', 'quiz.playAgain': 'Opnieuw spelen', 'quiz.practiceMistakes': 'Oefen {n} gemiste landen', 'quiz.review': 'Overzicht van je antwoorden',
+  'quiz.duration': 'Duur', 'quiz.improve': 'Persoonlijke verbeterpunten', 'quiz.playAgain': 'Opnieuw spelen', 'quiz.practiceMistakes': 'Oefen {n} gemiste landen', 'quiz.review': 'Overzicht van je antwoorden',
   'result.perfect': 'Foutloos!', 'result.excellent': 'Uitstekend – bijna foutloos!', 'result.good': 'Goed gedaan!', 'result.ok': 'Op de goede weg', 'result.practice': 'Blijven oefenen loont',
 
   'all.placeholder': 'Typ een land…', 'all.help': 'Goede namen worden automatisch herkend, ook zonder accenten.', 'all.duplicate': 'Dat land had je al!', 'all.stop': 'Ik stop',
@@ -1481,7 +1481,7 @@ export const nl = {
   "lines.tap": "Typ een land dat op de lijn ligt.",
   "lines.placeholder": "Typ een land op de lijn…",
   "lines.wrong": "{n} fout",
-  "lines.again": "Opnieuw",
+  "lines.other": "Andere lijn", "lines.again": "Opnieuw",
   "lines.reveal": "Laat zien",
   "lines.missed": "gemist",
   "games.trip80": "80 dagen, één rondje om de aarde",

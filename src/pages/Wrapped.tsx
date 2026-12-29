@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, RotateCcw, Share2, Sparkles, X } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import type { AtlasData } from '@/data/types';
+import { useGoBack } from '@/hooks/useGoBack';
 import { useT } from '@/i18n';
 import { useProgress, progressSnapshot } from '@/state/progress';
 import { useAuth } from '@/state/auth';
@@ -34,6 +35,7 @@ export default function WrappedPage() {
   const [i, setI] = useState(0);
   const [shared, setShared] = useState<string | null>(null);
   const reduced = useReducedMotion();
+  const back = useGoBack();
 
   // once opened, the overview moves from the dashboard to the profile
   useEffect(() => {
@@ -57,7 +59,7 @@ export default function WrappedPage() {
     <div className="mx-auto max-w-md">
       <Confetti show={slide.id === 'end'} />
       <div className="mb-3 flex items-center justify-between">
-        <Link to="/" className="btn-ghost h-10 w-10 p-0" aria-label={t('common.close')}><X className="h-5 w-5" /></Link>
+        <button type="button" className="btn-ghost h-10 w-10 p-0" onClick={back} aria-label={t('common.close')}><X className="h-5 w-5" /></button>
         <span className="label">{t('wrapped.title', { year })}</span>
         <span className="w-10" />
       </div>

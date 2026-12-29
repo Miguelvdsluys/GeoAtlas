@@ -15,6 +15,9 @@ import { ChallengeBanner, InviteBanner } from '@/components/multiplayer/InviteBa
 import { ConquestSync } from '@/components/conquest/ConquestSync';
 import { WidgetSync } from '@/components/WidgetSync';
 import { PlayGamesSync } from '@/components/PlayGamesSync';
+import { useBackHandler } from '@/hooks/useBackHandler';
+import { useScrollMemory } from '@/hooks/useScrollMemory';
+import { MOBILE_MAIN, navOwner } from '@/lib/navRoutes';
 
 export const NAV: { to: string; key: TKey; icon: LucideIcon }[] = [
   { to: '/', key: 'nav.dashboard', icon: LayoutDashboard },
@@ -31,11 +34,6 @@ export const NAV: { to: string; key: TKey; icon: LucideIcon }[] = [
   { to: '/friends', key: 'friends.title', icon: Users },
   { to: '/settings', key: 'nav.settings', icon: Settings },
 ];
-const MOBILE_MAIN = ['/', '/atlas', '/quizzes', '/learn'];
-/** Games you open from the Quizzen page: the Quizzen tab stays lit while you play them. */
-export const QUIZ_ROUTES = ['/puzzle', '/party', '/detective', '/hop', '/flag-draw', '/lines', '/world-trip', '/ghost', '/clock', '/antipode', '/mixups', '/conquest'];
-/** The nav entry a path belongs to (a game counts as Quizzen). */
-export const navOwner = (path: string) => (QUIZ_ROUTES.includes(path) ? '/quizzes' : path);
 
 function Logo({ collapsed }: { collapsed?: boolean }) {
   return (
@@ -104,7 +102,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   const loc = useLocation();
   const [more, setMore] = useState(false);
-  useEffect(() => { setMore(false); window.scrollTo({ top: 0 }); }, [loc.pathname]);
+  useEffect(() => { setMore(false); }, [loc.key]);
+  useBackHandler(more && (() => setMore(false)), true);
+  useScrollMemory();
   const fullBleed = loc.pathname.startsWith('/atlas');
   const owner = navOwner(loc.pathname);
   const lit = (to: string, isActive: boolean) => isActive || to === owner;
@@ -160,12 +160,12 @@ export function Shell({ children }: { children: ReactNode }) {
       </header>
 
       <main id="main" className={`relative min-w-0 flex-1 ${fullBleed ? '' : 'px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10'}`}>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={loc.pathname} initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -6 }} transition={{ duration: 0.22, ease: 'easeOut' }}
-            className={fullBleed ? 'h-[calc(100dvh-64px-72px)] lg:h-screen' : 'mx-auto max-w-[1400px]'}>
-            {children}
-          </motion.div>
-        </AnimatePresence>
+        {/* No exit animation: the page that fades out already shows the new route, so every page was built twice and
+            flickered, most visibly when going back. */}
+        <motion.div key={loc.pathname} initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18, ease: 'easeOut' }}
+          className={fullBleed ? 'h-[calc(100dvh-64px-72px)] lg:h-screen' : 'mx-auto max-w-[1400px]'}>
+          {children}
+        </motion.div>
       </main>
       <InviteBanner />
       <ChallengeBanner />
