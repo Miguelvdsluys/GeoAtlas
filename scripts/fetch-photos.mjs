@@ -8,11 +8,16 @@
  *
  * Runs in the "Photos" GitHub workflow (the dev container cannot reach Wikipedia). Already downloaded photos are
  * kept unless --force is given.
+ *
+ * It also downloads the hand-picked country photos of scripts/curated/country-photos.mjs straight from Wikimedia
+ * Commons, with src/data/country-photos.json as the index.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { ARTICLE_FILES, COUNTRY_PHOTOS } from './curated/country-photos.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'public/photos');
@@ -42,7 +47,7 @@ async function get(url, tries = 4) {
     const r = await fetch(url, { headers: { 'User-Agent': UA, 'Api-User-Agent': UA } });
     if (r.ok) return r;
     if (i >= tries || (r.status !== 429 && r.status < 500)) throw new Error(`${r.status} ${url}`);
-    await sleep(2000 * (i + 1));
+    await sleep(Math.max(2000 * (i + 1), 1000 * (Number(r.headers.get('retry-after')) || 0)));
   }
 }
 
@@ -55,19 +60,43 @@ function thumbUrl(summary) {
   return orig?.source ?? thumb;
 }
 
+/** A file on Wikimedia Commons: its 960px thumbnail, its original and its page (with maker and licence). */
+function commonsFile(name) {
+  const n = name.replace(/ /g, '_');
+  const h = createHash('md5').update(n).digest('hex');
+  const dir = `${h[0]}/${h.slice(0, 2)}/${encodeURIComponent(n)}`;
+  const base = 'https://upload.wikimedia.org/wikipedia/commons';
+  return { thumb: `${base}/thumb/${dir}/960px-${encodeURIComponent(n)}`, orig: `${base}/${dir}`, page: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(n)}` };
+}
+const getCommons = (f) => get(f.thumb).catch(() => get(f.orig));
+
+async function save(res, file) {
+  const img = sharp(Buffer.from(await res.arrayBuffer())).rotate().resize({ width: WIDTH, height: 540, fit: 'inside', withoutEnlargement: true });
+  await img.jpeg({ quality: 68, mozjpeg: true }).toFile(join(outDir, file));
+}
+
 const failed = [];
 let added = 0;
 for (const title of [...titles].sort()) {
   const file = `${slug(title)}.jpg`;
-  if (!force && index[title] && existsSync(join(outDir, index[title].f))) continue;
+  const own = ARTICLE_FILES[title] && commonsFile(ARTICLE_FILES[title]);
+  if (!force && index[title] && existsSync(join(outDir, index[title].f)) && (!own || index[title].page === own.page)) continue;
   try {
+    if (own) {
+      // a new file name, because browsers keep the old photo for a long time
+      const f = `${slug(title)}-${slug(ARTICLE_FILES[title]).slice(0, 20)}.jpg`;
+      await save(await getCommons(own), f);
+      if (index[title] && index[title].f !== f) rmSync(join(outDir, index[title].f), { force: true });
+      index[title] = { f, page: own.page };
+      added++;
+      console.log(`ok   ${title}`);
+      continue;
+    }
     const summary = await (await get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`)).json();
     const src = thumbUrl(summary);
     if (!src) throw new Error('no image');
     if (/\.svg($|\.png$)/i.test(src) || /\.svg$/i.test(summary.originalimage?.source ?? '')) throw new Error('only an SVG (map, flag or logo)');
-    const buf = Buffer.from(await (await get(src)).arrayBuffer());
-    const img = sharp(buf).rotate().resize({ width: WIDTH, height: 540, fit: 'inside', withoutEnlargement: true });
-    await img.jpeg({ quality: 68, mozjpeg: true }).toFile(join(outDir, file));
+    await save(await get(src), file);
     index[title] = { f: file, page: summary.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(title)}` };
     added++;
     console.log(`ok   ${title}`);
@@ -81,6 +110,34 @@ for (const title of [...titles].sort()) {
 // drop photos that are no longer used
 for (const t of Object.keys(index)) if (!titles.has(t)) delete index[t];
 writeFileSync(indexFile, JSON.stringify(Object.fromEntries(Object.entries(index).sort()), null, 1) + '\n');
+
+// ---------------------------------------------------------------------------------------------- country photos
+const countryIndexFile = join(root, 'src/data/country-photos.json');
+const oldCountry = existsSync(countryIndexFile) ? JSON.parse(readFileSync(countryIndexFile, 'utf8')) : {};
+const country = {};
+for (const [id, name, nl, en] of COUNTRY_PHOTOS) {
+  const src = commonsFile(name);
+  const old = oldCountry[id];
+  const f = `land-${id.toLowerCase()}-${slug(name).slice(0, 20)}.jpg`;
+  if (force || !existsSync(join(outDir, f)) || old?.page !== src.page) {
+    try {
+      await save(await getCommons(src), f);
+      if (old && old.f !== f) rmSync(join(outDir, old.f), { force: true });
+      added++;
+      console.log(`ok   ${id} ${name}`);
+    } catch (e) {
+      failed.push(`${id} ${name}: ${e.message}`);
+      console.log(`FAIL ${id} ${name}: ${e.message}`);
+      if (old) country[id] = old;
+      continue;
+    }
+    await sleep(150);
+  }
+  country[id] = { f, page: src.page, nl, en };
+}
+writeFileSync(countryIndexFile, JSON.stringify(Object.fromEntries(Object.entries(country).sort()), null, 1) + '\n');
+console.log(`${Object.keys(country).length} of ${COUNTRY_PHOTOS.length} country photos available`);
+
 console.log(`\n${added} new, ${Object.keys(index).length} of ${titles.size} photos available, ${failed.length} failed`);
 if (failed.length) {
   writeFileSync(join(root, 'photos-failed.txt'), failed.join('\n') + '\n');

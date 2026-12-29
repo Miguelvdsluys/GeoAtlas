@@ -1,4 +1,5 @@
 import PHOTOS from '@/data/photos.json';
+import COUNTRY_PHOTOS from '@/data/country-photos.json';
 
 /**
  * Quiz photos are downloaded once from Wikipedia (scripts/fetch-photos.mjs) and served from the app's own hosting.
@@ -15,3 +16,18 @@ export const localPhoto = (title: string): { file: string; page: string } | null
   const p = index[title];
   return p ? { file: `photos/${p.f}`, page: p.page } : null;
 };
+
+export interface CountryPhoto { file: string; page: string; nl: string; en: string }
+const byCountry = COUNTRY_PHOTOS as Record<string, { f: string; page: string; nl: string; en: string }>;
+
+/**
+ * The photo at the top of a country's info panel. Hand-picked ones (scripts/curated/country-photos.mjs) go first, since
+ * the lead photo of an article is sometimes a map or a satellite image; otherwise the country's first landmark.
+ */
+export function countryPhoto(c: { id: string; landmarks: { wiki: string; nl: string; en: string }[] }): CountryPhoto | null {
+  const own = byCountry[c.id];
+  if (own) return { file: `photos/${own.f}`, page: own.page, nl: own.nl, en: own.en };
+  const l = c.landmarks[0];
+  const p = l && localPhoto(l.wiki);
+  return p ? { ...p, nl: l.nl, en: l.en } : null;
+}
