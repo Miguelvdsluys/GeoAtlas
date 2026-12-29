@@ -19,7 +19,7 @@ import { nextQuestion, regionPool } from '@/lib/quiz/engine';
 import { randomRng } from '@/lib/random';
 export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
-import { levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds } from '@/lib/levels';
+import { levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds, levelTheme } from '@/lib/levels';
 import { BossList } from '@/components/quiz/Boss';
 import { GamesRow } from '@/components/GamesRow';
 import { FriendsAllCountries } from '@/components/FriendsBoard';
@@ -105,7 +105,7 @@ export default function Quizzes() {
               <div className="flex items-start justify-between gap-2">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-sand transition group-hover:bg-accent group-hover:text-white"><Icon name={MODE_META[m].icon} size={18} /></span>
                 {st
-                  ? <span className="flex items-center gap-0.5 text-[11px] font-bold text-warn" title={t('levels.progress', { done: st.done })}><Star className="h-3 w-3 fill-current" />{st.stars}/{st.max}</span>
+                  ? <span className="flex items-center gap-0.5 text-[11px] font-bold text-warn" title={t('levels.progress', { done: st.done, total: st.total })}><Star className="h-3 w-3 fill-current" />{st.stars}/{st.max}</span>
                   : best > 0 && <span className="flex items-center gap-0.5 text-[11px] font-bold text-sand"><Trophy className="h-3 w-3" />{best}</span>}
               </div>
               <div className="mt-2.5 font-display text-[15px] font-semibold leading-tight">{t(`mode.${m}.name` as never)}</div>
@@ -256,7 +256,7 @@ function Field({ label, help, children }: { label: string; help?: string; childr
 
 const TIER_STYLE: Record<string, string> = { beginner: 'bg-good', medium: 'bg-accent', advanced: 'bg-warn', expert: 'bg-bad' };
 
-/** The ten levels of a quiz type: locked until the previous one is passed, with the stars earned so far. Picking one first shows its intro. */
+/** The levels of a quiz type, grouped by difficulty: locked until the previous one is passed, with the stars earned so far. Picking one first shows its intro. */
 function LevelPicker({ mode, onStart, picked, onPick: setPicked }: { mode: LevelMode; onStart: (c: QuizConfig) => void; picked: string | null; onPick: (id: string | null) => void }) {
   const { t } = useT();
   const levels = useProgress((s) => s.levels) ?? {};
@@ -264,6 +264,11 @@ function LevelPicker({ mode, onStart, picked, onPick: setPicked }: { mode: Level
   const st = modeStars(levels, mode);
   const levelPlace = (d: (typeof defs)[number]) => `${t(`region.${d.region}` as never)}${d.pool ? ` · ${t('levels.top', { n: d.pool })}` : ''}`;
   const chosen = defs.find((d) => d.id === picked);
+  // where you are: the level after the last one you passed (or else the first without a star). A long ladder opens there.
+  const lastPassed = defs.reduce((n, d) => (levels[d.id]?.stars ? d.n : n), 0);
+  const current = defs[lastPassed] ?? defs.find((d) => !levels[d.id]?.stars);
+  const currentRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (!chosen && current && current.n > 4) currentRef.current?.scrollIntoView?.({ block: 'center' }); }, [!chosen]); // eslint-disable-line react-hooks/exhaustive-deps
   if (chosen) return <LevelIntro def={chosen} onStart={onStart} onBack={() => setPicked(null)} />;
   return (
     <div>
@@ -271,22 +276,27 @@ function LevelPicker({ mode, onStart, picked, onPick: setPicked }: { mode: Level
         <span className="text-muted">{t('levels.intro')}</span>
         <span className="flex shrink-0 items-center gap-1 font-semibold text-warn"><Star className="h-4 w-4 fill-current" />{st.stars}/{st.max}</span>
       </div>
+      <p className="mb-3 text-xs font-semibold text-muted">{t('levels.progress', { done: st.done, total: st.total })}</p>
+      {(['beginner', 'medium', 'advanced', 'expert'] as const).map((tier) => { const list = defs.filter((d) => d.tier === tier); return (
+      <section key={tier} className="mb-5" aria-label={t(`diff.${tier}` as never)}>
+      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><span className={`h-2.5 w-2.5 rounded-full ${TIER_STYLE[tier]}`} />{t(`diff.${tier}` as never)}
+        <span className="font-normal text-muted">{list.filter((d) => levels[d.id]?.stars).length}/{list.length}</span></h3>
       <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {defs.map((d) => {
+        {list.map((d) => {
           const open = levelUnlocked(levels, d);
           const res = levels[d.id];
           return (
             <li key={d.id}>
-              <button type="button" disabled={!open} onClick={() => setPicked(d.id)}
-                className={`relative flex h-full w-full flex-col items-start gap-1 overflow-hidden rounded-2xl border p-3 pt-4 text-left transition ${open ? 'border-line bg-surface hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lift' : 'cursor-not-allowed border-line/60 bg-raised/60 opacity-60'}`}
-                aria-label={`${t('levels.level', { n: d.n })}: ${levelPlace(d)}, ${t(`diff.${d.tier}` as never)}${open ? '' : ` (${t('levels.locked')})`}`}>
+              <button type="button" ref={d === current ? currentRef : undefined} disabled={!open} onClick={() => setPicked(d.id)}
+                className={`relative flex h-full w-full flex-col items-start gap-1 overflow-hidden rounded-2xl border p-3 pt-4 text-left transition ${open ? `${d === current ? 'border-accent' : 'border-line'} bg-surface hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lift` : 'cursor-not-allowed border-line/60 bg-raised/60 opacity-60'}`}
+                aria-label={`${t('levels.level', { n: d.n })}: ${levelPlace(d)}${levelTheme(d) ? `, ${t(`variant.${levelTheme(d)}` as never)}` : ''}, ${t(`diff.${d.tier}` as never)}${open ? '' : ` (${t('levels.locked')})`}`}>
                 <span className={`absolute inset-x-0 top-0 h-1 ${TIER_STYLE[d.tier]}`} />
                 <span className="flex w-full items-center justify-between">
                   <span className="font-display text-2xl font-semibold">{d.n}</span>
                   {open ? <span className="flex text-warn">{[1, 2, 3].map((s) => <Star key={s} className={`h-3.5 w-3.5 ${s <= (res?.stars ?? 0) ? 'fill-current' : 'opacity-25'}`} />)}</span> : <Lock className="h-4 w-4 text-faint" />}
                 </span>
                 <span className="text-xs font-semibold">{levelPlace(d)}</span>
-                <span className="text-[11px] text-muted">{t(`diff.${d.tier}` as never)}{d.master ? ` · ${t('levels.master')}` : ''}</span>
+                {(d.master || levelTheme(d)) && <span className="text-[11px] text-muted">{d.master ? t('levels.master') : t(`variant.${levelTheme(d)}` as never)}</span>}
                 <span className="text-[11px] text-muted">{t('levels.need', { n: levelNeeds(d)[0], total: d.count })}</span>
                 {res && <span className="text-[11px] font-semibold text-accent">{t('levels.bestCount', { n: Math.round(res.best * d.count), total: d.count })}{res.ms ? ` · ${fmtDuration(res.ms)}` : ''}</span>}
               </button>
@@ -294,9 +304,8 @@ function LevelPicker({ mode, onStart, picked, onPick: setPicked }: { mode: Level
           );
         })}
       </ol>
-      <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-muted">
-        {(['beginner', 'medium', 'advanced', 'expert'] as const).map((tier) => <span key={tier} className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${TIER_STYLE[tier]}`} />{t(`diff.${tier}` as never)}</span>)}
-      </div>
+      </section>
+      ); })}
     </div>
   );
 }

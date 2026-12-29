@@ -109,7 +109,8 @@ export function Modal({ open, onClose, title, children, wide = false, labelledBy
     const prev = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
     window.addEventListener('keydown', onKey);
-    const focus = setTimeout(() => ref.current?.querySelector<HTMLElement>('button, input, select, [tabindex]')?.focus(), 30);
+    // no scrolling: a long level list has already scrolled to where you are
+    const focus = setTimeout(() => ref.current?.querySelector<HTMLElement>('button, input, select, [tabindex]')?.focus({ preventScroll: true }), 30);
     return () => { clearTimeout(focus); window.removeEventListener('keydown', onKey); prev?.focus?.(); };
   }, [open]);
   return (

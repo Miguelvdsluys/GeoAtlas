@@ -6,6 +6,7 @@ import { pick, randomRng, sample, seeded, shuffle, weightedPick, type RNG } from
 import { shortestBorderPath, mainClimateGroup, distanceKm, distanceToGeometry } from '@/lib/geo';
 import { dueKeys, reviewTarget } from './review';
 import { dailyTheme } from './daily';
+import { isClassicLevel, levelConfig, levelsFor, type LevelDef } from '@/lib/levels';
 import { PINS, dagprikQuestion, hasDagprik } from '@/lib/dagprik';
 import { HOP_LEVELS, hopDistances, hopGraphOf, hopRoute } from '@/lib/hop';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
@@ -299,7 +300,15 @@ function featureTargets(ctx: GenContext, pool: Country[], kinds: PhysFeature['ki
   return all.filter((f) => FAMOUS_FEATURES.has(f.id) || (f.rank ?? 9) <= maxRank);
 }
 /** Countries of a feature that lie close to its label point: the nearest one and any within 200 km of it. */
-function nearFeature(atlas: AtlasData, cs: Country[], at: [number, number]): Country[] {
+const nearCache = new WeakMap<AtlasData, Map<string, Country[]>>();
+function nearFeature(atlas: AtlasData, cs: Country[], f: PhysFeature): Country[] {
+  let cache = nearCache.get(atlas);
+  if (!cache) { cache = new Map(); nearCache.set(atlas, cache); }
+  let near = cache.get(f.id);
+  if (!near) { near = nearestCountries(atlas, cs, [f.lng, f.lat]); cache.set(f.id, near); }
+  return near;
+}
+function nearestCountries(atlas: AtlasData, cs: Country[], at: [number, number]): Country[] {
   const ds = cs.map((c) => { const g = atlas.shapeById.get(c.id)?.geometry; return { c, d: g ? distanceToGeometry(at, g) : Infinity }; });
   const min = Math.min(...ds.map((x) => x.d));
   return ds.filter((x) => x.d <= Math.min(min + 200, 700)).map((x) => x.c);
@@ -405,7 +414,9 @@ export function fmtMetric(tx: T, metric: string, v: number): string {
 const landscape: Gen = (ctx, pool) => {
   const { tx, rng, atlas } = ctx;
   const ids = new Set(pool.map((c) => c.id));
-  const lms = atlas.playable.flatMap((c) => c.landmarks.map((l) => ({ c, l }))).filter(({ c, l }) => (ctx.cfg.region === 'world' || ids.has(c.id)) && !ctx.used.has(`lm:${l.wiki}`) && hasPhoto(l.wiki));
+  // the original levels take photos from the whole world, newer ones keep to their best-known countries
+  const wide = ctx.cfg.region === 'world' && !(ctx.cfg.level && !isClassicLevel(ctx.cfg.level));
+  const lms = atlas.playable.flatMap((c) => c.landmarks.map((l) => ({ c, l }))).filter(({ c, l }) => (wide || ids.has(c.id)) && !ctx.used.has(`lm:${l.wiki}`) && hasPhoto(l.wiki));
   if (!lms.length) return null;
   const { c, l } = pick(lms, rng);
   ctx.used.add(`lm:${l.wiki}`);
@@ -472,7 +483,7 @@ const physical: Gen = (ctx, pool) => {
   }
   // Natural Earth links some features to countries that are merely nearby (Belgium for the Channel): only accept
   // countries that really lie at the feature (rivers are checked along their whole course in the data already)
-  const sure = f.kind === 'river' ? cs : nearFeature(atlas, cs, [f.lng, f.lat]);
+  const sure = f.kind === 'river' ? cs : nearFeature(atlas, cs, f);
   if (!sure.length) return null;
   const local = sure.filter((c) => ids.has(c.id) || cfg.region === 'world');
   const correct = pick(local.length ? local : sure, rng);
@@ -974,6 +985,63 @@ export function priorLevelSubjects(base: GenContext, earlier: QuizConfig[]): Set
     ctx.used.forEach((k) => prior.add(k));
   }
   return prior;
+}
+
+/** How many levels back a newer level avoids subjects, widest first: it takes the widest that leaves it enough to ask. */
+const LADDER_WINDOWS = [Infinity, 16, 10, 6, 4];
+interface PlayedLevel { prior: Set<string>; own: Set<string> }
+/** Replayed ladders, so opening the next level does not work out all levels before it again. */
+const ladderCache = new WeakMap<AtlasData, Map<string, Map<string, PlayedLevel>>>();
+
+/**
+ * Subjects a level avoids: those of the levels around it in its ladder. The ten original levels only look at each
+ * other, exactly as before newer levels came in between, so their questions (and the scores friends set on them) stay
+ * the same. A newer level avoids the levels before it, as far back as it can, and the original level that comes next.
+ */
+export function levelPrior(base: GenContext, def: LevelDef): Set<string> {
+  const defs = levelsFor(def.mode);
+  const classics = defs.filter((d) => isClassicLevel(d.id));
+  let byMode = ladderCache.get(base.atlas);
+  if (!byMode) { byMode = new Map(); ladderCache.set(base.atlas, byMode); }
+  // names decide which answers look alike, and the map shapes which features can be asked: both change the draw
+  const key = `${def.mode}:${base.tx.lang}:${base.physGeoms ? 1 : 0}`;
+  const done = byMode.get(key) ?? new Map<string, PlayedLevel>();
+  byMode.set(key, done);
+
+  /** Plays the level the way the player will; `released`: it ran out and fell back on subjects it should avoid. */
+  const replay = (d: LevelDef, prior: Set<string>): PlayedLevel & { released: boolean } => {
+    const cfg = levelConfig(d);
+    const left = new Set(prior);
+    const ctx: GenContext = { ...base, cfg, rng: seeded(cfg.seed ?? ''), used: new Set(prior), prior: left, index: 0 };
+    levelQuestions(ctx, cfg.count, seeded('order'));
+    return { prior, own: new Set([...ctx.used].filter((k) => !left.has(k))), released: left.size < prior.size };
+  };
+  const classic = (d: LevelDef): PlayedLevel => {
+    let p = done.get(d.id);
+    if (!p) {
+      const prior = new Set<string>();
+      for (const e of classics) if (e.n < d.n) classic(e).own.forEach((k) => prior.add(k));
+      p = replay(d, prior);
+      done.set(d.id, p);
+    }
+    return p;
+  };
+  const newer = (d: LevelDef): PlayedLevel => {
+    let p = done.get(d.id);
+    if (p) return p;
+    const next = classics.find((c) => c.n > d.n);
+    for (const span of LADDER_WINDOWS) {
+      const prior = new Set<string>(next ? classic(next).own : []);
+      for (const e of defs) if (e.n < d.n && e.n >= d.n - span) played(e).own.forEach((k) => prior.add(k));
+      const r = replay(d, prior);
+      p = r;
+      if (!r.released) break;
+    }
+    done.set(d.id, p!);
+    return p!;
+  };
+  const played = (d: LevelDef) => (isClassicLevel(d.id) ? classic(d) : newer(d));
+  return new Set(played(def).prior);
 }
 
 /** Score for the drag-and-drop ranking: share of correctly ordered pairs (Kendall). */
