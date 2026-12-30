@@ -5,6 +5,7 @@ import { resultText, shareText } from '@/lib/share';
 import { resultGrade, runAccuracy } from '@/lib/quiz/grade';
 import { PINS, dagprikLine, dagprikPoints, pinPoints } from '@/lib/dagprik';
 import { hotColdCounters } from '@/lib/quiz/hotcold';
+import { flagGameCounters } from '@/lib/flagGames';
 import { estimateCounters } from '@/lib/quiz/estimateCounters';
 import { challengeable, challengeQuiz, newSeed } from '@/lib/challenge';
 import { EVENT_PASS, eventCounter } from '@/lib/events';
@@ -239,7 +240,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         if (d.q.kind !== 'map-point' && d.q.title === t('q.shapeRotated') && d.r.correct) st.bumpCounter('rotated:correct');
       }
       // Use the supplied config: the runner's automatically generated challenge seed is fresh for this run.
-      for (const [key, count] of Object.entries({ ...hotColdCounters(given, list), ...estimateCounters(given, list) })) if (count) st.bumpCounter(key, count);
+      for (const [key, count] of Object.entries({ ...hotColdCounters(given, list), ...estimateCounters(given, list), ...flagGameCounters(given, list) })) if (count) st.bumpCounter(key, count);
     }
     const unlocked = checkAchievements(atlas);
     sfx.finish();
@@ -301,6 +302,15 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     setCurrent(q);
     qStart.current = Date.now();
   }, [answer, usesLives, lives, done, total, finish, generate, boss, bossHp]);
+
+  // one minute of flags: the next one comes by itself, a little later after a mistake so you can see the right answer
+  const nextRef = useRef(next);
+  nextRef.current = next;
+  useEffect(() => {
+    if (cfg.mode !== 'flag-minute' || !answer || finished) return;
+    const id = setTimeout(() => nextRef.current(), answer.correct ? 500 : 1500);
+    return () => clearTimeout(id);
+  }, [cfg.mode, answer, finished]);
 
   const skips = useRef(0);
   const skip = useCallback(() => {

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownUp, ArrowLeftRight, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, PartyPopper, Plane, Puzzle, Route, Search, Swords, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ArrowLeftRight, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, PartyPopper, Plane, Puzzle, Route, Search, Swords, Trophy, type LucideIcon } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT, type TKey } from '@/i18n';
 import { useProgress } from '@/state/progress';
@@ -27,7 +27,6 @@ export function GamesRow() {
   const c = useCaseStatus();
   const been = useProgress((s) => travelIds(s.travel, 'been').length);
   const puzzles = useProgress((s) => s.counters['puzzle:done'] || 0);
-  const flags = useProgress((s) => s.records['flagdraw:best']?.value);
   const trip = useProgress((s) => s.records[TRIP_BEST]?.value);
   const lines = useProgress((s) => s.counters['lines:done'] || 0);
   const ghosts = useProgress((s) => s.counters['ghost:won'] || 0);
@@ -40,7 +39,6 @@ export function GamesRow() {
     detective: { to: '/detective', icon: Search, title: 'detective.title', text: c.stop >= STOPS ? t('games.caseDone', { n: c.score }) : t('games.case', { n: c.number, stop: c.stop + 1 }), tone: 'bg-sand/20 text-sand' },
     party: { to: '/party', icon: PartyPopper, title: 'party.title', text: t('games.party'), tone: 'bg-warn/15 text-warn' },
     travel: { to: '/travels', icon: Plane, title: 'travel.title', text: been ? t('games.travelN', { n: been }) : t('games.travel'), tone: 'bg-ocean/15 text-ocean' },
-    flag: { to: '/flag-draw', icon: Brush, title: 'flagdraw.title', text: flags !== undefined ? t('games.flagBest', { pct: flags }) : t('games.flag'), tone: 'bg-bad/15 text-bad' },
     lines: { to: '/lines', icon: Route, title: 'lines.title', text: lines ? t('games.linesDone', { n: lines }) : t('games.lines'), tone: 'bg-good/15 text-good' },
     trip80: { to: '/world-trip', icon: Earth, title: 'trip80.title', text: trip !== undefined ? t('games.trip80Best', { n: trip }) : t('games.trip80'), tone: 'bg-ocean/15 text-ocean' },
     ghost: { to: '/ghost', icon: Ghost, title: 'ghost.title', text: ghosts ? t('games.ghostWon', { n: ghosts }) : t('games.ghost'), tone: 'bg-sky-400/15 text-sky-500' },
@@ -52,7 +50,7 @@ export function GamesRow() {
   // Grouped by how you play them: games you can always play, puzzles that change every day or week, and the
   // places to look around (world clock, antipodes, your own travels).
   const groups: { id: 'play' | 'daily' | 'explore'; cards: Card[] }[] = [
-    { id: 'play', cards: [card.conquest, card.trip80, card.puzzle, card.flag, card.lines, card.mixups, card.ghost, card.party] },
+    { id: 'play', cards: [card.conquest, card.trip80, card.puzzle, card.lines, card.mixups, card.ghost, card.party] },
     { id: 'daily', cards: [card.hop, card.detective] },
     { id: 'explore', cards: [card.clock, card.antipode, card.travel] },
   ];
@@ -76,6 +74,24 @@ export function GamesRow() {
         </div>
       ))}
     </section>
+  );
+}
+
+/** Vlag tekenen among the flag quizzes on the Quizzen page: looks like a quiz there, but has a page of its own. */
+export function FlagDrawCard() {
+  const { t } = useT();
+  const best = useProgress((s) => s.records['flagdraw:best']?.value);
+  const rounds = useProgress((s) => s.counters['flagdraw:rounds'] || 0);
+  return (
+    <Link to="/flag-draw" data-testid="flag-draw-card" className="card group flex min-h-[124px] flex-col p-3 text-left transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift sm:p-4">
+      <span className="flex items-start justify-between gap-2">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-sand transition group-hover:bg-accent group-hover:text-white"><Brush size={18} /></span>
+        {best !== undefined && <span className="flex items-center gap-0.5 text-[11px] font-bold text-sand"><Trophy className="h-3 w-3" />{best}%</span>}
+      </span>
+      <span className="mt-2.5 block font-display text-[15px] font-semibold leading-tight">{t('flagdraw.title')}</span>
+      <span className="mt-0.5 line-clamp-1 text-xs text-muted">{t('games.flag')}</span>
+      <span className="mt-auto block pt-2.5 text-[11px] font-semibold text-faint">{t('quizzes.played', { n: rounds })}</span>
+    </Link>
   );
 }
 

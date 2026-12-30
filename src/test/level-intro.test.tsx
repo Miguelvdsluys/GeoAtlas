@@ -35,7 +35,7 @@ describe('level intro', () => {
     const onStart = vi.fn();
     const def = levelById('flags:3')!;
     render(<MemoryRouter><LevelIntro def={def} onStart={onStart} onBack={() => {}} /></MemoryRouter>);
-    expect(screen.getByText(/Vlaggen · Level 9/)).toBeTruthy();
+    expect(screen.getByText(/Vlaggenquiz · Level 9/)).toBeTruthy();
     expect(screen.getByText('Nog niet gespeeld')).toBeTruthy();
     const board = screen.getByRole('region', { name: 'Vrienden op dit level' });
     expect(board.textContent).toContain('Sam');
@@ -47,12 +47,12 @@ describe('level intro', () => {
 
   it('steps back from a level menu to the level overview of that quiz type, not to all quiz types', () => {
     render(<AtlasContextProvider value={loadTestAtlas()}><MemoryRouter initialEntries={['/quizzes']}><Quizzes /></MemoryRouter></AtlasContextProvider>);
-    fireEvent.click(screen.getByText('Vlaggen'));
+    fireEvent.click(screen.getByText('Vlaggenquiz'));
     fireEvent.click(screen.getByRole('button', { name: /^Level 1:/ }));
-    expect(screen.getByText(/Vlaggen · Level 1/)).toBeTruthy();
+    expect(screen.getByText(/Vlaggenquiz · Level 1/)).toBeTruthy();
     // the phone's back button sends Escape to the open dialog
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByText(/Vlaggen · Level 1/)).toBeNull();
+    expect(screen.queryByText(/Vlaggenquiz · Level 1/)).toBeNull();
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Level 2:/ })).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });

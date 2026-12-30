@@ -13,11 +13,12 @@ import { PHOTO_CORRECT } from './photoPin';
 import { isRealMixup, isSolved } from './mixups';
 import { TRIP_BEST, TRIP_DAYS } from './worldTrip';
 import { conquestWins } from './conquest';
+import { flagMinuteBest } from './flagGames';
 
 /** Badge tiers from easy to nearly impossible; 'mythic' badges are the rarest and shine. */
 export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'mythic';
 /** Which part of the app a badge belongs to (filter on the achievements page). */
-export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'cities' | 'photos' | 'estimate' | 'collector';
+export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'cities' | 'photos' | 'estimate' | 'flags' | 'collector';
 export interface Achievement {
   id: string;
   icon: string;
@@ -184,8 +185,6 @@ const MORE: Achievement[] = [
     { id: 'hop-first', icon: 'Route', tier: 'bronze', check: counter('hop:solved', 1) },
     { id: 'hop-25', icon: 'Route', tier: 'silver', check: counter('hop:solved', 25) },
     { id: 'hop-perfect-10', icon: 'Crosshair', tier: 'gold', check: counter('hop:perfect', 10) },
-    { id: 'flag-artist', icon: 'Flag', tier: 'silver', check: counter('flagdraw:perfect', 10) },
-    { id: 'flag-painter-50', icon: 'Flag', tier: 'gold', check: counter('flagdraw:perfect', 50) },
     { id: 'line-walker', icon: 'Globe2', tier: 'silver', check: counter('lines:perfect', 1) },
     { id: 'line-all', icon: 'Earth', tier: 'gold', check: (p) => ratio(['equator', 'prime', 'cancer', 'capricorn', 'arctic'].filter((l) => (p.records[`lines:${l}`]?.value ?? 0) >= 100).length, 5) },
     { id: 'clock-perfect', icon: 'Sunrise', tier: 'silver', check: counter('clock:perfect', 1) },
@@ -263,6 +262,17 @@ const MORE: Achievement[] = [
     { id: 'mixups-10', icon: 'Lightbulb', tier: 'silver', check: (p) => ratio(pairsSolved(p), 10) },
     { id: 'mixups-perfect-25', icon: 'Eye', tier: 'gold', check: counter('mixups:perfect', 25) },
     { id: 'mixups-50', icon: 'Brain', tier: 'platinum', check: (p) => ratio(pairsSolved(p), 50) },
+  ]),
+  ...group('flags', [
+    { id: 'flag-artist', icon: 'Flag', tier: 'silver', check: counter('flagdraw:perfect', 10) },
+    { id: 'flag-painter-50', icon: 'Flag', tier: 'gold', check: counter('flagdraw:perfect', 50) },
+    { id: 'flag-match-50', icon: 'Shuffle', tier: 'silver', check: counter('flagmatch:perfect', 50) },
+    { id: 'flag-color-150', icon: 'Palette', tier: 'silver', check: counter('flagcolor:correct', 150) },
+    { id: 'flag-map-250', icon: 'Map', tier: 'gold', check: counter('flagmap:correct', 250) },
+    { id: 'flag-minute-20', icon: 'Timer', tier: 'platinum', check: (p) => ratio(flagMinuteBest(p), 20) },
+    { id: 'flag-type-500', icon: 'Keyboard', tier: 'platinum', check: counter('flagtype:correct', 500) },
+    { id: 'flag-type-master', icon: 'Flag', tier: 'mythic', check: (p) => ratio(p.levels?.['flag-type:10']?.stars ?? 0, 3) },
+    { id: 'flag-minute-30', icon: 'Timer', tier: 'mythic', check: (p) => ratio(flagMinuteBest(p), 30) },
   ]),
   ...group('photos', [
     { id: 'photo-bullseye-25', icon: 'Camera', tier: 'silver', check: counter('photo:bullseye', 25) },

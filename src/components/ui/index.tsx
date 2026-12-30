@@ -255,14 +255,16 @@ export function SuggestInput<I extends { id: string }>({ items, spell, render, o
 }
 
 const countryNames = (c: Country) => [c.name.nl, c.name.en, ...c.alt];
-export function CountryInput({ pool, placeholder, ...rest }: {
+export function CountryInput({ pool, placeholder, hideFlags = false, ...rest }: {
   onPick: (c: Country, raw: string) => void; placeholder?: string; exclude?: Set<string>; autoFocus?: boolean; pool?: Country[]; clearOnPick?: boolean; disabled?: boolean; ariaLabel?: string; dropUp?: boolean;
+  /** Leave the flags out of the suggestions, when the flag is what is being asked. */
+  hideFlags?: boolean;
 }) {
   const atlas = useAtlas();
   const { name, t } = useT();
   return (
     <SuggestInput items={pool ?? atlas.playable} spell={countryNames} placeholder={placeholder ?? t('common.typeCountry')} {...rest}
-      render={(c) => <><Flag code={c.cca2} className="h-3.5 w-5" /><span className="font-medium">{name(c)}</span></>} />
+      render={(c) => <>{!hideFlags && <Flag code={c.cca2} className="h-3.5 w-5" />}<span className="font-medium">{name(c)}</span></>} />
   );
 }
 

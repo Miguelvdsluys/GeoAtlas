@@ -30,7 +30,7 @@ function generate(cfg: QuizConfig, n: number, seed = 'test'): Question[] {
   return out;
 }
 
-const MODES: QuizModeId[] = ['hot-cold', 'find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master', 'trivia', 'blitz'];
+const MODES: QuizModeId[] = ['hot-cold', 'find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors', 'pinpoint', 'higher-lower', 'landscape', 'physical', 'border', 'mystery', 'ranking', 'master', 'trivia', 'blitz', 'flag-type', 'flag-match', 'flag-color', 'flag-map', 'flag-minute'];
 
 describe('question generators', () => {
   for (const mode of MODES) {

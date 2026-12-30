@@ -141,4 +141,7 @@ export const PLAY_GAMES_IDS: Record<string, string> = {
  * Badges that still have to be made in Play Console. They work in the app; once their id is moved to the list above,
  * PlayGamesSync also sends the ones players earned before that.
  */
-export const PLAY_GAMES_TODO: string[] = ['cities-guessed-50', 'cities-sharp-30', 'cities-guessed-400', 'cities-levels-3', 'photo-bullseye-25', 'photo-places-150', 'photo-bullseye-250', 'photo-places-450', 'estimate-close-50', 'estimate-exact-25', 'estimate-flawless-5', 'estimate-expert'];
+export const PLAY_GAMES_TODO: string[] = [
+  'cities-guessed-50', 'cities-sharp-30', 'cities-guessed-400', 'cities-levels-3', 'photo-bullseye-25', 'photo-places-150', 'photo-bullseye-250', 'photo-places-450', 'estimate-close-50', 'estimate-exact-25', 'estimate-flawless-5', 'estimate-expert',
+  'flag-match-50', 'flag-color-150', 'flag-map-250', 'flag-minute-20', 'flag-type-500', 'flag-type-master', 'flag-minute-30',
+];
