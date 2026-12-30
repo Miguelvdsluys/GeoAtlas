@@ -11,12 +11,17 @@ import { isClassicLevel, levelConfig, levelsFor, type LevelDef } from '@/lib/lev
 import { PINS, dagprikQuestion, hasDagprik } from '@/lib/dagprik';
 import { HOP_LEVELS, hopDistances, hopGraphOf, hopRoute } from '@/lib/hop';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
+import { ESTIMATE_RECORDS, ESTIMATE_YEARS, type EstimateFact } from '@/data/estimates';
+import { localPhoto } from '@/lib/photos';
+import { logRange, yearRange, type EstimateSpec } from '@/lib/estimate';
 import type {
-  BorderQ, ChoiceQ, HopQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, Option, OrderQ, Question, QuizConfig, QuizModeId, TypeQ,
+  BorderQ, ChoiceQ, EstimateQ, HopQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, Option, OrderQ, Question, QuizConfig, QuizModeId, TypeQ,
 } from './types';
 import { CULTURE, type CultureCat } from '@/data/culture';
 import { SKYLINES, type SkylineCity } from '@/data/skylines';
 import { hasPhoto } from '@/lib/photos';
+import { cityQuestion } from './cities';
+import { fameRange, spotPhoto, spotsOf } from '@/lib/photoPin';
 import { FAMOUS_FEATURES, featureKindLabel, featurePhrase, goodFeatureName } from './features';
 
 export interface GenContext {
@@ -867,6 +872,47 @@ const skylines: Gen = (ctx, pool) => {
 };
 
 /**
+ * Waar is deze foto?: a photo to pin on the map (lib/photoPin). Photos of territories (Greenland, Bora Bora) count
+ * for their part of the world too. A country comes back only when all others had their turn.
+ */
+const photoPin: Gen = (ctx, pool) => {
+  const { tx, rng, atlas, cfg } = ctx;
+  const continent = !['world', 'custom', 'weak'].includes(cfg.region) && !cfg.focusIds?.length;
+  const ids = new Set(pool.map((c) => c.id));
+  const own = cfg.region === 'custom' || cfg.region === 'weak' || !!cfg.focusIds?.length;
+  let all = spotsOf(cfg.variant).filter((s) => { const c = atlas.byId.get(s.c); return c && (continent ? c.continent === cfg.region : !own || ids.has(c.id)); });
+  if (cfg.gameMode === 'mistakes') {
+    const missed = new Set(ctx.mistakes.map((m) => m.key));
+    const again = all.filter((s) => missed.has(`pin:photo:${s.id}`));
+    if (again.length) all = again;
+  }
+  const [from, to] = fameRange(cfg);
+  const known = all.filter((s) => s.fame >= from && s.fame <= to);
+  const free = (list: typeof all) => list.filter((s) => !ctx.used.has(`photo:${s.id}`));
+  let fresh = free(known);
+  // a level first asks about the photos of earlier levels again (levelQuestions); a free quiz takes other photos
+  if (!fresh.length && !cfg.level) fresh = free(all);
+  if (!fresh.length && ['survival', 'marathon', 'time-attack'].includes(cfg.gameMode)) {
+    for (const s of all) ctx.used.delete(`photo:${s.id}`);
+    fresh = known.length ? known : all;
+  }
+  if (!fresh.length) return null;
+  const newCountry = fresh.filter((s) => !ctx.used.has(`photo-c:${s.c}`));
+  const s = pick(newCountry.length ? newCountry : fresh, rng);
+  ctx.used.add(`photo:${s.id}`);
+  ctx.used.add(`photo-c:${s.c}`);
+  const c = atlas.byId.get(s.c)!;
+  const name = s.name[tx.lang === 'nl' ? 'nl' : 'en'], country = tx.name(c);
+  const q: MapPointQ = {
+    id: nid('photo'), kind: 'map-point', skill: 'pin', items: [`pin:photo:${s.id}`], title: tx.t('q.photoPin'),
+    target: { lng: s.lng, lat: s.lat, name: name.includes(country) ? name : `${name} (${country})` }, tolerance: 50, pointScore: true,
+    hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }),
+    photo: { ...spotPhoto(s)!, country: s.c, fact: s.fact[tx.lang === 'nl' ? 'nl' : 'en'] },
+  };
+  return q;
+};
+
+/**
  * Grenshoppen as a quiz: a start and an end country from the quiz pool, a shortest route of the level's length, and
  * a guess budget of that route plus the level's spare guesses. The route itself may pass countries outside the pool.
  */
@@ -901,6 +947,101 @@ const hop: Gen = (ctx, pool) => {
   return null;
 };
 
+// ------------------------------------------------------------------------------------- estimates ("Schat het maar")
+/** How far off still counts as right (a fraction), and how many powers of ten the slider spans. */
+const EST_RULE = { beginner: { margin: 0.5, decades: 1.5 }, medium: { margin: 0.4, decades: 1.8 }, advanced: { margin: 0.33, decades: 2 }, expert: { margin: 0.25, decades: 2.2 }, adaptive: { margin: 0.4, decades: 1.8 } } as const;
+const EST_TOPICS = ['population', 'area', 'density', 'elevation', 'distance', 'rivers', 'records', 'years'] as const;
+type EstTopic = (typeof EST_TOPICS)[number];
+const estimate: Gen = (ctx, pool) => {
+  const { tx, cfg, rng, atlas } = ctx;
+  const rule = EST_RULE[cfg.difficulty];
+  const L = tx.lang;
+  const log = (answer: number, format: EstimateSpec['format'], margin: number = rule.margin, decades: number = rule.decades, top?: number): EstimateSpec =>
+    ({ answer, format, scale: 'log', margin, ...logRange(answer, rng(), decades, format, top) });
+  /** "about 7 times as many as the Netherlands": a number you can picture (the United Kingdom for English players). */
+  const home = atlas.byId.get(L === 'nl' ? 'NLD' : 'GBR')!;
+  const versus = (kind: 'pop' | 'area', c: Country, v: number, own: number | null | undefined): string => {
+    if (!own || c.id === home.id) return '';
+    const r = v / own;
+    const n = (x: number) => (x < 10 ? tx.num1(x) : tx.num(Math.round(x)));
+    return r >= 1.5 ? ` ${tx.t(`q.est.vs.${kind}.more`, { n: n(r) })}` : r <= 1 / 1.5 ? ` ${tx.t(`q.est.vs.${kind}.less`, { n: n(1 / r) })}` : '';
+  };
+  const country = (topic: EstTopic, c: Country, title: string, explain: string, spec: EstimateSpec): EstimateQ =>
+    ({ id: nid(`est-${topic}`), kind: 'estimate', skill: 'fact', items: [itemKey('fact', c.id)], prompt: { type: 'flag', code: c.cca2 }, title, explain, ...spec });
+  const fact = (list: EstimateFact[]): EstimateQ | null => {
+    const e = pickEntry(ctx, pool, list, 'est');
+    if (!e) return null;
+    let spec: EstimateSpec;
+    if (e.format === 'year') {
+      // the longer ago, the wider the slider and the margin
+      const ago = new Date().getFullYear() - e.answer;
+      const margin = Math.round(Math.max(30 * rule.margin, ago * rule.margin * 0.2));
+      spec = { answer: e.answer, format: 'year', scale: 'linear', margin, ...yearRange(e.answer, rng(), Math.min(3000, Math.max(120, margin * 12))) };
+    } else spec = { ...log(e.answer, e.format, rule.margin, Math.min(rule.decades, 1.6), e.format === 'km' ? 40_000 : undefined), ...(e.nlUnit ? { unit: L === 'nl' ? e.nlUnit : e.enUnit } : {}) };
+    return { id: nid('est-fact'), kind: 'estimate', skill: 'fact', items: [itemKey('fact', e.c)], title: L === 'nl' ? e.nl : e.en, explain: L === 'nl' ? e.nlFact : e.enFact,
+      ...(localPhoto(e.wiki) ? { prompt: { type: 'photo' as const, wiki: e.wiki } } : {}), ...spec };
+  };
+  const ask = (topic: EstTopic): EstimateQ | null => {
+    switch (topic) {
+      case 'population': {
+        const c = chooseCountry(ctx, pool, 'est-population', (x) => (x.population?.value ?? 0) > 0);
+        if (!c) return null;
+        const v = c.population!.value;
+        return country(topic, c, tx.t('q.est.population', { country: tx.name(c) }), tx.t('q.est.population.x', { country: tx.name(c), v: tx.people(v), year: c.population!.year }) + versus('pop', c, v, home.population?.value), log(v, 'people'));
+      }
+      case 'area': {
+        const c = chooseCountry(ctx, pool, 'est-area', (x) => (x.area ?? 0) >= 10);
+        if (!c) return null;
+        return country(topic, c, tx.t('q.est.area', { country: tx.name(c) }), tx.t('q.est.area.x', { country: tx.name(c), v: tx.km2(c.area) }) + versus('area', c, c.area!, home.area), log(Math.round(c.area!), 'km2'));
+      }
+      case 'density': {
+        const c = chooseCountry(ctx, pool, 'est-density', (x) => (x.density ?? 0) >= 1);
+        if (!c) return null;
+        const v = c.density! < 20 ? c.density! : Math.round(c.density!);
+        return country(topic, c, tx.t('q.est.density', { country: tx.name(c) }), tx.t('q.est.density.x', { country: tx.name(c), v: tx.num1(v), h: tx.num(Math.round(home.density ?? 0)) }), { ...log(v, 'density'), step: v < 20 ? 0.1 : 1 });
+      }
+      case 'elevation': {
+        const c = chooseCountry(ctx, pool, 'est-elevation', (x) => (x.highest?.elevation ?? 0) >= 100);
+        if (!c) return null;
+        const h = c.highest!;
+        return country(topic, c, tx.t('q.est.elevation', { country: tx.name(c) }), tx.t('q.explain.highest', { country: tx.name(c), name: h.name, m: tx.num(h.elevation) }), log(h.elevation, 'm', rule.margin * 0.8, 1.4, 9000));
+      }
+      case 'distance': {
+        const withCap = (x: Country) => x.capitals.length > 0;
+        const a = chooseCountry(ctx, pool, 'est-distance', withCap);
+        if (!a) return null;
+        const far = pool.filter((x) => withCap(x) && x.id !== a.id && !ctx.used.has(`est-distance:${x.id}`) && distanceKm([a.capitals[0].lng, a.capitals[0].lat], [x.capitals[0].lng, x.capitals[0].lat]) >= 150);
+        const b = pick(far, rng);
+        if (!b) return null;
+        ctx.used.add(`est-distance:${b.id}`);
+        const [ca, cb] = [a.capitals[0], b.capitals[0]];
+        const km = Math.round(distanceKm([ca.lng, ca.lat], [cb.lng, cb.lat]));
+        const names = { a: tx.capital(ca), b: tx.capital(cb), ca: tx.name(a), cb: tx.name(b) };
+        return { id: nid('est-distance'), kind: 'estimate', skill: 'fact', items: [itemKey('fact', a.id), itemKey('fact', b.id)], title: tx.t('q.est.distance', names),
+          explain: tx.t('q.est.distance.x', { ...names, v: tx.km(km) }), ...log(km, 'km', rule.margin * 0.8, 1.4, 20_000) };
+      }
+      case 'rivers': {
+        const f = pick(featureTargets(ctx, pool, ['river'], 6).filter((x) => x.length && !ctx.used.has(`est:${x.id}`)), rng);
+        if (!f) return null;
+        ctx.used.add(`est:${f.id}`);
+        const cs = f.countries.map((id) => atlas.byId.get(id)).filter((c): c is Country => !!c && c.sovereign);
+        const own = cs.find((c) => pool.includes(c)) ?? cs[0];
+        return { id: nid('est-river'), kind: 'estimate', skill: 'fact', items: own ? [itemKey('fact', own.id)] : [`phys:${f.id}`], prompt: { type: 'feature', featureId: f.id, lng: f.lng, lat: f.lat, focus: cs.map((c) => c.id) },
+          title: tx.t('q.est.river', { thing: featureName(tx, f) }), explain: tx.t('q.est.river.x', { v: tx.km(f.length!), countries: cs.map((c) => tx.name(c)).join(', ') || '—' }), ...log(f.length!, 'km', rule.margin * 0.8, 1.4, 10_000) };
+      }
+      case 'records': return fact(ESTIMATE_RECORDS);
+      case 'years': return fact(ESTIMATE_YEARS);
+    }
+  };
+  if (cfg.variant !== 'mixed' && cfg.variant !== 'default') return ask(cfg.variant as EstTopic);
+  // easy quizzes stay with what people have a feeling for; density is for later
+  const easy = cfg.difficulty === 'beginner';
+  const weight: Record<EstTopic, number> = { population: 3, area: easy ? 1 : 2, density: easy ? 0 : 1, elevation: 2, distance: 2, rivers: 1, records: 4, years: 2 };
+  const topics = EST_TOPICS.filter((x) => weight[x] > 0);
+  for (let i = 0; i < 4; i++) { const q = ask(weightedPick(topics, (x) => weight[x], rng)); if (q) return q; }
+  return ask('population');
+};
+
 export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
   hop,
   'hot-cold': (ctx, pool) => {
@@ -911,7 +1052,8 @@ export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
       explain: ctx.tx.t('hotcold.answer', { name: ctx.tx.name(c) }) };
   },
   'find-country': findCountry, 'name-country': nameCountry, capitals, flags, silhouettes, neighbors, pinpoint, 'higher-lower': higherLower,
-  landscape, physical, border, mystery, ranking, trivia, culture, skylines,
+  landscape, physical, border, mystery, ranking, trivia, culture, skylines, estimate, 'photo-pin': photoPin,
+  cities: (ctx, pool) => cityQuestion(ctx, pool, nid('city')),
   'flag-type': flagType, 'flag-match': flagMatch, 'flag-color': flagColor, 'flag-map': flagMap,
   'flag-minute': (ctx, pool) => flags({ ...ctx, cfg: { ...ctx.cfg, variant: 'mixed', input: 'choice' } }, pool),
 };

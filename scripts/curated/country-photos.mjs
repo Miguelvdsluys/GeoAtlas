@@ -199,4 +199,7 @@ export const ARTICLE_FILES = {
   'Wahiba Sands': 'Desierto de Wahiba, Omán, 2024-08-17, DD 08.jpg',
   'Plitvice Lakes National Park': 'Plitvice Lakes1.jpg',
   'Lake Atitlán': 'La Casa del Mundo.jpg',
+  // these articles open with a collage, which is unreadable at the size of a card
+  Kiruna: 'Church of Kiruna 2011.jpg',
+  Paramaribo: 'Wiki Loves Monuments 2022 Presidentieel Paleis in Suriname (cropped).jpg',
 };

@@ -1,10 +1,11 @@
 import type { Continent } from '@/data/types';
 import type { Difficulty } from '@/lib/xp';
 import type { Skill } from '@/lib/srs';
+import type { EstimateSpec } from '@/lib/estimate';
 
 export type QuizModeId =
   | 'hot-cold' | 'hop' | 'find-country' | 'name-country' | 'capitals' | 'flags' | 'silhouettes' | 'neighbors' | 'pinpoint' | 'higher-lower'
-  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines'
+  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines' | 'estimate' | 'cities' | 'photo-pin'
   | 'flag-type' | 'flag-match' | 'flag-color' | 'flag-map' | 'flag-minute';
 export type GameMode = 'normal' | 'untimed' | 'time-attack' | 'survival' | 'marathon' | 'practice' | 'record' | 'mistakes' | 'review';
 export type RegionId = 'world' | Exclude<Continent, 'antarctica' | 'other'> | 'weak' | 'custom';
@@ -49,8 +50,10 @@ export type Prompt =
   | { type: 'flag-gap'; code: string; fills: string[] }
   | { type: 'silhouette'; id: string; rotate: number }
   | { type: 'map'; countryId: string }
-  | { type: 'feature'; featureId: string; lng: number; lat: number }
+  | { type: 'feature'; featureId: string; lng: number; lat: number; /** countries to zoom in on (the whole world without them) */ focus?: string[] }
   | { type: 'image'; wiki: string; caption?: string }
+  /** a fact to recognise a place by, and where it lies (a country, or only the continent on the hard levels) */
+  | { type: 'clue'; text: string; place: string; flag?: string }
   /** an illustration only: the question also works when the photo cannot be loaded */
   | { type: 'photo'; wiki: string };
 
@@ -63,6 +66,8 @@ interface Base {
   hint?: string;
   explain?: string;
   focus?: string[]; // country ids the map should frame
+  /** A place with a fact (and photo) shown after the answer. */
+  story?: { name: string; place: string; text: string; wiki?: string };
   /** How much this question counts in the score of the run (default 1), see runAccuracy in lib/quiz/grade. */
   weight?: number;
 }
@@ -84,7 +89,7 @@ export interface TypeQ extends Base {
   alsoRight?: string[];
   accepted: string[];
   display: string;
-  suggestFrom?: 'countries' | 'capitals';
+  suggestFrom?: 'countries' | 'capitals' | 'cities';
 }
 export interface MapClickQ extends Base { kind: 'map-click'; target: string }
 export interface HotColdQ extends Base { kind: 'hot-cold'; target: string; maxGuesses: number }
@@ -97,14 +102,18 @@ export interface MapPointQ extends Base {
   pointScore: boolean; // pinpoint-style distance scoring
   /** Dagprik, the pin round of the daily challenge (lib/dagprik): which pin it is, what it is worth and the story */
   dagprik?: { n: number; max: number; clue: string; story: string; wiki?: string };
+  /** "Waar is deze foto?" (lib/photoPin): the photo to place, the country it was taken in and a fact for afterwards */
+  photo?: { file: string; page: string; country: string; fact: string };
 }
 export interface NeighborsQ extends Base { kind: 'neighbors'; country: string; answer: string[] }
 export interface BorderQ extends Base { kind: 'border'; from: string; to: string; shortest: string[] }
 export interface MysteryQ extends Base { kind: 'mystery'; country: string; clues: { label: string; value: string }[] }
 export interface OrderQ extends Base { kind: 'order'; ids: string[]; correct: string[]; metric: string; values: Record<string, number>; unit: string; asc: boolean }
 export interface MatchQ extends Base { kind: 'match'; pairs: { left: string; right: string; id: string; /** shown as the left side instead of its text */ flag?: string }[] }
+/** Schat het maar: a number to estimate with a slider or by typing; all numbers are in EstimateSpec (lib/estimate). */
+export interface EstimateQ extends Base, EstimateSpec { kind: 'estimate'; prompt?: Prompt }
 
-export type Question = ChoiceQ | TypeQ | MapClickQ | MapPointQ | NeighborsQ | BorderQ | MysteryQ | OrderQ | MatchQ | HotColdQ | HopQ;
+export type Question = ChoiceQ | TypeQ | MapClickQ | MapPointQ | NeighborsQ | BorderQ | MysteryQ | OrderQ | MatchQ | HotColdQ | HopQ | EstimateQ;
 
 export interface AnswerResult {
   countries?: { guesses: string[]; target: string };
@@ -144,8 +153,11 @@ export const MODE_META: Record<Exclude<QuizModeId, 'learn'>, { icon: string; var
   border: { icon: 'Route', variants: ['default'], regions: true, input: false, defaultCount: 3 },
   mystery: { icon: 'Search', variants: ['default'], regions: true, input: false, defaultCount: 5 },
   ranking: { icon: 'ListOrdered', variants: ['mixed', 'area', 'population', 'density', 'latitude', 'elevation'], regions: true, input: false, defaultCount: 5 },
+  estimate: { icon: 'SlidersHorizontal', variants: ['mixed', 'population', 'area', 'density', 'elevation', 'distance', 'rivers', 'records', 'years'], regions: true, input: false, defaultCount: 10 },
   culture: { icon: 'Utensils', variants: ['mixed', 'food', 'festivals', 'customs'], regions: true, input: false, defaultCount: 10 },
   skylines: { icon: 'Building2', variants: ['mixed', 'city', 'country'], regions: true, input: false, defaultCount: 8 },
+  cities: { icon: 'MapPinned', variants: ['mixed', 'city-guess', 'city-country', 'city-numbers', 'city-distance'], regions: true, input: false, defaultCount: 10 },
+  'photo-pin': { icon: 'Camera', variants: ['mixed', 'landmark', 'cities', 'nature'], regions: true, input: false, defaultCount: 8 },
   trivia: { icon: 'Lightbulb', variants: ['mixed', 'independence', 'eu', 'euro', 'currency', 'language', 'tld', 'largest-city'], regions: true, input: false, defaultCount: 10 },
   blitz: { icon: 'Timer', variants: ['default'], regions: true, input: false, defaultCount: 0 },
   master: { icon: 'Crown', variants: ['default'], regions: true, input: false, physical: true, defaultCount: 20 },

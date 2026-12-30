@@ -15,30 +15,32 @@ import { Avatar, Banner } from '@/components/profile/Look';
 import { useFriendResults } from '@/components/FriendsBoard';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
-import { Check, Send, UserPlus, Thermometer } from 'lucide-react';
+import { Check, Send, SlidersHorizontal, UserPlus, Thermometer } from 'lucide-react';
 import { solvedAttempts } from '@/lib/multiplayer';
 
-export const MODE_ICON: Record<MatchMode, LucideIcon> = {
+export const MODE_ICON: Record<MatchMode | 'estimate', LucideIcon> = {
+  estimate: SlidersHorizontal,
   mixed: Shuffle, capitals: Landmark, flags: FlagIcon, shapes: Shapes, neighbors: Network, continents: Globe2,
   'flag-pick': LayoutGrid, population: Users, 'capital-country': Building2, 'odd-one-out': Search, area: Maximize2,
   currencies: Coins, landlocked: Anchor, domains: AtSign, highest: Mountain, map: MapPin, 'hot-cold': Thermometer,
 };
 
 /** Grid of game-mode cards to pick from when creating a match. */
-export function ModePicker({ value, onChange, modes = MATCH_MODES }: { value: MatchMode; onChange: (m: MatchMode) => void; modes?: MatchMode[] }) {
+/** `estimate` only exists in party mode (lib/party), not in live matches. */
+export function ModePicker<M extends MatchMode | 'estimate' = MatchMode>({ value, onChange, modes = MATCH_MODES as M[] }: { value: M; onChange: (m: M) => void; modes?: M[] }) {
   const { t } = useT();
   return (
     <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('multi.game')}>
       {modes.map((m) => {
-        const I = MODE_ICON[m];
+        const I: LucideIcon = MODE_ICON[m];
         const on = m === value;
         return (
           <button key={m} type="button" role="radio" aria-checked={on} onClick={() => onChange(m)}
-            className={`flex items-start gap-2 rounded-xl border p-2.5 text-left transition ${on ? 'border-accent bg-accent/10 ring-1 ring-accent' : 'border-line hover:border-accent/50'} min-w-0 ${m === 'mixed' ? 'col-span-2' : ''}`}>
+            className={`flex items-start gap-2 rounded-xl border p-2.5 text-left transition ${on ? 'border-accent bg-accent/10 ring-1 ring-accent' : 'border-line hover:border-accent/50'} min-w-0 ${m === 'mixed' || m === 'estimate' ? 'col-span-2' : ''}`}>
             <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${on ? 'bg-accent text-white' : 'bg-raised text-muted'}`}><I className="h-4 w-4" /></span>
             <span className="min-w-0">
-              <span className="block hyphens-auto break-words text-sm font-semibold leading-tight">{t(`multi.mode.${m}` as TKey)}</span>
-              <span className="block text-[11px] leading-tight text-muted">{t(`multi.modeDesc.${m}` as TKey)}</span>
+              <span className="block hyphens-auto break-words text-sm font-semibold leading-tight">{t(`${m === 'estimate' ? 'party' : 'multi'}.mode.${m}` as TKey)}</span>
+              <span className="block text-[11px] leading-tight text-muted">{t(`${m === 'estimate' ? 'party' : 'multi'}.modeDesc.${m}` as TKey)}</span>
             </span>
           </button>
         );

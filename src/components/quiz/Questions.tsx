@@ -1,24 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Reorder, motion } from 'framer-motion';
-import { Check, X, GripVertical, ChevronUp, ChevronDown, Lightbulb, Undo2, Flag as FlagIcon, ArrowRight, Eye } from 'lucide-react';
+import { Check, X, GripVertical, Quote, MapPin, ChevronUp, ChevronDown, Lightbulb, Undo2, Flag as FlagIcon, ArrowRight, Eye } from 'lucide-react';
 import type { Geometry } from 'geojson';
 import { useAtlas } from '@/data/atlas';
 import type { Country } from '@/data/types';
 import { useT } from '@/i18n';
 import { WorldMap, type CountryMark, type MapHandle, type MapMarker, type PhysLayers } from '@/components/map/WorldMap';
 import { Silhouette, Flag } from '@/components/map/Silhouette';
-import { CountryInput } from '@/components/ui';
+import { CountryInput, SuggestInput } from '@/components/ui';
+import { cityNames, isCity } from '@/lib/cityNames';
 import { WikiImage } from './WikiImage';
 import { FlagGap } from './FlagGap';
 import { HotColdQuestion } from './HotColdQuestion';
 import { HopQuestion } from './HopQuestion';
+import { EstimateQuestion } from './EstimateQuestion';
+import { PhotoPinQuestion } from './PhotoPinQuestion';
 import { bestMatch, isAccepted } from '@/lib/fuzzy';
 import { distanceKm, nearestPointToGeometry } from '@/lib/geo';
 import { pinScore } from '@/lib/dagprik';
 import { pinpointScore, type Difficulty } from '@/lib/xp';
 import { fmtMetric, mysteryScore, neighborScore, orderScore, routeScore } from '@/lib/quiz/engine';
 import type {
-  AnswerResult, BorderQ, ChoiceQ, HopQ, HotColdQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, OrderQ, Prompt, Question, TypeQ,
+  AnswerResult, BorderQ, ChoiceQ, EstimateQ, HopQ, HotColdQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, OrderQ, Prompt, Question, TypeQ,
 } from '@/lib/quiz/types';
 
 export interface QProps<Q extends Question> {
@@ -32,6 +35,8 @@ export interface QProps<Q extends Question> {
   onSkip: () => void;
   /** Goes up each time the player asks to see the answer on the map (0 = not asked). */
   showTarget?: number;
+  /** The answer that was given, once there is one. */
+  given?: AnswerResult | null;
 }
 
 const countrySpell = (c: Country) => [c.name.nl, c.name.en, c.official.nl, c.official.en, ...c.alt];
@@ -69,8 +74,18 @@ export function PromptView({ prompt, onSkip, physMap, answered = false }: { prom
     case 'feature':
       return (
         <div className={`overflow-hidden rounded-2xl border border-line ${MAP_H}`}>
-          <WorldMap layer="plain" quiz highlightFeature={prompt.featureId} physicalOverlay={physMap} showLabels={false} markers={[{ lng: prompt.lng, lat: prompt.lat, kind: 'target' }]} />
+          <WorldMap layer="plain" quiz highlightFeature={prompt.featureId} focusIds={prompt.focus} physicalOverlay={physMap} showLabels={false} markers={prompt.focus ? undefined : [{ lng: prompt.lng, lat: prompt.lat, kind: 'target' }]} />
         </div>
+      );
+    case 'clue':
+      return (
+        <figure className="quiz-clue card mx-auto w-full max-w-xl p-5 sm:p-7" data-testid="quiz-clue">
+          <Quote className="h-6 w-6 text-accent" aria-hidden="true" />
+          <blockquote className="mt-2 text-lg font-semibold leading-snug sm:text-xl">{prompt.text}</blockquote>
+          <figcaption className="mt-4 flex items-center gap-2 border-t border-line pt-3 text-sm font-semibold text-muted">
+            {prompt.flag ? <Flag code={prompt.flag} className="h-4 w-6 shrink-0" /> : <MapPin className="h-4 w-4 shrink-0" />}<span className="min-w-0">{prompt.place}</span>
+          </figcaption>
+        </figure>
       );
     case 'photo':
       // an illustration: without it the question still works, so no skip on failure
@@ -163,7 +178,8 @@ export function ChoiceQuestion({ q, onAnswer, answered, practice, onSkip }: QPro
 // ------------------------------------------------------------------------------------- typed
 export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps<TypeQ>) {
   const atlas = useAtlas();
-  const { t } = useT();
+  const tx = useT();
+  const { t } = tx;
   const [val, setVal] = useState('');
   const [given, setGiven] = useState<{ text: string; ok: boolean } | null>(null);
   const [hintUsed, setHintUsed] = useState(false);
@@ -178,16 +194,19 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
       ok = !!m && (m.item.id === q.answerCountry || !!q.alsoRight?.includes(m.item.id));
       picked = m?.item.id;
       if (m && q.prompt.type === 'map') countries = { guesses: [m.item.id], target: q.answerCountry };
-    } else ok = isAccepted(text, q.accepted);
+    } else ok = q.suggestFrom === 'cities' ? isCity(text, q.accepted, cityNames(atlas, tx)) : isAccepted(text, q.accepted);
     setGiven({ text, ok });
     onAnswer({ countries, score: ok ? 1 : 0, correct: ok, picked, given: text, expected: q.display, hints: hintUsed ? 1 : 0 });
   };
   return (
     <div className="question-body space-y-5">
       <PromptView prompt={q.prompt} onSkip={onSkip} />
-      <div className="mx-auto max-w-md space-y-2">
+      <div className="mx-auto w-full max-w-md space-y-2">
         {q.suggestFrom === 'countries' ? (
           <CountryInput onPick={(c, raw) => submitText(raw.length > 2 && bestMatch(raw, atlas.playable, countrySpell)?.item.id === c.id ? raw : c.name.nl)} autoFocus disabled={answered} placeholder={t('quiz.typeAnswer')} hideFlags={q.prompt.type === 'flag'} />
+        ) : q.suggestFrom === 'cities' ? (
+          <SuggestInput key={q.id} items={cityNames(atlas, tx)} spell={(c) => c.spell} render={(c) => <span className="font-medium">{c.label}</span>} onPick={(c) => submitText(c.label)} onRaw={submitText}
+            autoFocus disabled={answered} placeholder={t('quiz.typeCity')} button={t('quiz.check')} />
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); submitText(val); }} className="flex gap-2">
             <input className="input" autoFocus value={val} onChange={(e) => setVal(e.target.value)} disabled={answered} placeholder={t('quiz.typeAnswer')} aria-label={t('quiz.typeAnswer')} autoComplete="off" spellCheck={false} />
@@ -604,15 +623,30 @@ export function MatchQuestion({ q, onAnswer, answered }: QProps<MatchQ>) {
   );
 }
 
+/** The story of a place, shown after the answer: its name, a fact and a photo when we have one. */
+export function StoryCard({ story }: { story: NonNullable<Question['story']> }) {
+  return (
+    <article className="quiz-story card mx-auto mt-4 flex max-w-2xl items-start gap-3 p-3.5 sm:gap-4 sm:p-4" data-testid="quiz-story">
+      {story.wiki && <WikiImage title={story.wiki} className="h-24 w-24 shrink-0 rounded-xl sm:h-32 sm:w-48" alt="" hideCaption fallback={<></>} />}
+      <div className="min-w-0 flex-1">
+        <h3 className="font-bold leading-tight">{story.name}</h3>
+        <p className="text-xs font-semibold text-muted">{story.place}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-muted">{story.text}</p>
+      </div>
+    </article>
+  );
+}
+
 export function QuestionView(props: QProps<Question>) {
   const { q } = props;
   switch (q.kind) {
     case 'hot-cold': return <HotColdQuestion key={q.id} {...(props as QProps<HotColdQ>)} />;
     case 'hop': return <HopQuestion key={q.id} {...(props as QProps<HopQ>)} />;
+    case 'estimate': return <EstimateQuestion key={q.id} {...(props as QProps<EstimateQ>)} />;
     case 'choice': return <ChoiceQuestion {...(props as QProps<ChoiceQ>)} />;
     case 'type': return <TypeQuestion {...(props as QProps<TypeQ>)} />;
     case 'map-click': return <MapClickQuestion {...(props as QProps<MapClickQ>)} />;
-    case 'map-point': return <MapPointQuestion {...(props as QProps<MapPointQ>)} />;
+    case 'map-point': return q.photo ? <PhotoPinQuestion key={q.id} {...(props as QProps<MapPointQ>)} /> : <MapPointQuestion {...(props as QProps<MapPointQ>)} />;
     case 'neighbors': return <NeighborsQuestion {...(props as QProps<NeighborsQ>)} />;
     case 'border': return <BorderQuestion {...(props as QProps<BorderQ>)} />;
     case 'mystery': return <MysteryQuestion {...(props as QProps<MysteryQ>)} />;

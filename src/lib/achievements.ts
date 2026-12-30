@@ -7,8 +7,9 @@ import { PUZZLE_REGIONS, puzzleRecordKey } from './puzzle';
 import { leagueState, DIVISIONS } from './league';
 import { eventsDone } from './events';
 import { travelStats } from './travel';
-import { LEVEL_MODES, TOTAL_LEVELS, isMasterLevel } from './levels';
+import { LEVEL_MODES, TOTAL_LEVELS, isMasterLevel, levelsFor } from './levels';
 import { PIN_POINTS, sum } from './dagprik';
+import { PHOTO_CORRECT } from './photoPin';
 import { isRealMixup, isSolved } from './mixups';
 import { TRIP_BEST, TRIP_DAYS } from './worldTrip';
 import { conquestWins } from './conquest';
@@ -17,7 +18,7 @@ import { flagMinuteBest } from './flagGames';
 /** Badge tiers from easy to nearly impossible; 'mythic' badges are the rarest and shine. */
 export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'mythic';
 /** Which part of the app a badge belongs to (filter on the achievements page). */
-export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'flags' | 'collector';
+export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'cities' | 'photos' | 'estimate' | 'flags' | 'collector';
 export interface Achievement {
   id: string;
   icon: string;
@@ -64,6 +65,8 @@ const diamondWeek = (p: ProgressData) => {
   const hit = st.history.some((w) => w.division === top && w.xp >= DIVISIONS[top].target) || (st.division === top && st.weekXp >= st.target);
   return hit ? 1 : st.best >= top ? 0.75 : st.best / top * 0.75;
 };
+/** Different photos of "Waar is deze foto?" you placed correctly at least once. */
+const photosPlaced = (n: number) => (p: ProgressData) => ratio(Object.entries(p.items).filter(([k, s]) => k.startsWith('pin:photo:') && s.hist.some((x) => x >= PHOTO_CORRECT)).length, n);
 /** Points per pin of every Dagprik you played. */
 const dagpriks = (p: ProgressData) => Object.values(p.daily).flatMap((d) => (d.pins?.length ? [d.pins] : []));
 const bestDagprik = (p: ProgressData) => Math.max(0, ...dagpriks(p).map(sum));
@@ -249,6 +252,12 @@ const MORE: Achievement[] = [
     { id: 'dagprik-last-3', icon: 'Telescope', tier: 'platinum', check: (p) => ratio(dagpriks(p).filter((pins) => pins[PIN_POINTS.length - 1] >= PIN_POINTS[PIN_POINTS.length - 1]).length, 3) },
     { id: 'dagprik-950', icon: 'Crosshair', tier: 'mythic', check: (p) => ratio(bestDagprik(p), 950) },
   ]),
+  ...group('cities', [
+    { id: 'cities-guessed-50', icon: 'MapPinned', tier: 'silver', check: counter('cities:guessed', 50) },
+    { id: 'cities-sharp-30', icon: 'Ruler', tier: 'gold', check: counter('cities:sharp', 30) },
+    { id: 'cities-guessed-400', icon: 'Building2', tier: 'platinum', check: counter('cities:guessed', 400) },
+    { id: 'cities-levels-3', icon: 'MapPinned', tier: 'mythic', check: (p) => ratio(levelsFor('cities').filter((d) => (p.levels?.[d.id]?.stars ?? 0) >= 3).length, 25) },
+  ]),
   ...group('mixups', [
     { id: 'mixups-10', icon: 'Lightbulb', tier: 'silver', check: (p) => ratio(pairsSolved(p), 10) },
     { id: 'mixups-perfect-25', icon: 'Eye', tier: 'gold', check: counter('mixups:perfect', 25) },
@@ -264,6 +273,18 @@ const MORE: Achievement[] = [
     { id: 'flag-type-500', icon: 'Keyboard', tier: 'platinum', check: counter('flagtype:correct', 500) },
     { id: 'flag-type-master', icon: 'Flag', tier: 'mythic', check: (p) => ratio(p.levels?.['flag-type:10']?.stars ?? 0, 3) },
     { id: 'flag-minute-30', icon: 'Timer', tier: 'mythic', check: (p) => ratio(flagMinuteBest(p), 30) },
+  ]),
+  ...group('photos', [
+    { id: 'photo-bullseye-25', icon: 'Camera', tier: 'silver', check: counter('photo:bullseye', 25) },
+    { id: 'photo-places-150', icon: 'Binoculars', tier: 'gold', check: photosPlaced(150) },
+    { id: 'photo-bullseye-250', icon: 'Aperture', tier: 'platinum', check: counter('photo:bullseye', 250) },
+    { id: 'photo-places-450', icon: 'Images', tier: 'mythic', check: photosPlaced(450) },
+  ]),
+  ...group('estimate', [
+    { id: 'estimate-close-50', icon: 'Ruler', tier: 'silver', check: counter('est:close', 50) },
+    { id: 'estimate-exact-25', icon: 'Scale', tier: 'gold', check: counter('est:exact', 25) },
+    { id: 'estimate-flawless-5', icon: 'Gauge', tier: 'platinum', check: counter('est:flawless', 5) },
+    { id: 'estimate-expert', icon: 'SlidersHorizontal', tier: 'mythic', check: counter('est:expert', 1) },
   ]),
 ];
 

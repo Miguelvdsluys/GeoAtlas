@@ -1,5 +1,5 @@
 /**
- * Levels: every quiz type has a ladder of twenty or thirty levels that get harder (well-known countries first,
+ * Levels: every quiz type has a ladder of twenty to forty levels that get harder (well-known countries first,
  * then the whole world; beginner up to expert). A level is passed with 60% (one star); 80% and 95% earn the second and third star.
  * Passing a level unlocks the next one.
  */
@@ -22,6 +22,8 @@ export interface LevelDef {
   /** Way of asking (MODE_META variants); the first one unless the level has a theme. */
   variant: string;
   count: number;
+  /** Only photos this well-known (1 = iconic … 5 = for experts), for the photo-pin ladder. */
+  fame?: [from: number, to: number];
   /** The final level of every ladder: more questions, and typing the answer where the quiz allows it. */
   master: boolean;
 }
@@ -53,10 +55,10 @@ export const isClassicLevel = (id: string) => Number(id.split(':')[1]) <= CLASSI
  * Quizzes added after the levels document of friends (250 entries) was nearly full: all their levels share its one
  * packed entry, also the first ten (see socialLevels).
  */
-const PACKED_MODES = new Set(['flag-type', 'flag-match', 'flag-color', 'flag-map']);
+const PACKED_MODES = new Set(['flag-type', 'flag-match', 'flag-color', 'flag-map', 'estimate', 'cities', 'photo-pin']);
 export const isPackedLevel = (id: string) => !isClassicLevel(id) || PACKED_MODES.has(id.split(':')[0]);
 
-interface Step { id: number; region: RegionId; tier: Tier; pool?: number }
+interface Step { id: number; region: RegionId; tier: Tier; pool?: number; variant?: string; fame?: [number, number] }
 const S = (id: number, tier: Tier, region: RegionId, pool?: number): Step => ({ id, tier, region, pool });
 
 /**
@@ -126,8 +128,57 @@ const SHORT_LADDER: Step[] = [
   S(20, 'expert', 'world', 175),
   S(10, 'expert', 'world'),
 ];
+
+/**
+ * "Waar is deze foto?": every step picks its photos by how well-known they are, from icons like the Eiffel Tower to
+ * places only experts recognise, and takes turns between themes and parts of the world. All of these levels are newer
+ * than the original ten, so they start at id 11 (which also lets them share one entry in the friends' document).
+ */
+const P = (id: number, tier: Tier, region: RegionId, from: number, to: number, variant = 'mixed'): Step => ({ id, tier, region, fame: [from, to], variant });
+const PHOTO_LADDER: Step[] = [
+  P(11, 'beginner', 'world', 1, 1),
+  P(12, 'beginner', 'world', 1, 1, 'landmark'),
+  P(13, 'beginner', 'europe', 1, 1),
+  P(14, 'beginner', 'world', 1, 1, 'nature'),
+  P(15, 'beginner', 'world', 1, 1),
+  P(16, 'beginner', 'north-america', 1, 2),
+  P(17, 'beginner', 'europe', 1, 2, 'cities'),
+  P(18, 'beginner', 'asia', 1, 2),
+  P(19, 'beginner', 'world', 1, 2, 'landmark'),
+  P(20, 'beginner', 'africa', 1, 2),
+  P(21, 'beginner', 'world', 1, 2, 'nature'),
+  P(22, 'medium', 'world', 1, 2, 'cities'),
+  P(23, 'medium', 'europe', 2, 3, 'landmark'),
+  P(24, 'medium', 'oceania', 1, 3),
+  P(25, 'medium', 'south-america', 1, 3),
+  P(26, 'medium', 'asia', 2, 3, 'landmark'),
+  P(27, 'medium', 'north-america', 2, 3, 'nature'),
+  P(28, 'medium', 'world', 2, 3),
+  P(29, 'medium', 'africa', 2, 3),
+  P(30, 'medium', 'europe', 2, 3, 'nature'),
+  P(31, 'medium', 'asia', 2, 3, 'cities'),
+  P(32, 'medium', 'world', 2, 3, 'landmark'),
+  P(33, 'medium', 'south-america', 2, 3),
+  P(34, 'medium', 'world', 2, 3, 'nature'),
+  P(35, 'advanced', 'oceania', 2, 4),
+  P(36, 'advanced', 'world', 3, 4, 'cities'),
+  P(37, 'advanced', 'europe', 3, 4),
+  P(38, 'advanced', 'asia', 3, 4, 'nature'),
+  P(39, 'advanced', 'north-america', 3, 4),
+  P(40, 'advanced', 'africa', 3, 4),
+  P(41, 'advanced', 'world', 3, 4, 'landmark'),
+  P(42, 'advanced', 'south-america', 3, 4),
+  P(43, 'advanced', 'world', 3, 4, 'nature'),
+  P(44, 'expert', 'europe', 4, 5),
+  P(45, 'expert', 'africa', 4, 5),
+  P(46, 'expert', 'asia', 4, 5),
+  P(47, 'expert', 'world', 4, 5, 'landmark'),
+  P(48, 'expert', 'oceania', 4, 5),
+  P(49, 'expert', 'world', 4, 5),
+  P(10, 'expert', 'world', 3, 5),
+];
 const ladderOf = (mode: LevelMode): Step[] =>
-  mode === 'neighbors' || mode === 'border' || mode === 'hop' ? BORDER_LADDER
+  mode === 'photo-pin' ? PHOTO_LADDER : mode === 'neighbors' || mode === 'border' || mode === 'hop' ? BORDER_LADDER
     : mode === 'landscape' || mode === 'skylines' || mode === 'culture' ? SHORT_LADDER : LADDER;
 
 /**
@@ -143,9 +194,11 @@ const VARIANTS: Partial<Record<LevelMode, { easy: string[]; hard: string[]; worl
   'higher-lower': { easy: ['area', 'population'], hard: ['mixed', 'density', 'elevation', 'population', 'area'] },
   ranking: { easy: ['area', 'population'], hard: ['mixed', 'latitude', 'density', 'elevation'] },
   trivia: { easy: ['language', 'mixed'], hard: ['currency', 'mixed', 'language'], world: ['language', 'currency', 'mixed', 'largest-city', 'independence'] },
+  estimate: { easy: ['population', 'mixed'], hard: ['distance', 'mixed', 'area', 'elevation', 'density', 'population'], world: ['records', 'population', 'distance', 'years', 'elevation', 'rivers', 'area', 'mixed'] },
   physical: { easy: ['mixed'], hard: ['mixed'], world: ['mountains', 'seas', 'islands', 'rivers', 'lakes', 'mixed'] },
   culture: { easy: ['mixed'], hard: ['mixed'], world: ['food', 'festivals', 'customs', 'mixed'] },
   skylines: { easy: ['country', 'city'], hard: ['city', 'country'] },
+  cities: { easy: ['city-guess', 'mixed'], hard: ['mixed', 'city-guess', 'city-numbers'], world: ['mixed', 'city-guess', 'city-numbers', 'city-country', 'city-distance'] },
 };
 
 export const LEVEL_MODES = (Object.keys(MODE_META) as QuizModeId[]).filter((m): m is LevelMode => m !== 'all-countries' && m !== 'learn' && m !== 'flag-minute');
@@ -160,13 +213,15 @@ export function levelsFor(mode: LevelMode): LevelDef[] {
   const defs = ladderOf(mode).map((step, i): LevelDef => {
     const master = step.id === MASTER_LEVEL;
     let variant = MODE_META[mode].variants[0];
-    if (step.id > CLASSIC_LEVELS && themes) {
+    if (step.variant) variant = step.variant;
+    else if (step.id > CLASSIC_LEVELS && themes) {
       const kind = themes.world && step.region === 'world' ? 'world' : step.tier === 'beginner' ? 'easy' : 'hard';
       const list = themes[kind]!;
       variant = list[turn[kind]++ % list.length];
     }
     return {
       id: `${mode}:${step.id}`, mode, n: i + 1, tier: step.tier, region: step.region, pool: step.pool, difficulty: step.tier, master, variant,
+      ...(step.fame ? { fame: step.fame } : {}),
       count: master ? Math.round(base * 1.5) : base,
     };
   });

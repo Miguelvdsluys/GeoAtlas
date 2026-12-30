@@ -122,7 +122,7 @@ function ItemGrid({ kind, ctx, selected, look, onPick, flags }: { kind: Kind; ct
   return (
     <>
       <div className="mb-3 text-xs font-semibold text-muted">{t('look.unlockedOf', { have, total: items.length })}</div>
-      <div className={`grid gap-3 ${kind === 'title' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : kind === 'banner' ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6'}`}>
+      <div className={`grid gap-3 ${kind === 'title' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : kind === 'banner' ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6'}`}>
         {items.map((c) => <Tile key={c.id} c={c} progress={reqProgress(c.req, ctx)} selected={selected === c.id} look={look} reqText={reqText(c.req)} onPick={() => onPick(c.id)} />)}
       </div>
       {kind === 'avatar' && (
@@ -161,7 +161,7 @@ function Tile({ c, progress, selected, look, reqText, onPick }: { c: Cosmetic; p
         <span className={`mt-1 inline-block rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${RARITY_CLASS[c.rarity]}`}>{t(`look.rarity.${c.rarity}` as TKey)}</span>
         {!open && (
           <div className="mt-1.5">
-            <div className="flex items-center gap-1 text-[11px] leading-tight text-muted"><Lock className="h-3 w-3 shrink-0" /><span>{reqText}</span></div>
+            <div className="hyphens-auto break-words text-[11px] leading-snug text-muted"><Lock className="mr-1 inline-block h-3 w-3 align-[-2px]" />{reqText}</div>
             {progress > 0 && <div className="mt-1.5"><ProgressBar value={progress} /></div>}
           </div>
         )}

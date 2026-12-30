@@ -27,13 +27,17 @@ const UA = 'GeoAtlasPhotoFetcher/1.0 (https://github.com/Miguelvdsluys/GeoAtlas;
 const WIDTH = 720;
 
 const { SKYLINES } = await import(join(root, 'src/data/skylines.ts'));
+const { PHOTO_SPOTS } = await import(join(root, 'src/data/photoSpots.ts'));
 const { CULTURE } = await import(join(root, 'src/data/culture.ts'));
+const { CITY_FACTS } = await import(join(root, 'src/data/cityFacts.ts'));
 const countries = JSON.parse(readFileSync(join(root, 'public/data/countries.json'), 'utf8'));
 const list = Array.isArray(countries) ? countries : countries.countries ?? Object.values(countries);
 
 const titles = new Set([
   ...list.flatMap((c) => (c.landmarks ?? []).map((l) => l.wiki)),
   ...SKYLINES.map((s) => s.wiki),
+  ...CITY_FACTS.map((c) => c.wiki),
+  ...PHOTO_SPOTS.flatMap((s) => (s.wiki ? [s.wiki] : [])),
   ...CULTURE.filter((c) => c.wiki).map((c) => c.wiki),
 ]);
 
@@ -93,7 +97,8 @@ for (const title of [...titles].sort()) {
       continue;
     }
     const summary = await (await get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`)).json();
-    const src = thumbUrl(summary);
+    // the thumbnails are the same files on both hosts, and this one is reachable everywhere
+    const src = thumbUrl(summary)?.replace('thumb.wikimedia.org', 'upload.wikimedia.org');
     if (!src) throw new Error('no image');
     if (/\.svg($|\.png$)/i.test(src) || /\.svg$/i.test(summary.originalimage?.source ?? '')) throw new Error('only an SVG (map, flag or logo)');
     await save(await get(src), file);

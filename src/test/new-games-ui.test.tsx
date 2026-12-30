@@ -60,7 +60,9 @@ describe('party mode', () => {
       fireEvent.click(screen.getByTestId('party-go'));
       for (let i = 0; i < 5; i++) {
         const q = screen.getByTestId('party-question');
-        fireEvent.click(within(q).getAllByRole('button').find((b) => /^A\./.test(b.textContent ?? ''))!);
+        // the last question of a mixed turn is an estimate
+        if (i === 4) { fireEvent.change(within(q).getByTestId('estimate-range'), { target: { value: '700' } }); fireEvent.click(within(q).getByTestId('estimate-submit')); expect(within(q).getByTestId('estimate-result')).toBeInTheDocument(); }
+        else fireEvent.click(within(q).getAllByRole('button').find((b) => /^A\./.test(b.textContent ?? ''))!);
         fireEvent.click(screen.getByTestId('party-next'));
       }
       expect(screen.getByTestId('party-turn-end')).toHaveTextContent(name);
