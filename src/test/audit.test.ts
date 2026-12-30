@@ -28,7 +28,7 @@ describe('quiz audit: no duplicates (many questions per mode, variant and diffic
           for (let s = 0; s < 3; s++) {
             const qs = run(mode, variant, d, `${mode}${variant}${d}${s}`, 15);
             // same question text twice in one quiz
-            const titles = qs.map((q) => q.title + JSON.stringify((q as { prompt?: unknown }).prompt ?? ''));
+            const titles = qs.map((q) => q.title + JSON.stringify((q as { prompt?: unknown }).prompt ?? (q as { photo?: unknown }).photo ?? ''));
             const dupT = titles.filter((t, i) => titles.indexOf(t) !== i);
             if (dupT.length && variant !== 'match' && !['hot-cold', 'higher-lower', 'ranking', 'mystery', 'border', 'neighbors', 'blitz'].includes(mode)) problems.push(`${mode}/${variant}/${d}: herhaalde vraag ${dupT[0].slice(0, 80)}`);
             for (const q of qs) {

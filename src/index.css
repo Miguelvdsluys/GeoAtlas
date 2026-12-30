@@ -396,3 +396,28 @@ html.native input, html.native textarea { -webkit-user-select: text; user-select
 @media (min-width: 640px) {
   .quiz-question .quiz-map.dagprik-answered { height: 40vh; min-height: 220px; }
 }
+
+/*
+ * Waar is deze foto?: photo and map together on one screen. On a phone they lie below each other and share the height
+ * that is left under the toolbar and the question; on wider screens (and a phone on its side) they stand side by side.
+ */
+.photo-pin { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.photo-pin-photo { height: 27dvh; min-height: 150px; }
+.photo-pin-map { height: max(200px, calc(100dvh - max(27dvh, 150px) - 205px)); }
+.photo-pin-answered .photo-pin-photo { height: 22dvh; min-height: 130px; }
+.photo-pin-answered .photo-pin-map { height: 30dvh; min-height: 180px; }
+.photo-viewer-close { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+@media (min-width: 640px) {
+  .photo-pin { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto 1fr; gap: 14px; }
+  .photo-pin-photo, .photo-pin-answered .photo-pin-photo { height: auto; min-height: 0; aspect-ratio: 3 / 2; }
+  .photo-pin-map, .photo-pin-answered .photo-pin-map { grid-column: 2; grid-row: 1 / span 2; height: clamp(300px, 56dvh, 560px); }
+  .photo-pin-info { grid-column: 1; grid-row: 2; align-self: start; }
+  .photo-pin-rule { text-align: left; }
+}
+@media (min-width: 640px) and (max-height: 500px) {
+  .photo-pin-photo, .photo-pin-answered .photo-pin-photo { aspect-ratio: auto; height: calc(100dvh - 130px); }
+  .photo-pin-map, .photo-pin-answered .photo-pin-map { height: calc(100dvh - 130px); min-height: 150px; }
+  /* the bar with the result lies over the bottom of the screen */
+  .photo-pin-answered .photo-pin-photo, .photo-pin-answered .photo-pin-map { height: calc(100dvh - 180px); }
+  .photo-pin-rule { display: none; }
+}

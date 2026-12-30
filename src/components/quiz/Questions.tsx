@@ -12,6 +12,7 @@ import { WikiImage } from './WikiImage';
 import { HotColdQuestion } from './HotColdQuestion';
 import { HopQuestion } from './HopQuestion';
 import { EstimateQuestion } from './EstimateQuestion';
+import { PhotoPinQuestion } from './PhotoPinQuestion';
 import { bestMatch, isAccepted } from '@/lib/fuzzy';
 import { distanceKm, nearestPointToGeometry } from '@/lib/geo';
 import { pinScore } from '@/lib/dagprik';
@@ -610,7 +611,7 @@ export function QuestionView(props: QProps<Question>) {
     case 'choice': return <ChoiceQuestion {...(props as QProps<ChoiceQ>)} />;
     case 'type': return <TypeQuestion {...(props as QProps<TypeQ>)} />;
     case 'map-click': return <MapClickQuestion {...(props as QProps<MapClickQ>)} />;
-    case 'map-point': return <MapPointQuestion {...(props as QProps<MapPointQ>)} />;
+    case 'map-point': return q.photo ? <PhotoPinQuestion key={q.id} {...(props as QProps<MapPointQ>)} /> : <MapPointQuestion {...(props as QProps<MapPointQ>)} />;
     case 'neighbors': return <NeighborsQuestion {...(props as QProps<NeighborsQ>)} />;
     case 'border': return <BorderQuestion {...(props as QProps<BorderQ>)} />;
     case 'mystery': return <MysteryQuestion {...(props as QProps<MysteryQ>)} />;

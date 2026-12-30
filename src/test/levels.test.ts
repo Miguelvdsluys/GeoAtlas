@@ -19,10 +19,10 @@ describe('quiz levels', () => {
     const order = ['beginner', 'medium', 'advanced', 'expert'];
     for (const m of LEVEL_MODES) {
       const defs = levelsFor(m);
-      expect(defs).toHaveLength(['landscape', 'skylines', 'culture'].includes(m) ? 20 : 30);
+      expect(defs).toHaveLength(m === 'photo-pin' ? 40 : ['landscape', 'skylines', 'culture'].includes(m) ? 20 : 30);
       expect(defs.map((d) => d.n)).toEqual(defs.map((_, i) => i + 1));
       expect(new Set(defs.map((d) => d.id)).size).toBe(defs.length);
-      expect(defs[0]).toMatchObject({ id: `${m}:1`, region: 'world', tier: 'beginner', pool: 20 });
+      expect(defs[0]).toMatchObject(m === 'photo-pin' ? { id: 'photo-pin:11', region: 'world', tier: 'beginner', fame: [1, 1] } : { id: `${m}:1`, region: 'world', tier: 'beginner', pool: 20 });
       expect(defs.at(-1)).toMatchObject({ id: `${m}:10`, region: 'world', tier: 'expert', master: true });
       expect(defs.filter((d) => d.tier === 'beginner').length).toBeGreaterThanOrEqual(5);
       const pools: Record<string, number> = {};
@@ -38,7 +38,9 @@ describe('quiz levels', () => {
 
   it('keeps the ten original levels as they were, in the same order', () => {
     const old = [['world', 20], ['europe', 20], ['world', 40], ['south-america'], ['asia', 25], ['africa', 25], ['world', 90], ['europe'], ['world', 150], ['world']];
-    for (const m of LEVEL_MODES) {
+    // the photo quiz came later: its photos are picked by how well-known they are, and only its last level is an old id
+    expect(levelsFor('photo-pin').filter((d) => isClassicLevel(d.id)).map((d) => d.id)).toEqual(['photo-pin:10']);
+    for (const m of LEVEL_MODES.filter((x) => x !== 'photo-pin')) {
       const classics = levelsFor(m).filter((d) => isClassicLevel(d.id));
       expect(classics.map((d) => d.id)).toEqual(old.map((_, i) => `${m}:${i + 1}`));
       classics.forEach((d, i) => { expect([d.region, d.pool]).toEqual([old[i][0], old[i][1]]); expect(d.variant).toBe(MODE_META[m].variants[0]); });

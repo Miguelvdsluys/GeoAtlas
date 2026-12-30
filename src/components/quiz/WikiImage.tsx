@@ -7,6 +7,9 @@ import { isNative } from '@/lib/native';
 /** The app (and its live-update bundles) leave the photos out; they are served by the website. */
 const PHOTO_BASE = isNative ? 'https://geoatlas-game.web.app/' : '/';
 
+/** Address of one of our own photos (`photos/…`). */
+export const photoUrl = (file: string) => PHOTO_BASE + file;
+
 interface Summary { src: string; page: string; title: string }
 const cache = new Map<string, Promise<Summary>>();
 

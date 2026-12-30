@@ -9,6 +9,7 @@ import { eventsDone } from './events';
 import { travelStats } from './travel';
 import { LEVEL_MODES, TOTAL_LEVELS, isMasterLevel } from './levels';
 import { PIN_POINTS, sum } from './dagprik';
+import { PHOTO_CORRECT } from './photoPin';
 import { isRealMixup, isSolved } from './mixups';
 import { TRIP_BEST, TRIP_DAYS } from './worldTrip';
 import { conquestWins } from './conquest';
@@ -16,7 +17,7 @@ import { conquestWins } from './conquest';
 /** Badge tiers from easy to nearly impossible; 'mythic' badges are the rarest and shine. */
 export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'mythic';
 /** Which part of the app a badge belongs to (filter on the achievements page). */
-export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'estimate' | 'collector';
+export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'photos' | 'estimate' | 'collector';
 export interface Achievement {
   id: string;
   icon: string;
@@ -63,6 +64,8 @@ const diamondWeek = (p: ProgressData) => {
   const hit = st.history.some((w) => w.division === top && w.xp >= DIVISIONS[top].target) || (st.division === top && st.weekXp >= st.target);
   return hit ? 1 : st.best >= top ? 0.75 : st.best / top * 0.75;
 };
+/** Different photos of "Waar is deze foto?" you placed correctly at least once. */
+const photosPlaced = (n: number) => (p: ProgressData) => ratio(Object.entries(p.items).filter(([k, s]) => k.startsWith('pin:photo:') && s.hist.some((x) => x >= PHOTO_CORRECT)).length, n);
 /** Points per pin of every Dagprik you played. */
 const dagpriks = (p: ProgressData) => Object.values(p.daily).flatMap((d) => (d.pins?.length ? [d.pins] : []));
 const bestDagprik = (p: ProgressData) => Math.max(0, ...dagpriks(p).map(sum));
@@ -254,6 +257,12 @@ const MORE: Achievement[] = [
     { id: 'mixups-10', icon: 'Lightbulb', tier: 'silver', check: (p) => ratio(pairsSolved(p), 10) },
     { id: 'mixups-perfect-25', icon: 'Eye', tier: 'gold', check: counter('mixups:perfect', 25) },
     { id: 'mixups-50', icon: 'Brain', tier: 'platinum', check: (p) => ratio(pairsSolved(p), 50) },
+  ]),
+  ...group('photos', [
+    { id: 'photo-bullseye-25', icon: 'Camera', tier: 'silver', check: counter('photo:bullseye', 25) },
+    { id: 'photo-places-150', icon: 'Binoculars', tier: 'gold', check: photosPlaced(150) },
+    { id: 'photo-bullseye-250', icon: 'Aperture', tier: 'platinum', check: counter('photo:bullseye', 250) },
+    { id: 'photo-places-450', icon: 'Images', tier: 'mythic', check: photosPlaced(450) },
   ]),
   ...group('estimate', [
     { id: 'estimate-close-50', icon: 'Ruler', tier: 'silver', check: counter('est:close', 50) },
