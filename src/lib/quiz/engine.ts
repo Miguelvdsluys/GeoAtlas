@@ -6,6 +6,7 @@ import { pick, randomRng, sample, seeded, shuffle, weightedPick, type RNG } from
 import { shortestBorderPath, mainClimateGroup, distanceKm, distanceToGeometry } from '@/lib/geo';
 import { dueKeys, reviewTarget } from './review';
 import { dailyTheme } from './daily';
+import { FILL_SHADES, flagFills, sameFlags, wrongFills } from '@/lib/flagGames';
 import { isClassicLevel, levelConfig, levelsFor, type LevelDef } from '@/lib/levels';
 import { PINS, dagprikQuestion, hasDagprik } from '@/lib/dagprik';
 import { HOP_LEVELS, hopDistances, hopGraphOf, hopRoute } from '@/lib/hop';
@@ -254,6 +255,65 @@ const flags: Gen = (ctx, pool) => {
     id: nid('flag'), skill: 'flag', items: [itemKey('flag', c.id)], prompt: { type: 'flag', code: c.cca2 }, title: tx.t('q.flag'),
     hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }), explain,
   }, c);
+};
+
+/** Vlag typen: always typed, also on the easy levels. */
+const flagType: Gen = (ctx, pool) => {
+  const q = flags({ ...ctx, cfg: { ...ctx.cfg, variant: 'flag-to-country', input: 'type' } }, pool);
+  if (q?.kind !== 'type') return q;
+  const also = sameFlags(q.answerCountry!);
+  if (!also.length) return q;
+  const { tx, atlas } = ctx;
+  return { ...q, alsoRight: also, explain: `${q.explain} ${tx.t('q.explain.sameFlag', { country: tx.name(atlas.byId.get(also[0])) })}` };
+};
+
+/** Vlaggen koppelen: on the hard levels all flags come from one part of the world, so they look more alike. */
+const flagMatch: Gen = (ctx, pool) => {
+  const { tx, cfg } = ctx;
+  const n = { beginner: 4, medium: 5, advanced: 6, expert: 6, adaptive: 5 }[cfg.difficulty];
+  const cs: Country[] = [];
+  const fits = (c: Country) => !!c.cca2 && !cs.includes(c) && !cs.some((x) => sameFlags(x.id).includes(c.id));
+  const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
+  while (cs.length < n) {
+    const near = hard && cs.length ? pool.filter((c) => c.continent === cs[0].continent && fits(c) && !ctx.used.has(`flag:${c.id}`)) : [];
+    const c = chooseCountry(ctx, near.length ? near : pool, 'flag', fits);
+    if (!c) break;
+    cs.push(c);
+  }
+  if (cs.length < 2) return null;
+  return {
+    id: nid('flagmatch'), kind: 'match', skill: 'flag', items: cs.map((c) => itemKey('flag', c.id)), title: tx.t('q.flagMatch'),
+    pairs: cs.map((c) => ({ id: c.id, left: tx.name(c), right: tx.name(c), flag: c.cca2 })),
+  };
+};
+
+/** Kleur de vlag: one colour is left out of the flag. */
+const flagColor: Gen = (ctx, pool) => {
+  const { tx, cfg, rng } = ctx;
+  const c = chooseCountry(ctx, pool, 'flag', (x) => flagFills(x.id).length > 0);
+  if (!c) return null;
+  const right = pick(flagFills(c.id), rng);
+  const label = (name: string) => { const s = tx.t(`color.${name}` as never); return s[0].toUpperCase() + s.slice(1); };
+  const wrong = sample(wrongFills(right), optionCount(cfg) - 1, rng);
+  return {
+    id: nid('flagcolor'), kind: 'choice', skill: 'flag', items: [itemKey('flag', c.id)], prompt: { type: 'flag-gap', code: c.cca2, fills: right.fills },
+    title: tx.t('q.flagColor', { country: tx.name(c) }), answer: right.name, optionStyle: 'color',
+    options: shuffle([{ id: right.name as string, label: label(right.name), color: right.hex }, ...wrong.map((n) => ({ id: n as string, label: label(n), color: FILL_SHADES[n] }))], rng),
+  };
+};
+
+/** Vorm en vlag: the outline of a country, and which flag belongs to it. The name only comes with the answer. */
+const flagMap: Gen = (ctx, pool) => {
+  const { tx, cfg, rng } = ctx;
+  const c = chooseCountry(ctx, pool, 'flag', (x) => !!x.cca2 && ((x.area ?? 0) > 300 || cfg.difficulty === 'expert'));
+  if (!c) return null;
+  const ds = distractors(ctx, c, optionCount(cfg) - 1, (x) => !sameFlags(c.id).includes(x.id));
+  return {
+    id: nid('flagmap'), kind: 'choice', skill: 'flag', items: [itemKey('flag', c.id)], prompt: { type: 'silhouette', id: c.id, rotate: 0 }, title: tx.t('q.flagMap'),
+    options: shuffle([c, ...ds], rng).map((x) => countryOption(tx, x)), answer: c.id, optionStyle: 'flag',
+    hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }),
+    explain: tx.t('q.explain.location', { country: tx.name(c), continent: tx.continent(c.continent), region: c.subregion ?? '' }),
+  };
 };
 
 const silhouettes: Gen = (ctx, pool) => {
@@ -852,6 +912,8 @@ export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
   },
   'find-country': findCountry, 'name-country': nameCountry, capitals, flags, silhouettes, neighbors, pinpoint, 'higher-lower': higherLower,
   landscape, physical, border, mystery, ranking, trivia, culture, skylines,
+  'flag-type': flagType, 'flag-match': flagMatch, 'flag-color': flagColor, 'flag-map': flagMap,
+  'flag-minute': (ctx, pool) => flags({ ...ctx, cfg: { ...ctx.cfg, variant: 'mixed', input: 'choice' } }, pool),
 };
 
 /**

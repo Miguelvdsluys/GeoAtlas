@@ -14,7 +14,7 @@ import { openPlayGamesAchievements, playGamesAvailable } from '@/lib/playGames';
 
 type Tab = 'badges' | 'passport' | 'levels';
 type Show = 'all' | 'open' | 'done';
-const CATS: AchCategory[] = ['quiz', 'streak', 'knowledge', 'levels', 'bosses', 'puzzle', 'detective', 'hotcold', 'party', 'social', 'travel', 'league', 'events', 'trip', 'conquest', 'dagprik', 'mixups', 'collector'];
+const CATS: AchCategory[] = ['quiz', 'streak', 'knowledge', 'levels', 'bosses', 'puzzle', 'detective', 'hotcold', 'party', 'social', 'travel', 'league', 'events', 'trip', 'conquest', 'dagprik', 'mixups', 'flags', 'collector'];
 const TIERS: Tier[] = ['bronze', 'silver', 'gold', 'platinum', 'mythic'];
 
 export default function Achievements() {

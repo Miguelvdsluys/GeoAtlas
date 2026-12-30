@@ -182,9 +182,9 @@ describe('friends features when signed out', () => {
     wrap(<><TournamentBracket /><GhostRacePage /></>);
     expect(screen.getAllByText('Log in en voeg vrienden toe om hun scores te zien.').length).toBe(2);
   });
-  it('shows the new games in the games row', () => {
+  it('shows the new games in the games row (Vlag tekenen stands with the flag quizzes)', () => {
     wrap(<GamesRow />);
-    for (const name of ['Vlag tekenen', 'Volg de lijn', 'Spookrace', 'Grenshoppen', 'Wereldklok', 'Recht door de aarde']) expect(screen.getByText(name)).toBeInTheDocument();
+    for (const name of ['Volg de lijn', 'Spookrace', 'Grenshoppen', 'Wereldklok', 'Recht door de aarde']) expect(screen.getByText(name)).toBeInTheDocument();
   });
 });
 

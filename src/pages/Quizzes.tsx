@@ -17,11 +17,12 @@ import { configFromParams, quizUrl } from '@/lib/quiz/url';
 import { canGoBack } from '@/lib/navRoutes';
 import { nextQuestion, regionPool } from '@/lib/quiz/engine';
 import { randomRng } from '@/lib/random';
+import { isMinuteMode } from '@/lib/flagGames';
 export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
 import { levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds, levelTheme } from '@/lib/levels';
 import { BossList } from '@/components/quiz/Boss';
-import { GamesRow } from '@/components/GamesRow';
+import { FlagDrawCard, GamesRow } from '@/components/GamesRow';
 import { FriendsAllCountries } from '@/components/FriendsBoard';
 
 export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania', 'weak', 'custom'];
@@ -32,14 +33,18 @@ type Mode = Exclude<QuizModeId, 'learn'>;
  * The quiz types in groups, from the basics everyone starts with to the mixed challenges at the end. Tegen de klok and
  * Wereldmeester mix every subject, so they come after the subjects themselves; Warmer of kouder is a guessing puzzle
  * like Mystery Country, not a basic quiz.
+ * Everything about flags is together (Miguel's wish); Vlag tekenen has its own page and gets a card there too.
  */
-export const QUIZ_GROUPS: { id: 'basics' | 'map' | 'facts' | 'photos' | 'challenges'; modes: Mode[] }[] = [
-  { id: 'basics', modes: ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors'] },
+export const QUIZ_GROUPS: { id: 'basics' | 'flags' | 'map' | 'facts' | 'photos' | 'challenges'; modes: Mode[] }[] = [
+  { id: 'basics', modes: ['find-country', 'name-country', 'capitals', 'silhouettes', 'neighbors'] },
+  { id: 'flags', modes: ['flags', 'flag-type', 'flag-match', 'flag-color', 'flag-map', 'flag-minute'] },
   { id: 'map', modes: ['pinpoint', 'physical', 'border', 'hop'] },
   { id: 'facts', modes: ['trivia', 'higher-lower', 'ranking'] },
   { id: 'photos', modes: ['culture', 'skylines', 'landscape'] },
   { id: 'challenges', modes: ['mystery', 'hot-cold', 'blitz', 'master', 'all-countries'] },
 ];
+/** All countries and One minute of flags are played against the clock, without levels. */
+const hasLevels = (m: Mode) => m !== 'all-countries' && m !== 'flag-minute';
 export const ORDER: Mode[] = QUIZ_GROUPS.flatMap((g) => g.modes);
 
 /** History entries of quizzes that were played to the end. */
@@ -73,7 +78,7 @@ export default function Quizzes() {
   // leaving a level (its close button or the phone's back button) returns to that quiz type's level overview,
   // not to the list of all quiz types
   const lastLevel = useRef<Mode | null>(null);
-  const levelMode = running?.level && running.mode !== 'all-countries' ? (running.mode as Mode) : null;
+  const levelMode = running?.level && hasLevels(running.mode as Mode) ? (running.mode as Mode) : null;
   useEffect(() => {
     if (levelMode) lastLevel.current = levelMode;
     else if (!running && lastLevel.current) { setSetup(lastLevel.current); lastLevel.current = null; }
@@ -97,7 +102,7 @@ export default function Quizzes() {
         {g.modes.map((m, i) => {
           const best = Object.entries(records).filter(([k]) => k.startsWith(`quiz:${m}:`) || (m === 'all-countries' && k.startsWith('all:'))).reduce((a, [, v]) => Math.max(a, v.value), 0);
           const plays = counters[`mode:${m}`] || 0;
-          const st = m !== 'all-countries' ? modeStars(levels, m as LevelMode) : null;
+          const st = hasLevels(m) ? modeStars(levels, m as LevelMode) : null;
           return (
             <motion.button key={m} type="button" onClick={() => setSetup(m)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.02, 0.25) }}
               title={t(`mode.${m}.desc` as never)} data-testid={`mode-${m}`}
@@ -117,6 +122,7 @@ export default function Quizzes() {
             </motion.button>
           );
         })}
+        {g.id === 'flags' && <FlagDrawCard />}
       </div>
       </section>
       ))}
@@ -135,13 +141,13 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
   const records = useProgress((s) => s.records);
   const mistakes = useProgress((s) => s.mistakes);
   const [cfg, setCfg] = useState<QuizConfig>({
-    mode, variant: meta.variants[0], region: 'world', difficulty: 'medium', gameMode: mode === 'blitz' ? 'time-attack' : 'normal', count: meta.defaultCount || 10,
-    timeLimit: mode === 'all-countries' ? 600 : mode === 'blitz' ? 60 : 90, input: 'auto', customIds: [], ...initial,
+    mode, variant: meta.variants[0], region: 'world', difficulty: 'medium', gameMode: isMinuteMode(mode) ? 'time-attack' : 'normal', count: meta.defaultCount || 10,
+    timeLimit: mode === 'all-countries' ? 600 : isMinuteMode(mode) ? 60 : 90, input: 'auto', customIds: [], ...initial,
   });
   const [search, setSearch] = useState('');
   const set = (p: Partial<QuizConfig>) => setCfg((c) => ({ ...c, ...p }));
   const isAll = mode === 'all-countries';
-  const [tab, setTab] = useState<'levels' | 'free'>(isAll || initial ? 'free' : 'levels');
+  const [tab, setTab] = useState<'levels' | 'free'>(!hasLevels(mode) || initial ? 'free' : 'levels');
   // the level whose intro is open; going back (back button, Escape) first returns to the level overview
   const [picked, setPicked] = useState<string | null>(null);
   const recKey = recordKey(mode, cfg.region, cfg.difficulty, cfg.gameMode);
@@ -167,12 +173,12 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
   return (
     <Modal open onClose={() => (picked && tab === 'levels' ? setPicked(null) : onClose())} title={t(`mode.${mode}.name` as never)} wide>
       <p className="-mt-2 mb-5 text-sm text-muted">{t(`mode.${mode}.desc` as never)}</p>
-      {!isAll && (
+      {hasLevels(mode) && (
         <div className="mb-5">
           <Seg value={tab} onChange={setTab} options={[{ value: 'levels', label: t('levels.tab') }, { value: 'free', label: t('levels.free') }]} />
         </div>
       )}
-      {tab === 'levels' && !isAll ? <LevelPicker mode={mode as LevelMode} onStart={onStart} picked={picked} onPick={setPicked} /> : (<>
+      {tab === 'levels' && hasLevels(mode) ? <LevelPicker mode={mode as LevelMode} onStart={onStart} picked={picked} onPick={setPicked} /> : (<>
       <div className="space-y-5">
         {meta.variants.length > 1 && (
           <Field label={t('setup.variant')}>
@@ -209,7 +215,7 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
             <Seg value={cfg.difficulty} onChange={(v) => set({ difficulty: v })} options={DIFFS.map((d) => ({ value: d, label: t(`diff.${d}` as never) }))} />
           </Field>
         )}
-        {!isAll && mode !== 'blitz' && (
+        {!isAll && !isMinuteMode(mode) && (
           <Field label={t('setup.gameMode')} help={t(`game.${cfg.gameMode}.help` as never)}>
             <Seg value={cfg.gameMode} onChange={(v) => set({ gameMode: v })} options={GAMEMODES.map((g) => ({ value: g, label: t(`game.${g}` as never) }))} />
             {cfg.gameMode === 'mistakes' && mistakes.length === 0 && <p className="mt-2 text-xs text-warn">{t('setup.noMistakes')}</p>}
@@ -219,10 +225,10 @@ export function QuizSetup({ mode, onClose, onStart, initial }: { mode: Mode; onC
         <div className="grid gap-5 sm:grid-cols-2">
           {!isAll && !['time-attack', 'survival', 'marathon'].includes(cfg.gameMode) && (
             <Field label={t('setup.count')}>
-              <Seg value={String(cfg.count)} onChange={(v) => set({ count: Number(v) })} options={(mode === 'border' || mode === 'mystery' || mode === 'neighbors' ? [3, 5, 8] : [5, 10, 15, 20]).map((n) => ({ value: String(n), label: String(n) }))} />
+              <Seg value={String(cfg.count)} onChange={(v) => set({ count: Number(v) })} options={(mode === 'border' || mode === 'mystery' || mode === 'neighbors' || mode === 'flag-match' ? [3, 5, 8] : [5, 10, 15, 20]).map((n) => ({ value: String(n), label: String(n) }))} />
             </Field>
           )}
-          {(isAll || cfg.gameMode === 'time-attack') && (
+          {(isAll || (cfg.gameMode === 'time-attack' && mode !== 'flag-minute')) && (
             <Field label={t('setup.time')}>
               <Seg value={String(cfg.timeLimit)} onChange={(v) => set({ timeLimit: Number(v) })} options={(isAll ? [300, 600, 900, 1200] : [60, 90, 120, 180]).map((n) => ({ value: String(n), label: n >= 120 && n % 60 === 0 ? `${n / 60} min` : `${n} s` }))} />
             </Field>

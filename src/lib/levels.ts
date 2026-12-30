@@ -7,7 +7,7 @@ import { MODE_META, type QuizConfig, type QuizModeId, type RegionId } from './qu
 import type { Difficulty } from './xp';
 import { betterTrail, decodeTrail } from './ghost';
 
-export type LevelMode = Exclude<QuizModeId, 'learn' | 'all-countries'>;
+export type LevelMode = Exclude<QuizModeId, 'learn' | 'all-countries' | 'flag-minute'>;
 export type Tier = 'beginner' | 'medium' | 'advanced' | 'expert';
 
 export interface LevelDef {
@@ -48,6 +48,13 @@ export const MASTER_LEVEL = CLASSIC_LEVELS;
 export const isMasterLevel = (id: string) => id.endsWith(`:${MASTER_LEVEL}`);
 /** One of the ten original levels (see above), or one added later? */
 export const isClassicLevel = (id: string) => Number(id.split(':')[1]) <= CLASSIC_LEVELS;
+
+/**
+ * Quizzes added after the levels document of friends (250 entries) was nearly full: all their levels share its one
+ * packed entry, also the first ten (see socialLevels).
+ */
+const PACKED_MODES = new Set(['flag-type', 'flag-match', 'flag-color', 'flag-map']);
+export const isPackedLevel = (id: string) => !isClassicLevel(id) || PACKED_MODES.has(id.split(':')[0]);
 
 interface Step { id: number; region: RegionId; tier: Tier; pool?: number }
 const S = (id: number, tier: Tier, region: RegionId, pool?: number): Step => ({ id, tier, region, pool });
@@ -141,7 +148,7 @@ const VARIANTS: Partial<Record<LevelMode, { easy: string[]; hard: string[]; worl
   skylines: { easy: ['country', 'city'], hard: ['city', 'country'] },
 };
 
-export const LEVEL_MODES = (Object.keys(MODE_META) as QuizModeId[]).filter((m): m is LevelMode => m !== 'all-countries' && m !== 'learn');
+export const LEVEL_MODES = (Object.keys(MODE_META) as QuizModeId[]).filter((m): m is LevelMode => m !== 'all-countries' && m !== 'learn' && m !== 'flag-minute');
 
 const ladders = new Map<LevelMode, LevelDef[]>();
 export function levelsFor(mode: LevelMode): LevelDef[] {

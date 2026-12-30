@@ -9,6 +9,7 @@ import { WorldMap, type CountryMark, type MapHandle, type MapMarker, type PhysLa
 import { Silhouette, Flag } from '@/components/map/Silhouette';
 import { CountryInput } from '@/components/ui';
 import { WikiImage } from './WikiImage';
+import { FlagGap } from './FlagGap';
 import { HotColdQuestion } from './HotColdQuestion';
 import { HopQuestion } from './HopQuestion';
 import { bestMatch, isAccepted } from '@/lib/fuzzy';
@@ -46,12 +47,14 @@ function HintButton({ onClick, used, disabled }: { onClick: () => void; used: bo
 
 const MAP_H = 'quiz-map h-[56vh] min-h-[300px] sm:h-[52vh]';
 
-export function PromptView({ prompt, onSkip, physMap }: { prompt: Prompt; onSkip?: () => void; physMap?: boolean }) {
+export function PromptView({ prompt, onSkip, physMap, answered = false }: { prompt: Prompt; onSkip?: () => void; physMap?: boolean; answered?: boolean }) {
   const atlas = useAtlas();
   const { t } = useT();
   switch (prompt.type) {
     case 'flag':
       return <div className="quiz-prompt-flag flex justify-center"><Flag code={prompt.code} className="h-36 w-48 shadow-lift sm:h-44 sm:w-60" alt={t('quiz.flagAlt')} /></div>;
+    case 'flag-gap':
+      return <FlagGap code={prompt.code} fills={prompt.fills} painted={answered} onError={onSkip} />;
     case 'silhouette':
       return <div className="quiz-prompt-shape mx-auto h-56 w-56 text-ink sm:h-64 sm:w-64"><Silhouette id={prompt.id} rotate={prompt.rotate} size={260} title={t('quiz.shapeAlt')} /></div>;
     case 'map': {
@@ -91,7 +94,7 @@ export function ChoiceQuestion({ q, onAnswer, answered, practice, onSkip }: QPro
     setChosen(id);
     const ok = id === q.answer;
     onAnswer({ countries: q.prompt.type === 'map' && q.skill === 'loc' ? { guesses: [id], target: q.answer } : undefined,
-      score: ok ? 1 : 0, correct: ok, picked: id, given: q.options.find((o) => o.id === id)?.label ?? '', expected: q.options.find((o) => o.id === q.answer)?.label ?? '', hints: hintUsed ? 1 : 0 });
+      score: ok ? 1 : 0, correct: ok, picked: q.optionStyle === 'color' ? undefined : id, given: q.options.find((o) => o.id === id)?.label ?? '', expected: q.options.find((o) => o.id === q.answer)?.label ?? '', hints: hintUsed ? 1 : 0 });
   };
   const hint = () => {
     const wrong = q.options.filter((o) => o.id !== q.answer).map((o) => o.id);
@@ -110,12 +113,13 @@ export function ChoiceQuestion({ q, onAnswer, answered, practice, onSkip }: QPro
   const flagStyle = q.optionStyle === 'flag';
   // Country answers get a flag tile, unless the flag itself is what's being asked (that would give the answer away)
   const countryTiles = q.optionStyle === 'country' && q.prompt.type !== 'flag' && q.options.every((o) => o.flag);
-  const tiles = flagStyle || countryTiles;
+  const colorStyle = q.optionStyle === 'color';
+  const tiles = flagStyle || countryTiles || colorStyle;
   const max = q.compare ? Math.max(...Object.values(q.compare.values)) : 1;
   const cols = tiles ? (q.options.length % 3 === 0 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2') : 'grid-cols-1 sm:grid-cols-2';
   return (
     <div className="question-body space-y-5">
-      <PromptView prompt={q.prompt} onSkip={onSkip} physMap />
+      <PromptView prompt={q.prompt} onSkip={onSkip} physMap answered={answered} />
       <div className={`quiz-options grid gap-3 ${cols}`}>
         {q.options.map((o, i) => {
           const isAns = o.id === q.answer, isChosen = o.id === chosen;
@@ -126,13 +130,15 @@ export function ChoiceQuestion({ q, onAnswer, answered, practice, onSkip }: QPro
               key={o.id} type="button" onClick={() => choose(o.id)} disabled={answered || gone}
               animate={state === 'wrong' ? { x: [0, -6, 6, -4, 4, 0] } : state === 'correct' && isChosen ? { scale: [1, 1.03, 1] } : {}}
               className={`quiz-option group relative flex rounded-2xl border-2 font-semibold shadow-sm transition active:scale-[0.98]
-                ${tiles ? `quiz-tile ${flagStyle ? 'quiz-flag-tile' : ''} flex-col items-center justify-center gap-2.5 px-3 text-center ${countryTiles ? 'min-h-[124px] py-4' : 'min-h-[132px] py-4'} ${answered && q.compare ? 'has-compare !pb-9' : ''}` : 'min-h-[60px] items-center gap-3 px-4 py-3 text-left text-[1.05rem]'}
+                ${tiles ? `quiz-tile ${flagStyle ? 'quiz-flag-tile' : ''} flex-col items-center justify-center gap-2.5 px-3 text-center ${colorStyle ? 'min-h-[104px] py-3' : countryTiles ? 'min-h-[124px] py-4' : 'min-h-[132px] py-4'} ${answered && q.compare ? 'has-compare !pb-9' : ''}` : 'min-h-[60px] items-center gap-3 px-4 py-3 text-left text-[1.05rem]'}
                 ${state === 'correct' ? 'border-good bg-good/10' : state === 'wrong' ? 'border-bad bg-bad/10' : state === 'idle' ? 'border-line bg-surface opacity-60' : 'border-line bg-surface hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-card'}
                 ${gone ? 'pointer-events-none opacity-25' : ''}`}
             >
               <span className={`kbd hidden sm:inline ${tiles ? 'absolute left-2.5 top-2.5' : ''}`}>{i + 1}</span>
               {flagStyle
                 ? <Flag code={o.flag} className="h-20 w-28 rounded-md shadow-card" alt={answered ? o.label : tx.t('quiz.flagOption', { n: i + 1 })} />
+                : colorStyle
+                  ? <span className="h-10 w-10 rounded-full border border-black/20 shadow-card sm:h-12 sm:w-12" style={{ background: o.color }} aria-hidden />
                 : countryTiles
                   ? <Flag code={o.flag} className="h-12 w-16 rounded-md object-cover shadow-card ring-1 ring-black/10" />
                   : q.optionStyle === 'country' && answered && o.flag ? <Flag code={o.flag} className="h-4 w-6" /> : null}
@@ -169,7 +175,7 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
     let picked: string | undefined;
     if (q.answerCountry) {
       const m = bestMatch(text, atlas.playable, countrySpell);
-      ok = m?.item.id === q.answerCountry;
+      ok = !!m && (m.item.id === q.answerCountry || !!q.alsoRight?.includes(m.item.id));
       picked = m?.item.id;
       if (m && q.prompt.type === 'map') countries = { guesses: [m.item.id], target: q.answerCountry };
     } else ok = isAccepted(text, q.accepted);
@@ -181,7 +187,7 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
       <PromptView prompt={q.prompt} onSkip={onSkip} />
       <div className="mx-auto max-w-md space-y-2">
         {q.suggestFrom === 'countries' ? (
-          <CountryInput onPick={(c, raw) => submitText(raw.length > 2 && bestMatch(raw, atlas.playable, countrySpell)?.item.id === c.id ? raw : c.name.nl)} autoFocus disabled={answered} placeholder={t('quiz.typeAnswer')} />
+          <CountryInput onPick={(c, raw) => submitText(raw.length > 2 && bestMatch(raw, atlas.playable, countrySpell)?.item.id === c.id ? raw : c.name.nl)} autoFocus disabled={answered} placeholder={t('quiz.typeAnswer')} hideFlags={q.prompt.type === 'flag'} />
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); submitText(val); }} className="flex gap-2">
             <input className="input" autoFocus value={val} onChange={(e) => setVal(e.target.value)} disabled={answered} placeholder={t('quiz.typeAnswer')} aria-label={t('quiz.typeAnswer')} autoComplete="off" spellCheck={false} />
@@ -570,7 +576,7 @@ export function MatchQuestion({ q, onAnswer, answered }: QProps<MatchQ>) {
       setLeft(null);
       if (m.length === q.pairs.length) {
         const score = Math.max(0, Math.round((q.pairs.length / (q.pairs.length + mistakes * 0.6)) * 100) / 100);
-        onAnswer({ score, correct: mistakes === 0, hints: 0, given: tx.t('quiz.mistakesN', { n: mistakes }), expected: q.pairs.map((p) => `${p.left} – ${p.right}`).join(', '), points: q.pairs.length - mistakes, itemScores: Object.fromEntries(q.pairs.map((p) => [`cap:${p.id}`, mistakes === 0 ? 1 : 0.6])) });
+        onAnswer({ score, correct: mistakes === 0, hints: 0, given: tx.t('quiz.mistakesN', { n: mistakes }), expected: q.pairs.some((p) => p.flag) ? '' : q.pairs.map((p) => `${p.left} – ${p.right}`).join(', '), points: q.pairs.length - mistakes, itemScores: Object.fromEntries(q.pairs.map((p) => [`${q.skill}:${p.id}`, mistakes === 0 ? 1 : 0.6])) });
       }
     } else {
       setMistakes((n) => n + 1);
@@ -582,18 +588,18 @@ export function MatchQuestion({ q, onAnswer, answered }: QProps<MatchQ>) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-5">
       <div className="space-y-2">
-        {q.pairs.map((p) => {
+        {q.pairs.map((p, i) => {
           const done = matched.includes(p.id);
-          return <button key={p.id} type="button" disabled={done || answered} onClick={() => setLeft(p.id)} className={`w-full rounded-xl border-2 px-3 py-3 text-left text-sm font-semibold transition ${done ? 'border-good/50 bg-good/10 text-good' : left === p.id ? 'border-accent bg-accent/10' : 'border-line bg-surface hover:border-accent/50'}`}>{p.left}</button>;
+          return <button key={p.id} type="button" disabled={done || answered} onClick={() => setLeft(p.id)} className={`w-full rounded-xl border-2 px-3 py-3 text-left text-sm font-semibold transition ${done ? 'border-good/50 bg-good/10 text-good' : left === p.id ? 'border-accent bg-accent/10' : 'border-line bg-surface hover:border-accent/50'} ${p.flag ? 'match-flag-tile grid !min-h-[60px] place-items-center !py-1.5' : ''}`} aria-pressed={left === p.id}>{p.flag ? <Flag code={p.flag} className="h-11 w-16" alt={done ? p.left : tx.t('quiz.flagOption', { n: i + 1 })} /> : p.left}</button>;
         })}
       </div>
       <div className="space-y-2">
         {right.map((id) => {
           const done = matched.includes(id);
-          return <motion.button key={id} type="button" disabled={done || answered} onClick={() => pickRight(id)} animate={flash === id ? { x: [0, -5, 5, 0] } : {}} className={`w-full rounded-xl border-2 px-3 py-3 text-left text-sm font-semibold transition ${done ? 'border-good/50 bg-good/10 text-good' : flash === id ? 'border-bad bg-bad/10' : 'border-line bg-surface hover:border-accent/50'} ${!left && !done ? 'opacity-70' : ''}`}>{byId.get(id)!.right}</motion.button>;
+          return <motion.button key={id} type="button" disabled={done || answered} onClick={() => pickRight(id)} animate={flash === id ? { x: [0, -5, 5, 0] } : {}} className={`w-full rounded-xl border-2 px-3 py-3 text-left text-sm font-semibold transition ${done ? 'border-good/50 bg-good/10 text-good' : flash === id ? 'border-bad bg-bad/10' : 'border-line bg-surface hover:border-accent/50'} ${!left && !done ? 'opacity-70' : ''} ${byId.get(id)!.flag ? '!min-h-[60px]' : ''}`}>{byId.get(id)!.right}</motion.button>;
         })}
       </div>
-      <p className="col-span-2 text-center text-xs text-muted">{tx.t('quiz.matchHelp')}</p>
+      <p className="col-span-2 text-center text-xs text-muted">{tx.t(q.skill === 'flag' ? 'quiz.matchHelpFlags' : 'quiz.matchHelp')}</p>
     </div>
   );
 }

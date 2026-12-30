@@ -2,7 +2,7 @@ import { MAX_SHARED_GHOSTS, decodeTrail, ghostKey, trailCorrect, trailTime } fro
 import { leagueState, mondayOf } from './league';
 import { addDays, dayKey } from '@/lib/random';
 import { liveStreak, type DailyResult, type ProgressData, type QuizRecord } from '@/state/progress';
-import { isClassicLevel, type LevelResult } from './levels';
+import { isPackedLevel, type LevelResult } from './levels';
 import { allShareKey, decodeAllRun } from './allRun';
 import type { AtlasData } from '@/data/types';
 import { computeStats, lastDays } from '@/lib/stats';
@@ -153,10 +153,10 @@ export function socialLevels(p: ProgressData): SocialLevels {
   const times: Record<string, number> = {};
   const played = Object.entries(p.levels ?? {}).filter(([, r]) => r.plays > 0);
   // The document holds at most 250 entries (firestore.rules), fewer than there are levels: levels added after the first
-  // ten of a quiz share one entry. Older app versions skip it.
+  // ten of a quiz, and those of newer quizzes, share one entry. Older app versions skip it.
   const packed: string[] = [];
   for (const [id, r] of played) {
-    if (!isClassicLevel(id)) { packed.push(packLevel(id, Math.round(r.best * 100), levelMs(r))); continue; }
+    if (isPackedLevel(id)) { packed.push(packLevel(id, Math.round(r.best * 100), levelMs(r))); continue; }
     levels[id] = Math.round(r.best * 100);
     const ms = levelMs(r);
     if (ms) times[id] = ms;

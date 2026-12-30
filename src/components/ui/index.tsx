@@ -173,10 +173,12 @@ export function Toaster() {
 }
 
 // ------------------------------------------------------------------------------- country picker
-export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, clearOnPick = true, disabled, ariaLabel, dropUp = false }: {
+export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, clearOnPick = true, disabled, ariaLabel, dropUp = false, hideFlags = false }: {
   onPick: (c: Country, raw: string) => void; placeholder?: string; exclude?: Set<string>; autoFocus?: boolean; pool?: Country[]; clearOnPick?: boolean; disabled?: boolean; ariaLabel?: string;
   /** Open the suggestions above the field (for a field at the bottom of the screen, above the keyboard). */
   dropUp?: boolean;
+  /** Leave the flags out of the suggestions, when the flag is what is being asked. */
+  hideFlags?: boolean;
 }) {
   const atlas = useAtlas();
   const { name, t } = useT();
@@ -240,7 +242,7 @@ export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, cl
           {list.map((c, i) => (
             <li key={c.id} role="option" aria-selected={i === active}>
               <button type="button" className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${i === active ? 'bg-raised' : ''}`} onMouseDown={(e) => { e.preventDefault(); submit(c); }}>
-                <Flag code={c.cca2} className="h-3.5 w-5" />
+                {!hideFlags && <Flag code={c.cca2} className="h-3.5 w-5" />}
                 <span className="font-medium">{name(c)}</span>
               </button>
             </li>
