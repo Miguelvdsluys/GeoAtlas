@@ -3,6 +3,7 @@ import { clockQuiz } from '@/lib/clock';
 import { sameFlags } from '@/lib/flagGames';
 import { levelConfig, levelsFor, LEVEL_MODES } from '@/lib/levels';
 import { MATCH_MODES, makeMatchQuestions } from '@/lib/multiplayer';
+import { MAX_PARTY, PARTY_MODES, PER_TURN, partyGame } from '@/lib/party';
 import { dailyConfig } from '@/lib/quiz/daily';
 import { levelPrior, levelQuestions, nextQuestion, type GenContext } from '@/lib/quiz/engine';
 import { questionSubjects } from '@/lib/quiz/repeats';
@@ -69,10 +70,22 @@ describe('a quiz never brings the same country or answer twice', () => {
     }
   });
   it('live matches and the party mode, whatever the kind of question', () => {
-    for (const mode of MATCH_MODES) for (const n of [15, mode === 'landlocked' ? 38 : 106]) for (let s = 0; s < 10; s++) {
+    for (const mode of MATCH_MODES) for (const n of [15, 106]) for (let s = 0; s < 10; s++) {
       const qs = makeMatchQuestions(atlas.playable, mode, n, `s${s}`);
       expect(twice(qs.map((q) => q.country || String(q.correct))), `${mode} ${n}`).toEqual([]);
       for (const q of qs) expect(twice(q.options.map((o) => o.nl)), q.prompt.nl).toEqual([]);
+    }
+  });
+  it('the biggest party: every kind has enough questions for six players and three turns', () => {
+    for (const mode of PARTY_MODES) for (let s = 0; s < 5; s++) {
+      const game = partyGame(atlas, tx, mode, MAX_PARTY, 3, `s${s}`);
+      expect(game.flat().map((qs) => qs.length), mode).toEqual(Array(MAX_PARTY * 3).fill(PER_TURN));
+      for (const q of game.flat(2)) if (q.kind === 'landlocked') {
+        const right = atlas.byId.get(q.country)!, wrong = q.options.filter((_, i) => i !== q.correct).map((o) => atlas.playable.find((c) => c.name.nl === o.nl)!);
+        expect(wrong.every((c) => c.landlocked !== right.landlocked)).toBe(true);
+        expect(q.prompt.nl.includes('wél')).toBe(!right.landlocked);
+      }
+      if (mode !== 'mixed' && mode !== 'estimate') expect(twice(game.flat(2).map((q) => ('country' in q ? q.country : q.id))), mode).toEqual([]);
     }
   });
   it('the world clock quiz', () => {
