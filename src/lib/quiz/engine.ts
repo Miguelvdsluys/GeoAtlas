@@ -11,7 +11,7 @@ import { isFlagMode } from '@/lib/flagRecent';
 import { dealFlags, flagFits, flagsPerQuestion, isDealtMode, matchPairs } from './flagPlan';
 import { FILL_SHADES, flagFills, sameFlags, wrongFills } from '@/lib/flagGames';
 import { isClassicLevel, levelConfig, levelsByStep, levelsFor, type LevelDef } from '@/lib/levels';
-import { PINS, dagprikQuestion, hasDagprik } from '@/lib/dagprik';
+import { PINS, dagprikPlaces, dagprikQuestion, hasDagprik } from '@/lib/dagprik';
 import { HOP_LEVELS, hopDistances, hopGraphOf, hopRoute } from '@/lib/hop';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
 import { ESTIMATE_RECORDS, ESTIMATE_YEARS, type EstimateFact } from '@/data/estimates';
@@ -24,6 +24,7 @@ import { CULTURE, type CultureCat } from '@/data/culture';
 import { SKYLINES, type SkylineCity } from '@/data/skylines';
 import { hasPhoto } from '@/lib/photos';
 import { cityQuestion } from './cities';
+import { countHad, forgetHad, markHad, questionSubjects, repeats } from './repeats';
 import { fameRange, spotPhoto, spotsOf } from '@/lib/photoPin';
 import { FAMOUS_FEATURES, featureKindLabel, featurePhrase, goodFeatureName } from './features';
 
@@ -39,6 +40,8 @@ export interface GenContext {
   index: number;
   /** Subjects already asked in earlier levels of the same ladder: avoided while fresh ones remain. */
   prior?: Set<string>;
+  /** The first draw repeated a country: only take facts and photos of countries this quiz did not have, if there are any. */
+  again?: boolean;
   /** A photo could not be loaded: no more photo questions in this run (daily challenge). */
   noPhotos?: boolean;
 }
@@ -130,6 +133,10 @@ function fullPool(atlas: AtlasData, cfg: QuizConfig, items: Record<string, ItemS
 export const optionCount = (cfg: QuizConfig) => ({ beginner: 4, medium: 4, advanced: 6, expert: 6, adaptive: 4 }[cfg.difficulty]);
 export const useTyping = (cfg: QuizConfig) => cfg.input === 'type';
 
+/** Free play in a region that is smaller than the number of questions. Not when the countries were hand-picked to practise. */
+const endsWhenDone = (cfg: QuizConfig) => cfg.mode !== 'hop' && ['normal', 'untimed', 'practice', 'record'].includes(cfg.gameMode)
+  && !cfg.level && !cfg.daily && !cfg.journey && !cfg.event && !cfg.boss && !cfg.conquest && !cfg.focusIds?.length && cfg.region !== 'custom' && cfg.region !== 'weak';
+
 /** Choose a subject country, avoiding repeats; adaptive mode prefers weak/due items for that skill. */
 function chooseCountry(ctx: GenContext, pool: Country[], skill: string, filter?: (c: Country) => boolean): Country | null {
   let cands = pool.filter((c) => (!filter || filter(c)) && !ctx.used.has(`${skill}:${c.id}`));
@@ -139,6 +146,8 @@ function chooseCountry(ctx: GenContext, pool: Country[], skill: string, filter?:
     cands = pool.filter((c) => (!filter || filter(c)) && !ctx.used.has(`${skill}:${c.id}`));
   }
   if (!cands.length) {
+    // every country had its turn: a round with a fixed number of questions stops here instead of starting over
+    if (endsWhenDone(ctx.cfg) && pool.some((c) => !filter || filter(c))) return null;
     // allow repeats once exhausted (marathon / survival)
     for (const k of [...ctx.used]) if (k.startsWith(`${skill}:`)) ctx.used.delete(k);
     cands = pool.filter((c) => !filter || filter(c));
@@ -151,8 +160,11 @@ function chooseCountry(ctx: GenContext, pool: Country[], skill: string, filter?:
   return c;
 }
 
-/** Distractor countries: similar ones (same continent / neighbours) at higher difficulty. */
-export function distractors(ctx: GenContext, correct: Country, n: number, filter?: (c: Country) => boolean, labelOf?: (c: Country) => string): Country[] {
+/**
+ * Distractor countries: similar ones (same continent / neighbours) at higher difficulty. Countries this quiz already
+ * showed come last, so the same names don't keep returning as answers.
+ */
+export function distractors(ctx: GenContext, correct: Country, n: number, filter?: (c: Country) => boolean, labelOf?: (c: Country) => string, clashes?: (c: Country, shown: Country[]) => boolean): Country[] {
   const { atlas, cfg, rng } = ctx;
   const base = atlas.playable.filter((c) => c.id !== correct.id && (!filter || filter(c)));
   const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
@@ -161,18 +173,28 @@ export function distractors(ctx: GenContext, correct: Country, n: number, filter
   let pool: Country[];
   if (hard) pool = [...shuffle(neighbors, rng), ...shuffle(sameCont.filter((c) => c.subregion === correct.subregion), rng), ...shuffle(sameCont, rng)];
   else pool = shuffle(sameCont.length >= n ? sameCont : base, rng);
-  if (cfg.difficulty === 'beginner') pool = pool.sort((a, b) => fame(b) - fame(a)).slice(0, Math.max(n * 3, 8));
+  let more: Country[] = [];
+  if (cfg.difficulty === 'beginner') {
+    const known = pool.sort((a, b) => fame(b) - fame(a)), first = Math.max(n * 3, 8);
+    pool = known.slice(0, first);
+    more = known.slice(first, first * 2);
+  }
   const out: Country[] = [];
   // never show two options with the same text (e.g. Mont Nimba is the highest point of both Guinea and Ivory Coast)
   const labels = new Set(labelOf ? [labelOf(correct).toLowerCase()] : []);
-  for (const c of [...shuffle(pool, rng), ...shuffle(base, rng)]) {
+  const shown = (c: Country) => countHad(ctx.used, `option:${c.id}`);
+  const near = [...shuffle(pool, rng), ...more].map((c) => ({ c, n: shown(c) })).sort((a, b) => a.n - b.n).map((x) => x.c);
+  for (const c of [...near, ...shuffle(base, rng)]) {
     if (out.length >= n) break;
-    if (out.includes(c)) continue;
+    if (out.includes(c) || clashes?.(c, [correct, ...out])) continue;
     if (labelOf) { const l = labelOf(c).toLowerCase(); if (labels.has(l)) continue; labels.add(l); }
     out.push(c);
   }
+  for (const c of [correct, ...out]) markHad(ctx.used, `option:${c.id}`);
   return out;
 }
+/** Two flags you can't tell apart (Chad and Romania) never stand next to each other. */
+const flagClash = (c: Country, shown: Country[]) => sameFlags(c.id).some((id) => shown.some((x) => x.id === id));
 
 const countryOption = (tx: T, c: Country): Option => ({ id: c.id, label: tx.name(c), flag: c.cca2 });
 const countrySpellings = (c: Country) => [c.name.nl, c.name.en, c.official.nl, c.official.en, ...c.alt];
@@ -183,7 +205,7 @@ function choiceOrType(ctx: GenContext, base: Omit<ChoiceQ, 'kind' | 'options' | 
   if (useTyping(ctx.cfg)) {
     return { ...base, kind: 'type', answerCountry: correct.id, accepted: countrySpellings(correct), display: tx.name(correct), suggestFrom: 'countries' };
   }
-  const ds = distractors(ctx, correct, optionCount(ctx.cfg) - 1, opts?.filter);
+  const ds = distractors(ctx, correct, optionCount(ctx.cfg) - 1, opts?.filter, undefined, base.prompt.type === 'flag' ? flagClash : undefined);
   return { ...base, kind: 'choice', options: shuffle([correct, ...ds], ctx.rng).map((c) => countryOption(tx, c)), answer: correct.id, optionStyle: 'country' };
 }
 
@@ -220,7 +242,9 @@ const capitals: Gen = (ctx, pool) => {
   const variant = cfg.variant === 'mixed' || cfg.variant === 'default' ? pick(['capital-of', 'country-of', 'click'], rng) : cfg.variant;
   const withCap = (c: Country) => c.capitals.length > 0;
   if (variant === 'match') {
-    const cs = sample(pool.filter(withCap), Math.min(5, pool.length), rng);
+    const all = pool.filter(withCap), fresh = all.filter((c) => !ctx.used.has(`cap:${c.id}`));
+    if (fresh.length < 3 && all.length >= 3 && endsWhenDone(cfg)) return null;
+    const cs = sample(fresh.length < 3 ? all : fresh, 5, rng);
     cs.forEach((c) => ctx.used.add(`cap:${c.id}`));
     const q: MatchQ = {
       id: nid('match'), kind: 'match', skill: 'cap', items: cs.map((c) => itemKey('cap', c.id)), title: tx.t('q.capMatch'),
@@ -273,7 +297,7 @@ const flags: Gen = (ctx, pool) => {
   const colors = c.flagColors.map((k) => tx.t(`color.${k}` as never)).join(', ');
   const explain = tx.t('q.explain.flag', { country: tx.name(c), colors });
   if (variant === 'country-to-flag') {
-    const ds = distractors(ctx, c, optionCount(cfg) - 1);
+    const ds = distractors(ctx, c, optionCount(cfg) - 1, undefined, undefined, flagClash);
     const q: ChoiceQ = {
       id: nid('flagr'), kind: 'choice', skill: 'flag', items: [itemKey('flag', c.id)], prompt: { type: 'text' }, title: tx.t('q.whichFlag', { country: tx.name(c) }),
       options: shuffle([c, ...ds], rng).map((x) => ({ id: x.id, label: tx.name(x), flag: x.cca2 })), answer: c.id, optionStyle: 'flag', explain,
@@ -336,7 +360,8 @@ const flagMatch: Gen = (ctx, pool) => {
     if (!c) break;
     cs.push(c);
   }
-  if (cs.length < 2) return null;
+  // not enough flags left for a full row: the round ends
+  if (cs.length < Math.min(n, pool.length) || cs.length < 2) return null;
   return {
     id: nid('flagmatch'), kind: 'match', skill: 'flag', items: cs.map((c) => itemKey('flag', c.id)), title: tx.t('q.flagMatch'),
     pairs: cs.map((c) => ({ id: c.id, left: tx.name(c), right: tx.name(c), flag: c.cca2 })),
@@ -348,7 +373,10 @@ const flagColor: Gen = (ctx, pool) => {
   const { tx, cfg, rng } = ctx;
   const c = chooseCountry(ctx, pool, 'flag', (x) => flagFits('flag-color', x, cfg.difficulty));
   if (!c) return null;
-  const right = pick(flagFills(c.id), rng);
+  // the colour this quiz asked least, so the answer is not white or red all the time
+  const fills = flagFills(c.id), least = Math.min(...fills.map((f) => countHad(ctx.used, `color:${f.name}`)));
+  const right = pick(fills.filter((f) => countHad(ctx.used, `color:${f.name}`) === least), rng);
+  markHad(ctx.used, `color:${right.name}`);
   const label = (name: string) => { const s = tx.t(`color.${name}` as never); return s[0].toUpperCase() + s.slice(1); };
   const wrong = sample(wrongFills(right), optionCount(cfg) - 1, rng);
   return {
@@ -532,11 +560,12 @@ const landscape: Gen = (ctx, pool) => {
   const ids = new Set(pool.map((c) => c.id));
   // the original levels take photos from the whole world, newer ones keep to their best-known countries
   const wide = ctx.cfg.region === 'world' && !(ctx.cfg.level && !isClassicLevel(ctx.cfg.level));
-  const lms = atlas.playable.flatMap((c) => c.landmarks.map((l) => ({ c, l }))).filter(({ c, l }) => (wide || ids.has(c.id)) && !ctx.used.has(`lm:${l.wiki}`) && hasPhoto(l.wiki));
+  const lms = newCountries(ctx, atlas.playable.flatMap((c) => c.landmarks.map((l) => ({ c, l }))).filter(({ c, l }) => (wide || ids.has(c.id)) && !ctx.used.has(`lm:${l.wiki}`) && hasPhoto(l.wiki)), ({ c }) => c.id);
   if (!lms.length) return null;
   const { c, l } = pick(lms, rng);
   ctx.used.add(`lm:${l.wiki}`);
-  const ds = distractors(ctx, c, optionCount(ctx.cfg) - 1);
+  // a waterfall or mountain on the border belongs to both countries
+  const ds = distractors(ctx, c, optionCount(ctx.cfg) - 1, undefined, undefined, (x) => { const g = atlas.shapeById.get(x.id)?.geometry; return c.borders.includes(x.id) && !!g && distanceToGeometry([l.lng, l.lat], g) < 25; });
   const q: ChoiceQ = {
     id: nid('land'), kind: 'choice', skill: 'phys', items: [`phys:lm:${l.wiki}`, itemKey('fact', c.id)], prompt: { type: 'image', wiki: l.wiki },
     title: tx.t('q.landscape'), options: shuffle([c, ...ds], rng).map((x) => countryOption(tx, x)), answer: c.id, optionStyle: 'country',
@@ -847,6 +876,11 @@ const BLITZ_MIX: QuizModeId[] = ['flags', 'capitals', 'name-country', 'silhouett
 
 // ------------------------------------------------------------------------------------- culture & skylines
 interface Entry { id: string; c: string; fame: number }
+/** On a second draw: the entries about countries this quiz did not have yet, or all of them when there are none. */
+export function newCountries<E>(ctx: GenContext, list: E[], country: (e: E) => string): E[] {
+  const fresh = ctx.again ? list.filter((e) => !countHad(ctx.used, country(e))) : [];
+  return fresh.length ? fresh : list;
+}
 /**
  * A clue about a country in the quiz's pool (or, when that runs dry, in the same continents): easy ones first on
  * low difficulty, never the same clue twice and preferably a country that was not asked yet.
@@ -856,7 +890,11 @@ function pickEntry<E extends Entry>(ctx: GenContext, pool: Country[], list: read
   const maxFame = cfg.difficulty === 'beginner' ? 1 : cfg.difficulty === 'medium' ? 2 : 3;
   const ids = new Set(pool.map((c) => c.id));
   const conts = new Set(pool.map((c) => c.continent));
-  const known = list.filter((e) => atlas.byId.has(e.c));
+  const all = list.filter((e) => atlas.byId.has(e.c) && !ctx.used.has(`${prefix}:${e.id}`));
+  // rather a clue that is one step less well-known than the same country again
+  const near = all.filter((e) => conts.has(atlas.byId.get(e.c)!.continent) && e.fame <= maxFame + 1);
+  const other = newCountries(ctx, near, (e) => e.c);
+  const known = other.length < near.length ? other : all;
   const inConts = (e: E) => conts.has(atlas.byId.get(e.c)!.continent);
   const tiers = [
     known.filter((e) => ids.has(e.c) && e.fame <= maxFame),
@@ -1127,6 +1165,47 @@ export function nextQuestion(ctx: GenContext): Question | null {
   const pool = quizPool(ctx.atlas, ctx.cfg, ctx.items, ctx.mistakes);
   if (!pool.length) return null;
   if (ctx.cfg.conquest) return landQuestion(ctx);
+  // here the player asked for these very subjects again
+  if (ctx.cfg.gameMode === 'review' || ctx.cfg.gameMode === 'mistakes') return drawQuestion(ctx, pool);
+
+  // Every generator only remembers its own subjects, so a mixed quiz, a ranking or a comparison could bring back a
+  // country (or an answer) that this quiz already had. Draw again then, first from the countries that had no turn yet
+  // and next from a somewhat wider circle; what repeats least is kept when it can't be avoided.
+  const later = ctx.cfg.daily && hasDagprik(ctx.cfg.daily) ? dagprikPlaces(ctx.cfg.daily).map((p) => p.c) : [];
+  let best: { q: Question; cost: number; used: Set<string>; prior?: Set<string> } | null = null;
+  for (let attempt = 0; attempt < REDRAWS && best?.cost !== 0; attempt++) {
+    const used = new Set(ctx.used), prior = ctx.prior && new Set(ctx.prior);
+    const from = attempt === 0 || attempt >= REDRAWS - 4 || isDealtMode(ctx.cfg.mode) ? pool : unasked(ctx, attempt < 7 ? pool : widerPool(ctx, pool));
+    const q = drawQuestion({ ...ctx, used, prior, again: attempt > 0 }, from);
+    if (!q) continue;
+    const cost = repeats(ctx.used, q, ctx.atlas, later);
+    if (!best || cost < best.cost) best = { q, cost, used, prior };
+  }
+  if (!best) return null;
+  refill(ctx.used, best.used);
+  if (ctx.prior && best.prior) refill(ctx.prior, best.prior);
+  for (const s of questionSubjects(best.q, ctx.atlas)) markHad(ctx.used, s);
+  return best.q;
+}
+/** How often a question that repeats something is drawn again. */
+const REDRAWS = 16;
+function refill(set: Set<string>, from: Set<string>): void { set.clear(); for (const k of from) set.add(k); }
+/** The countries this quiz asked about least: at least eight, so there is something to compare or match. */
+function unasked(ctx: GenContext, pool: Country[]): Country[] {
+  const list = pool.map((c) => ({ c, n: countHad(ctx.used, c.id) })).sort((a, b) => a.n - b.n);
+  const most = list[Math.min(8, list.length) - 1]?.n ?? 0;
+  return list.filter((x) => x.n <= most).map((x) => x.c);
+}
+/** The pool plus the twelve countries of the region that come next in fame. */
+function widerPool(ctx: GenContext, pool: Country[]): Country[] {
+  const { cfg, atlas } = ctx;
+  if (cfg.region === 'custom' || cfg.region === 'weak' || cfg.focusIds?.length) return pool;
+  const skip = new Set([...pool.map((c) => c.id), ...(cfg.avoid ?? [])]);
+  return [...pool, ...regionPool(atlas, cfg).filter((c) => !skip.has(c.id)).sort((a, b) => fame(b) - fame(a)).slice(0, 12)];
+}
+
+/** One question of the quiz's kind about the countries in `pool`. */
+function drawQuestion(ctx: GenContext, pool: Country[]): Question | null {
   let mode = ctx.cfg.mode;
   let cfg = ctx.cfg;
   // Repeating mistakes or due items asks the very same subject again (the capital of Peru, not something else about
@@ -1197,7 +1276,7 @@ export function priorLevelSubjects(base: GenContext, earlier: QuizConfig[]): Set
   for (const cfg of earlier) {
     const ctx: GenContext = { ...base, cfg, rng: seeded(cfg.seed ?? ''), used: new Set(prior), prior: new Set(prior), index: 0 };
     levelQuestions(ctx, cfg.count, seeded('order'));
-    ctx.used.forEach((k) => prior.add(k));
+    forgetHad(ctx.used).forEach((k) => prior.add(k));
   }
   return prior;
 }
@@ -1248,7 +1327,7 @@ function playedLevel(base: GenContext, def: LevelDef): PlayedLevel {
     const left = new Set(prior);
     const ctx: GenContext = { ...base, cfg, rng: seeded(cfg.seed ?? ''), used: new Set(prior), prior: left, index: 0 };
     levelQuestions(ctx, cfg.count, seeded('order'));
-    return { prior, own: new Set([...ctx.used].filter((k) => !left.has(k))), released: left.size < prior.size };
+    return { prior, own: new Set(forgetHad(ctx.used).filter((k) => !left.has(k))), released: left.size < prior.size };
   };
   const classic = (d: LevelDef): PlayedLevel => {
     let p = done.get(d.id);

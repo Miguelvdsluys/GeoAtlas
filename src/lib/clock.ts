@@ -75,7 +75,8 @@ export function clockQuiz(atlas: AtlasData, rng: RNG, date = new Date(), n = 10)
     }
     // four capitals with clearly different local times
     for (let tries = 0; ; tries++) {
-      const places = sample(pool, 4, rng);
+      const free = pool.filter((p) => !used.has(p.c.id));
+      const places = sample(free.length >= 4 ? free : pool, 4, rng);
       const t = places.map((p) => { const l = localMinutes(p.zone, date)!; return l.day * 1440 + l.min; });
       const sorted = [...t].sort((a, b) => b - a);
       if (sorted[0] - sorted[1] >= 60 || tries > 30) {
