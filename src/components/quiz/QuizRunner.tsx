@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Timer, Flame, X, ArrowRight, Check, Trophy, RotateCcw, Target, Zap, ChevronLeft, AlertTriangle, Swords, Share2, MapPin } from 'lucide-react';
 import { resultText, shareText } from '@/lib/share';
 import { resultGrade, runAccuracy } from '@/lib/quiz/grade';
-import { PINS, dagprikLine, dagprikPoints, pinPoints } from '@/lib/dagprik';
+import { PINS, dagprikPoints, dagprikShare, pinPoints, sum } from '@/lib/dagprik';
 import { hotColdCounters } from '@/lib/quiz/hotcold';
 import { isFlagMode, recentFlags, rememberFlags } from '@/lib/flagRecent';
 import { flagGameCounters } from '@/lib/flagGames';
@@ -29,7 +29,7 @@ import { BackButton, AnimatedNumber, Confetti, Modal, ProgressBar, Ring, Spinner
 import { levelById, levelConfig, levelScore, levelsFor, starsFor } from '@/lib/levels';
 import { GuessMap } from './GuessMap';
 import { LevelOutcomePanel, type LevelOutcome } from './LevelOutcome';
-import { FriendsDaily } from '@/components/FriendsBoard';
+import { FriendsDagprik, FriendsDaily } from '@/components/FriendsBoard';
 import { BOSS_LIVES, PHASE_DIFFICULTY, bossById, bossDamage, bossDefeated, bossHeartsKey, bossPhase, bossWinXp, bossWinsKey } from '@/lib/bosses';
 import { BossHud, BossOutcome, type BossResult } from './Boss';
 import { photoUrl } from './WikiImage';
@@ -67,7 +67,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
   const tx = useT();
   const { t } = tx;
   const reduced = useReducedMotion();
-  const needsPhys = !!MODE_META[cfg.mode as keyof typeof MODE_META]?.physical || !!cfg.daily;
+  const needsPhys = (!cfg.dagprik && !!MODE_META[cfg.mode as keyof typeof MODE_META]?.physical) || !!cfg.daily;
   const { phys, error: physError } = usePhysical();
   const physGeoms = useMemo(() => {
     if (!phys) return null;
@@ -203,18 +203,19 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
       if (won) { st.bumpCounter(bossWinsKey(boss.id)); st.setRecord(bossHeartsKey(boss.id), lives); }
       bossResult = { id: boss.id, won, first, hearts: lives, hp: bossHp, xp };
     }
-    const points = cfg.mode === 'pinpoint' || cfg.mode === 'photo-pin' ? list.reduce((a, d) => a + (d.r.points ?? 0), 0) : INFINITE.has(cfg.gameMode) ? correct : Math.round(accuracy * 1000);
+    const points = cfg.dagprik ? sum(pins) : cfg.mode === 'pinpoint' || cfg.mode === 'photo-pin' ? list.reduce((a, d) => a + (d.r.points ?? 0), 0) : INFINITE.has(cfg.gameMode) ? correct : Math.round(accuracy * 1000);
     let res = { newRecord: false, previous: null as number | null };
     let level: LevelOutcome | undefined;
     if (n > 0) {
       res = st.finishQuiz({
-        id: `${startTs}-${Math.random().toString(36).slice(2, 7)}`, mode: cfg.daily ? 'daily' : cfg.boss ? 'boss' : cfg.conquest ? 'conquest' : cfg.mode, region: cfg.region, difficulty: cfg.difficulty, gameMode: cfg.gameMode,
+        id: `${startTs}-${Math.random().toString(36).slice(2, 7)}`, mode: cfg.daily ? 'daily' : cfg.dagprik ? 'dagprik' : cfg.boss ? 'boss' : cfg.conquest ? 'conquest' : cfg.mode, region: cfg.region, difficulty: cfg.difficulty, gameMode: cfg.gameMode,
         ts: Date.now(), day: dayKey(), questions: n, correct, score: accuracy, points, xp: xpAnswers + bonus, durationMs: Date.now() - startTs,
         mistakes: list.filter((d) => !d.r.correct).slice(0, 15).map((d) => ({ key: d.q.items[0], prompt: d.q.title, given: d.r.given, expected: d.r.expected })), daily: !!cfg.daily,
       });
       st.addXp(xpAnswers + bonus);
       if (bestStreak > 0) st.setRecord('answers:streak', bestStreak);
-      if (cfg.daily) st.setDaily(cfg.daily, { score: accuracy, correct, total: n, xp: xpAnswers + bonus, ts: Date.now(), ms: Date.now() - startTs, ...(pins.length ? { pins } : {}) });
+      if (cfg.daily) st.setDaily(cfg.daily, { score: accuracy, correct, total: n, xp: xpAnswers + bonus, ts: Date.now(), ms: Date.now() - startTs });
+      if (cfg.dagprik) st.setDagprik(cfg.dagprik, { pins, ts: Date.now(), ms: Date.now() - startTs });
       if (cfg.level) {
         const prevStars = st.levels?.[cfg.level]?.stars ?? 0;
         // a level is passed with enough correct answers; the time is only kept as a statistic
@@ -479,13 +480,14 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
   const [challenging, setChallenging] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
   const share = async () => {
+    if (cfg.dagprik) { setShared(await shareText(dagprikShare(pins, t('dagprik.title'), cfg.dagprik))); return; }
     const title = `${cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}${cfg.daily ? `${t('nav.daily')} ${cfg.daily}` : cfg.conquest ? t('conquest.title') : t(`mode.${cfg.mode}.name` as never)}${cfg.level ? ` · ${t('levels.level', { n: levelDef?.n ?? '' })}` : ''}`;
     const stars = summary.level ? '⭐'.repeat(summary.level.stars) || undefined : undefined;
-    setShared(await shareText(resultText({ title, scores: done.filter((d) => !(d.q.kind === 'map-point' && d.q.dagprik)).map((d) => d.r.score), correct, total: n, accuracy: acc, extra: stars, footer: pins.length ? dagprikLine(pins, t('dagprik.title')) : undefined })));
+    setShared(await shareText(resultText({ title, scores: done.map((d) => d.r.score), correct, total: n, accuracy: acc, extra: stars })));
   };
   const grade = resultGrade(acc, correct, n);
-  // the daily challenge counts once a day; after a review round nothing is due any more
-  const canReplay = !!onRestart && !cfg.daily && cfg.gameMode !== 'review';
+  // the daily challenge and the Dagprik count once a day; after a review round nothing is due any more
+  const canReplay = !!onRestart && !cfg.daily && !cfg.dagprik && cfg.gameMode !== 'review';
   return (
     <div className="mx-auto max-w-4xl">
       <BackButton className="mb-1" />
@@ -497,7 +499,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
               <div><div className="font-display text-3xl font-semibold"><AnimatedNumber value={acc * 100} format={(v) => `${Math.round(v)}%`} /></div><div className="text-[10px] font-bold uppercase tracking-widest text-white/60">{t('quiz.accuracy')}</div></div>
             </Ring>
             <div className="flex-1 text-center sm:text-left">
-              <div className="label text-white/60">{cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}{cfg.daily ? t('nav.daily') : cfg.boss ? t(`boss.${cfg.boss}` as never) : cfg.conquest ? t('conquest.title') : t(`mode.${cfg.mode}.name` as never)}{cfg.level ? ` · ${t('levels.level', { n: levelDef?.n ?? '' })}` : ''}</div>
+              <div className="label text-white/60">{cfg.event ? `${t(`event.${cfg.event.split(':')[0]}` as never)} · ` : ''}{cfg.daily ? t('nav.daily') : cfg.dagprik ? t('dagprik.title') : cfg.boss ? t(`boss.${cfg.boss}` as never) : cfg.conquest ? t('conquest.title') : t(`mode.${cfg.mode}.name` as never)}{cfg.level ? ` · ${t('levels.level', { n: levelDef?.n ?? '' })}` : ''}</div>
               <h2 className="h-display mt-1 text-3xl">{t(`result.${grade}` as never)}</h2>
               {summary.newRecord && <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sand/20 px-3 py-1 text-sm font-bold text-sand"><Trophy className="h-4 w-4" />{t('quiz.newRecord')}</div>}
             </div>
@@ -529,6 +531,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
         <GuessMap results={done.map(d => d.r)} />
         {summary.boss && <BossOutcome result={summary.boss} onPlay={onRestart} />}
         {cfg.daily && <div className="border-b border-line p-5"><FriendsDaily day={cfg.daily} /></div>}
+        {cfg.dagprik && <div className="border-b border-line p-5"><FriendsDagprik day={cfg.dagprik} /></div>}
         {cfg.challenge && <div className="border-b border-line p-5"><Suspense fallback={null}><ChallengeResult id={cfg.challenge} /></Suspense></div>}
         {challengeable(cfg) && cfg.seed && n > 0 && (
           <div className="border-b border-line p-5">

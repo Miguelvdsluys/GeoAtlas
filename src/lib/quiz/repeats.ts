@@ -30,5 +30,5 @@ export function questionSubjects(q: Question, atlas: AtlasData): string[] {
   return [...out];
 }
 /** How much of this question the quiz already had (0: all new); the same country again is worse than the same year. `later`: countries that are still to come. */
-export const repeats = (used: Set<string>, q: Question, atlas: AtlasData, later: string[] = []): number =>
-  questionSubjects(q, atlas).reduce((n, s) => n + (countHad(used, s) + (later.includes(s) ? 1 : 0)) * (s.startsWith('=') ? 1 : 3), 0);
+export const repeats = (used: Set<string>, q: Question, atlas: AtlasData): number =>
+  questionSubjects(q, atlas).reduce((n, s) => n + countHad(used, s) * (s.startsWith('=') ? 1 : 3), 0);

@@ -34,6 +34,7 @@ const Puzzle = lazy(() => import('@/pages/Puzzle'));
 const Party = lazy(() => import('@/pages/Party'));
 const Detective = lazy(() => import('@/pages/Detective'));
 const Travels = lazy(() => import('@/pages/Travels'));
+const Dagprik = lazy(() => import('@/pages/Dagprik'));
 const Hop = lazy(() => import('@/pages/Hop'));
 const FlagDraw = lazy(() => import('@/pages/FlagDraw'));
 const Lines = lazy(() => import('@/pages/Lines'));
@@ -176,6 +177,7 @@ export default function App() {
               <Route path="/party" element={<Party />} />
               <Route path="/detective" element={<Detective />} />
               <Route path="/travels" element={<Travels />} />
+              <Route path="/dagprik" element={<Dagprik />} />
               <Route path="/hop" element={<Hop />} />
               <Route path="/flag-draw" element={<FlagDraw />} />
               <Route path="/lines" element={<Lines />} />

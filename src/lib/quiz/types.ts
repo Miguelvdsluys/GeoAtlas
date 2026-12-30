@@ -23,6 +23,7 @@ export interface QuizConfig {
   input: InputMode;
   seed?: string;
   daily?: string; // day key when this is a daily challenge
+  dagprik?: string; // day key when this is the Dagprik (lib/dagprik)
   journey?: string; // learning journey stage id
   level?: string; // level id, see lib/levels
   /** id of the friend challenge this quiz answers (lib/challenge) */
@@ -102,7 +103,7 @@ export interface MapPointQ extends Base {
   target: { lng: number; lat: number; featureId?: string; name: string };
   tolerance: number; // km counted as fully correct
   pointScore: boolean; // pinpoint-style distance scoring
-  /** Dagprik, the pin round of the daily challenge (lib/dagprik): which pin it is, what it is worth and the story */
+  /** Dagprik (lib/dagprik): which pin it is, what it is worth and the story */
   dagprik?: { n: number; max: number; clue: string; story: string; wiki?: string };
   /** "Waar is deze foto?" (lib/photoPin): the photo to place, the country it was taken in and a fact for afterwards */
   photo?: { file: string; page: string; country: string; fact: string };

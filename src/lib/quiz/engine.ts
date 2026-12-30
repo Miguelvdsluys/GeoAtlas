@@ -11,7 +11,7 @@ import { isFlagMode } from '@/lib/flagRecent';
 import { dealFlags, flagFits, flagsPerQuestion, isDealtMode, matchPairs } from './flagPlan';
 import { FILL_SHADES, flagFills, sameFlags, wrongFills } from '@/lib/flagGames';
 import { isClassicLevel, levelConfig, levelsByStep, levelsFor, type LevelDef } from '@/lib/levels';
-import { PINS, dagprikPlaces, dagprikQuestion, hasDagprik } from '@/lib/dagprik';
+import { PINS, dagprikQuestion } from '@/lib/dagprik';
 import { HOP_LEVELS, hopDistances, hopGraphOf, hopRoute } from '@/lib/hop';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
 import { ESTIMATE_RECORDS, ESTIMATE_YEARS, type EstimateFact } from '@/data/estimates';
@@ -1157,11 +1157,7 @@ export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
 
 /** Generate the next question for a quiz; returns null when nothing more can be produced. */
 export function nextQuestion(ctx: GenContext): Question | null {
-  // the daily challenge ends with the Dagprik: five pins, the same for everyone
-  if (ctx.cfg.daily && hasDagprik(ctx.cfg.daily)) {
-    const pin = ctx.index - dailyTheme(ctx.cfg.daily).modes.length;
-    if (pin >= 0) return pin < PINS ? dagprikQuestion(ctx.cfg.daily, pin, ctx.atlas, ctx.tx) : null;
-  }
+  if (ctx.cfg.dagprik) return ctx.index < PINS ? dagprikQuestion(ctx.cfg.dagprik, ctx.index, ctx.atlas, ctx.tx) : null;
   const pool = quizPool(ctx.atlas, ctx.cfg, ctx.items, ctx.mistakes);
   if (!pool.length) return null;
   if (ctx.cfg.conquest) return landQuestion(ctx);
@@ -1171,14 +1167,13 @@ export function nextQuestion(ctx: GenContext): Question | null {
   // Every generator only remembers its own subjects, so a mixed quiz, a ranking or a comparison could bring back a
   // country (or an answer) that this quiz already had. Draw again then, first from the countries that had no turn yet
   // and next from a somewhat wider circle; what repeats least is kept when it can't be avoided.
-  const later = ctx.cfg.daily && hasDagprik(ctx.cfg.daily) ? dagprikPlaces(ctx.cfg.daily).map((p) => p.c) : [];
   let best: { q: Question; cost: number; used: Set<string>; prior?: Set<string> } | null = null;
   for (let attempt = 0; attempt < REDRAWS && best?.cost !== 0; attempt++) {
     const used = new Set(ctx.used), prior = ctx.prior && new Set(ctx.prior);
     const from = attempt === 0 || attempt >= REDRAWS - 4 || isDealtMode(ctx.cfg.mode) ? pool : unasked(ctx, attempt < 7 ? pool : widerPool(ctx, pool));
     const q = drawQuestion({ ...ctx, used, prior, again: attempt > 0 }, from);
     if (!q) continue;
-    const cost = repeats(ctx.used, q, ctx.atlas, later);
+    const cost = repeats(ctx.used, q, ctx.atlas);
     if (!best || cost < best.cost) best = { q, cost, used, prior };
   }
   if (!best) return null;

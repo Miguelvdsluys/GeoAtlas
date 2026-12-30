@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { clockQuiz } from '@/lib/clock';
-import { dagprikPlaces } from '@/lib/dagprik';
 import { sameFlags } from '@/lib/flagGames';
 import { levelConfig, levelsFor, LEVEL_MODES } from '@/lib/levels';
 import { MATCH_MODES, makeMatchQuestions } from '@/lib/multiplayer';
@@ -62,11 +61,11 @@ describe('a quiz never brings the same country or answer twice', () => {
     expect(left.filter((x) => x.includes(' world '))).toEqual([]);
     expect(left.length).toBeLessThan(30);
   }, 60_000);
-  it('the daily challenge, also compared with the countries of its five pins', () => {
+  it('the daily challenge', () => {
     for (let i = 0; i < 200; i++) {
       const day = addDays('2027-01-03', i);
-      const qs = play(dailyConfig(day)).filter((q) => !(q.kind === 'map-point' && q.dagprik));
-      expect(countries(repeated(qs)).concat(dagprikPlaces(day).map((p) => p.c).filter((c) => qs.some((q) => questionSubjects(q, atlas).includes(c)))), day).toEqual([]);
+      const qs = play(dailyConfig(day));
+      expect(countries(repeated(qs)), day).toEqual([]);
     }
   });
   it('live matches and the party mode, whatever the kind of question', () => {

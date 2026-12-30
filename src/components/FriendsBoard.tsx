@@ -5,8 +5,9 @@ import { useAuth } from '@/state/auth';
 import { useProgress } from '@/state/progress';
 import { useSocialData } from '@/state/social';
 import { starsFor } from '@/lib/levels';
-import { dailyMs, levelMs } from '@/lib/social';
+import { dailyMs, friendDagprik, levelMs } from '@/lib/social';
 import { allRunKey, allShareKey, decodeAllRun } from '@/lib/allRun';
+import { DAGPRIK_MAX, dagprikRuns, sum } from '@/lib/dagprik';
 import type { Look } from '@/lib/cosmetics';
 import { Avatar } from '@/components/profile/Look';
 import { fmtDuration } from '@/components/quiz/LevelOutcome';
@@ -100,6 +101,21 @@ export function FriendsDaily({ day, title }: { day: string; title?: string }) {
     ...friends.map((f) => ({ uid: f.uid, name: f.profile?.name ?? '', me: false, look: f.look, score: f.daily?.[day] ?? (f.stats && f.stats.day === day && f.stats.dailyScore >= 0 ? f.stats.dailyScore : null), ms: validMs(f.dailyTimes?.[day]) })),
   ];
   return <Board title={title ?? t('friendsBoard.dailyTitle')} rows={rows} empty={t('friendsBoard.noFriends')} />;
+}
+
+/** The Dagprik of `day`: your points and those of your friends. */
+export function FriendsDagprik({ day }: { day: string }) {
+  const { t } = useT();
+  const mine = useProgress((s) => dagprikRuns(s)[day]);
+  const ms = useProgress((s) => s.dagprik?.[day]?.ms);
+  const myLook = useProgress((s) => s.look);
+  const { state, me, friends } = useFriendResults();
+  if (state !== 'ready') return <Hint state={state} />;
+  const rows: Row[] = [
+    { uid: me.uid, name: me.name, me: true, score: mine ? sum(mine) : null, ms: mine ? validMs(ms) : undefined, look: myLook },
+    ...friends.map((f) => { const r = friendDagprik(f.levels, day); return { uid: f.uid, name: f.profile?.name ?? '', me: false, look: f.look, score: r?.points ?? null, ms: validMs(r?.ms) }; }),
+  ];
+  return <Board title={t('dagprik.friends')} rows={rows} empty={t('friendsBoard.noFriends')} fmt={(n) => `${n}/${DAGPRIK_MAX}`} />;
 }
 
 /** How you and your friends did on one quiz level. */

@@ -36,6 +36,7 @@ const ENDLESS = new Set(['survival', 'marathon', 'time-attack']);
 export function resumeKey(cfg: QuizConfig): string | null {
   if (ENDLESS.has(cfg.gameMode) || cfg.mode === 'all-countries' || isMinuteMode(cfg.mode)) return null;
   if (cfg.daily) return `daily:${cfg.daily}`;
+  if (cfg.dagprik) return `dagprik:${cfg.dagprik}`;
   if (cfg.challenge) return `challenge:${cfg.challenge}`;
   if (cfg.level) return `level:${cfg.level}`;
   if (cfg.conquest) return `conquest:${cfg.conquest}`;
