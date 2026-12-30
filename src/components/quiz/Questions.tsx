@@ -71,7 +71,7 @@ export function PromptView({ prompt, onSkip, physMap }: { prompt: Prompt; onSkip
     case 'feature':
       return (
         <div className={`overflow-hidden rounded-2xl border border-line ${MAP_H}`}>
-          <WorldMap layer="plain" quiz highlightFeature={prompt.featureId} physicalOverlay={physMap} showLabels={false} markers={[{ lng: prompt.lng, lat: prompt.lat, kind: 'target' }]} />
+          <WorldMap layer="plain" quiz highlightFeature={prompt.featureId} focusIds={prompt.focus} physicalOverlay={physMap} showLabels={false} markers={prompt.focus ? undefined : [{ lng: prompt.lng, lat: prompt.lat, kind: 'target' }]} />
         </div>
       );
     case 'clue':

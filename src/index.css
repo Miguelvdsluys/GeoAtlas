@@ -335,6 +335,16 @@ html.native input, html.native textarea { -webkit-user-select: text; user-select
 .estimate-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgb(var(--accent) / 0.35); }
 .estimate-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgb(var(--accent) / 0.35); }
 
+/* the slider and its button stay on screen together with the picture above them */
+.quiz-question[data-kind='estimate'] .quiz-map { height: clamp(96px, 26dvh, 280px); min-height: 96px; }
+@media (max-width: 1023px) and (max-height: 500px) {
+  .quiz-question[data-kind='estimate'] .question-body { flex-direction: row; align-items: center; max-width: 100%; }
+  .quiz-question[data-kind='estimate'] .question-body > :not(.card) { flex: 0 0 30%; margin-inline: 0; }
+  .quiz-question[data-kind='estimate'] .question-body > .card { flex: 1; min-width: 0; padding: 10px 14px; }
+  .quiz-question[data-kind='estimate'] .estimate-slider > * + * { margin-top: 4px; }
+  .quiz-question[data-kind='estimate'] .btn-primary { margin-top: 8px; }
+}
+
 /* ------------------------------------------------------------------ world passport booklet */
 .passport-cover {
   background:

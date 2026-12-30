@@ -154,7 +154,9 @@ describe('small faults', () => {
     for (let p = 0; p < 2; p++) {
       fireEvent.click(screen.getByTestId('party-go'));
       for (let q = 0; q < 5; q++) {
-        fireEvent.click(screen.getByTestId('party-question').querySelector('.grid button')!);
+        // the last question of a mixed turn is an estimate
+        if (q === 4) { fireEvent.change(screen.getByTestId('estimate-range'), { target: { value: '700' } }); fireEvent.click(screen.getByTestId('estimate-submit')); }
+        else fireEvent.click(screen.getByTestId('party-question').querySelector('.grid button')!);
         fireEvent.click(screen.getByTestId('party-next'));
       }
       fireEvent.click(screen.getByTestId('party-next-player'));

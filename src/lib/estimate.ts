@@ -139,3 +139,25 @@ export function estimateOff(tx: T, q: EstimateSpec, guess: number): string {
   const pct = Math.round(Math.abs(r - 1) * 100);
   return pct < 1 ? tx.t('est.almost') : tx.t(high ? 'est.high' : 'est.low', { n: pct });
 }
+
+/** Highest value a slider ever shows per format: nothing on earth is higher or further. */
+const TOP: Partial<Record<EstimateFormat, number>> = { people: 2e9, km2: 2e7, density: 30_000, m: 12_000 };
+const nice = (v: number) => { const p = 10 ** Math.floor(Math.log10(v)); const m = v / p; return tidy([1, 1.5, 2, 3, 5, 7, 10].reduce((a, b) => (Math.abs(Math.log(b / m)) < Math.abs(Math.log(a / m)) ? b : a)) * p); };
+/**
+ * Ends of the slider around an answer: `decades` powers of ten wide, with the answer somewhere in the middle 70%
+ * (`at`, 0..1, from the quiz's own random numbers) so its place gives nothing away. `top` caps the high end.
+ */
+export function logRange(answer: number, at: number, decades: number, format: EstimateFormat, top = TOP[format] ?? Infinity): Pick<EstimateSpec, 'min' | 'max'> {
+  const p = 0.15 + 0.7 * at;
+  let lo = Math.log10(answer) - p * decades, hi = lo + decades;
+  const capped = hi > Math.log10(top);
+  if (capped) { hi = Math.log10(top); lo = hi - decades; }
+  const least = format === 'density' ? 0.1 : 1;
+  return { min: Math.max(least, nice(10 ** lo)), max: capped ? top : Math.min(top, nice(10 ** hi)) };
+}
+/** Years: a stretch of `span` years around the answer, never past this year. */
+export function yearRange(answer: number, at: number, span: number, now = new Date().getFullYear()): Pick<EstimateSpec, 'min' | 'max'> {
+  const round = span >= 1000 ? 100 : 10;
+  const max = Math.min(now, Math.ceil((answer + (0.15 + 0.7 * (1 - at)) * span) / round) * round);
+  return { min: Math.floor((max - span) / round) * round, max };
+}

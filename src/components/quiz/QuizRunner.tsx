@@ -5,6 +5,7 @@ import { resultText, shareText } from '@/lib/share';
 import { resultGrade, runAccuracy } from '@/lib/quiz/grade';
 import { PINS, dagprikLine, dagprikPoints, pinPoints } from '@/lib/dagprik';
 import { hotColdCounters } from '@/lib/quiz/hotcold';
+import { estimateCounters } from '@/lib/quiz/estimateCounters';
 import { challengeable, challengeQuiz, newSeed } from '@/lib/challenge';
 import { EVENT_PASS, eventCounter } from '@/lib/events';
 import type { Geometry } from 'geojson';
@@ -238,7 +239,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         if (d.q.kind !== 'map-point' && d.q.title === t('q.shapeRotated') && d.r.correct) st.bumpCounter('rotated:correct');
       }
       // Use the supplied config: the runner's automatically generated challenge seed is fresh for this run.
-      for (const [key, count] of Object.entries(hotColdCounters(given, list))) if (count) st.bumpCounter(key, count);
+      for (const [key, count] of Object.entries({ ...hotColdCounters(given, list), ...estimateCounters(given, list) })) if (count) st.bumpCounter(key, count);
     }
     const unlocked = checkAchievements(atlas);
     sfx.finish();
@@ -408,13 +409,13 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
             <div className="min-w-0 flex-1">
               <div className="font-bold">
                 {current.kind === 'map-point' && current.dagprik ? t('dagprik.points', { n: pinPoints(answer.score, current.dagprik.max), max: current.dagprik.max }) : answer.correct ? t('quiz.correct') : answer.score > 0 ? t('quiz.partial', { pct: Math.round(answer.score * 100) }) : t('quiz.wrong')}
-                {answer.detail && <span className="ml-2 font-semibold text-muted">· {answer.detail}</span>}
+                {answer.detail && current.kind !== 'estimate' && <span className="ml-2 font-semibold text-muted">· {answer.detail}</span>}
                 {done[done.length - 1]?.xp > 0 && <span className="ml-2 text-sm font-bold text-accent">+{done[done.length - 1].xp} XP</span>}
               </div>
               {!answer.correct && answer.given && answer.given !== '—' && !answer.detail && (
                 <div className="text-sm font-semibold text-bad" data-testid="quiz-given">{t('quiz.yourAnswer', { answer: answer.given })}</div>
               )}
-              {!answer.correct && answer.expected && !(current.kind === 'map-point' && (current.dagprik || current.photo)) && <div className="text-sm text-muted">{t('quiz.answerWas', { answer: answer.expected })}</div>}
+              {!answer.correct && answer.expected && current.kind !== 'estimate' && !(current.kind === 'map-point' && (current.dagprik || current.photo)) && <div className="text-sm text-muted">{t('quiz.answerWas', { answer: answer.expected })}</div>}
               {current.explain && <div className="mt-0.5 text-sm text-muted">{current.explain}</div>}
             </div>
             <div className="flex max-w-[48%] shrink-0 flex-col gap-2 sm:max-w-none sm:flex-row sm:items-center">
