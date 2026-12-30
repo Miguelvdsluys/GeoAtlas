@@ -355,8 +355,9 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
       </div>
     );
   }
-  // playing again gets new questions: drop the seed that was only made for challenges
-  const restart = onRestart && ((c: QuizConfig) => onRestart(c.seed?.startsWith('c:') ? { ...c, seed: undefined, challenge: undefined } : c));
+  // playing again gets new questions: drop the seed that was only made for challenges. A friend's challenge is answered
+  // once, so playing on is an ordinary quiz.
+  const restart = onRestart && ((c: QuizConfig) => onRestart({ ...c, challenge: undefined, seed: c.seed?.startsWith('c:') ? undefined : c.seed }));
   if (finished && summary) return <Results cfg={cfg} done={done} summary={summary} bestStreak={bestStreak} onExit={onExit} onRestart={restart} embedded={embedded} ghost={ghost} outcome={outcome} />;
   if (!current) return <div className="grid min-h-[50vh] place-items-center"><Spinner /></div>;
 
@@ -476,6 +477,8 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
     setShared(await shareText(resultText({ title, scores: done.filter((d) => !(d.q.kind === 'map-point' && d.q.dagprik)).map((d) => d.r.score), correct, total: n, accuracy: acc, extra: stars, footer: pins.length ? dagprikLine(pins, t('dagprik.title')) : undefined })));
   };
   const grade = resultGrade(acc, correct, n);
+  // the daily challenge counts once a day; after a review round nothing is due any more
+  const canReplay = !!onRestart && !cfg.daily && cfg.gameMode !== 'review';
   return (
     <div className="mx-auto max-w-4xl">
       <BackButton className="mb-1" />
@@ -497,6 +500,13 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
             </div>
           </div>
         </div>
+        {/* right under the score, at the same place after every quiz: no scrolling to play again */}
+        {canReplay && (
+          <div className="flex flex-wrap gap-2 border-b border-line p-4 sm:px-5" data-testid="result-replay">
+            {nextLevel && <button className="btn-primary flex-1 sm:flex-none" onClick={() => onRestart(levelConfig(nextLevel))} data-testid="next-level">{t('levels.goNext', { n: nextLevel.n })}<ArrowRight className="h-4 w-4" /></button>}
+            <button className={`${nextLevel ? 'btn-secondary' : 'btn-primary'} flex-1 sm:flex-none`} onClick={() => onRestart(cfg)} data-testid="play-again"><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>
+          </div>
+        )}
         <div className="grid grid-cols-2 divide-line border-b border-line sm:grid-cols-4 sm:divide-x">
           {[
             [t('quiz.correctCount'), `${correct}/${n}`],
@@ -506,8 +516,8 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
           ].map(([k, v]) => <div key={k} className="p-4 text-center"><div className="label">{k}</div><div className="mt-1 font-display text-2xl font-semibold">{v}</div></div>)}
         </div>
         {outcome && <div className="border-b border-line p-5">{outcome}</div>}
-        {ghost && <GhostOutcome ghost={ghost} mine={done.map((d) => ({ ok: d.r.correct, at: d.at ?? 0 }))} onRace={onRestart ? () => onRestart(cfg) : undefined} />}
-        {summary.level && cfg.level && <LevelOutcomePanel id={cfg.level} outcome={summary.level} onPlay={onRestart} />}
+        {ghost && <GhostOutcome ghost={ghost} mine={done.map((d) => ({ ok: d.r.correct, at: d.at ?? 0 }))} />}
+        {summary.level && cfg.level && <LevelOutcomePanel id={cfg.level} outcome={summary.level} />}
         {pins.length > 0 && <DagprikScore points={pins} className="border-b border-line p-5" />}
         <GuessMap results={done.map(d => d.r)} />
         {summary.boss && <BossOutcome result={summary.boss} onPlay={onRestart} />}
@@ -533,8 +543,6 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
         <div className="flex flex-wrap gap-2 p-5">
           {!embedded && <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('common.back')}</button>}
           {embedded && <button className="btn-primary" onClick={onExit}>{t('common.continue')}</button>}
-          {onRestart && nextLevel && <button className="btn-primary" onClick={() => onRestart(levelConfig(nextLevel))} data-testid="next-level">{t('levels.goNext', { n: nextLevel.n })}<ArrowRight className="h-4 w-4" /></button>}
-          {onRestart && !cfg.daily && !cfg.level && cfg.gameMode !== 'review' && <button className="btn-primary" onClick={() => onRestart(cfg)}><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}
           <button className="btn-secondary" onClick={share} data-testid="share-result"><Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}</button>
           {onRestart && wrongCountries.length > 0 && !cfg.daily && (
             <button className="btn-secondary" onClick={() => onRestart({ ...cfg, ...PLAIN_QUIZ, focusIds: wrongCountries, region: 'world', gameMode: 'practice', count: Math.min(10, Math.max(3, wrongCountries.length * 2)) })}>

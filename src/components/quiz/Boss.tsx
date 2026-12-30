@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Heart, Lock, RotateCcw, Skull, Swords, Trophy } from 'lucide-react';
+import { ArrowRight, Heart, Lock, Skull, Swords, Trophy } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { Icon } from '@/components/Icon';
@@ -80,12 +80,7 @@ export function BossOutcome({ result, onPlay }: { result: BossResult; onPlay?: (
           {Array.from({ length: BOSS_LIVES }, (_, i) => <Heart key={i} className={`h-4 w-4 ${i < result.hearts ? 'fill-bad' : 'opacity-25'}`} />)}
         </div>
       </div>
-      {onPlay && (
-        <div className="flex flex-wrap gap-2">
-          {!result.won && <button className="btn-primary" onClick={() => onPlay(bossConfig(boss))}><RotateCcw className="h-4 w-4" />{t('boss.retry')}</button>}
-          {result.won && next && <button className="btn-primary" onClick={() => onPlay(bossConfig(next))} data-testid="next-boss">{t('boss.next')}<ArrowRight className="h-4 w-4" /></button>}
-        </div>
-      )}
+      {onPlay && result.won && next && <button className="btn-primary" onClick={() => onPlay(bossConfig(next))} data-testid="next-boss">{t('boss.next')}<ArrowRight className="h-4 w-4" /></button>}
     </div>
   );
 }

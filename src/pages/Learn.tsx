@@ -74,6 +74,9 @@ function SessionTab() {
   const items = useProgress((s) => s.items);
   const [region, setRegion] = useState<RegionId>('world');
   const [run, setRun] = useState<QuizConfig | null>(null);
+  const [round, setRound] = useState(0);
+  // the chosen length, to do the same session again (a finished session is no longer stored)
+  const length = useRef(5);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
   const now = Date.now();
   const due = dueKeys(atlas, items, now).length;
@@ -85,6 +88,9 @@ function SessionTab() {
     const elapsed = resume && session ? session.elapsedMs : 0;
     const remaining = Math.max(30, Math.round(minutes * 60 - elapsed / 1000));
     const r = resume && session ? (session.region as RegionId) : region;
+    length.current = minutes;
+    setRegion(r);
+    setRound((n) => n + 1);
     setSession({ id: resume && session ? session.id : String(Date.now()), minutes, startedAt: Date.now() - elapsed, elapsedMs: elapsed, answered: resume ? session?.answered ?? 0 : 0, correct: resume ? session?.correct ?? 0 : 0, region: r });
     setRun({ mode: 'learn', variant: 'mixed', region: r, difficulty: 'adaptive', gameMode: 'time-attack', count: 0, timeLimit: remaining, input: 'auto' });
   };
@@ -99,7 +105,8 @@ function SessionTab() {
     return () => { if (tick.current) clearInterval(tick.current); };
   }, [run, setSession]);
 
-  if (run) return <QuizRunner cfg={run} embedded onExit={() => setRun(null)} onFinished={() => setSession(null)} />;
+  if (run) return <QuizRunner key={round} cfg={run} embedded onExit={() => setRun(null)} onFinished={() => setSession(null)}
+    onRestart={(c) => { if (c.focusIds) { setRun(c); setRound((n) => n + 1); } else start(length.current); }} />;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">

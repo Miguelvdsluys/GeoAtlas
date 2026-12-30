@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBackHandler } from '@/hooks/useBackHandler';
-import { Timer, X, Check, Target, ChevronLeft, Trophy } from 'lucide-react';
+import { Timer, X, Check, Target, ChevronLeft, RotateCcw, Trophy } from 'lucide-react';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
@@ -117,9 +117,10 @@ export function AllCountries({ cfg, onExit, onRestart, onFinished }: { cfg: Quiz
             {result.record && <div className="mt-1 inline-flex items-center gap-1 text-sm font-bold text-sand"><Trophy className="h-4 w-4" />{t('quiz.newRecord')}</div>}
           </div>
           <div className="font-display text-3xl font-semibold text-accent">+<AnimatedNumber value={result.xp} /> XP</div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-center gap-2">
+            <button className="btn-primary" onClick={() => onRestart(cfg)} data-testid="play-again"><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>
             <button className="btn-secondary" onClick={onExit}><ChevronLeft className="h-4 w-4" />{t('common.back')}</button>
-            {missing.length > 0 && <button className="btn-primary" onClick={() => onRestart({ ...cfg, mode: 'find-country', variant: 'default', gameMode: 'practice', focusIds: missing.map((c) => c.id), count: Math.min(20, missing.length) })}><Target className="h-4 w-4" />{t('all.practiceMissing')}</button>}
+            {missing.length > 0 && <button className="btn-secondary" onClick={() => onRestart({ ...cfg, mode: 'find-country', variant: 'default', gameMode: 'practice', focusIds: missing.map((c) => c.id), count: Math.min(20, missing.length) })}><Target className="h-4 w-4" />{t('all.practiceMissing')}</button>}
           </div>
         </div>
       )}

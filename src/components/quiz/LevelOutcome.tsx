@@ -1,17 +1,16 @@
 import { motion } from 'framer-motion';
-import { Lock, RotateCcw, Star } from 'lucide-react';
+import { Lock, Star } from 'lucide-react';
 import { useT } from '@/i18n';
-import { levelById, levelConfig, levelNeeds, levelTheme, levelsFor, levelUnlocked } from '@/lib/levels';
+import { levelById, levelNeeds, levelTheme, levelsFor, levelUnlocked } from '@/lib/levels';
 import { useProgress } from '@/state/progress';
-import type { QuizConfig } from '@/lib/quiz/types';
 import { FriendsLevel } from '@/components/FriendsBoard';
 
 export interface LevelOutcome { score: number; stars: number; prevStars: number; best: number; correct?: number; total?: number; ms?: number; bestMs?: number }
 
 export const fmtDuration = (ms: number) => { const s = Math.round(ms / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-/** Result of a level attempt: stars, whether the next level opened, retry / next buttons and friends' scores. */
-export function LevelOutcomePanel({ id, outcome, onPlay }: { id: string; outcome: LevelOutcome; onPlay?: (c: QuizConfig) => void }) {
+/** Result of a level attempt: stars, whether the next level opened and friends' scores. */
+export function LevelOutcomePanel({ id, outcome }: { id: string; outcome: LevelOutcome }) {
   const { t } = useT();
   const played = useProgress((s) => s.levels) ?? {};
   const def = levelById(id);
@@ -39,10 +38,7 @@ export function LevelOutcomePanel({ id, outcome, onPlay }: { id: string; outcome
           <p className="mt-1 text-xs text-muted">{t('levels.time', { time: fmtDuration(outcome.ms) })}{outcome.bestMs ? ` · ${t('levels.bestTime', { time: fmtDuration(outcome.bestMs) })}` : ''}</p>
         )}
         {outcome.stars < 3 && <p className="mt-1 text-xs text-muted">{t('levels.starHint', { two, three, total: def.count })}</p>}
-        <div className="mt-4 flex flex-wrap gap-2">
-          {onPlay && <button className="btn-secondary" onClick={() => onPlay(levelConfig(def))}><RotateCcw className="h-4 w-4" />{t('levels.retry')}</button>}
-          {onPlay && next && nextClosed && (<span className="flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t('levels.lockedNext', { n: next.n })}</span>)}
-        </div>
+        {next && nextClosed && <p className="mt-3 flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t('levels.lockedNext', { n: next.n })}</p>}
       </div>
       <FriendsLevel id={id} />
     </div>
