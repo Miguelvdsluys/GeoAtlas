@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isClassicLevel, LEVEL_MODES, levelNeeds, levelScore, levelById, levelConfig, levelsFor, levelUnlocked, mergeLevels, modeStars, nextLevelResult, starsFor } from '@/lib/levels';
+import { isClassicLevel, LEVEL_MODES, levelsByStep, levelNeeds, levelScore, levelById, levelConfig, levelsFor, levelUnlocked, mergeLevels, modeStars, nextLevelResult, starsFor } from '@/lib/levels';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
 import { socialDaily, socialLevels, unpackLevels } from '@/lib/social';
 import { encodeTrail } from '@/lib/ghost';
@@ -37,14 +37,22 @@ describe('quiz levels', () => {
     }
   });
 
-  it('keeps the ten original levels as they were, in the same order', () => {
+  it('puts the levels of the same part of the world together within a difficulty', () => {
+    for (const m of LEVEL_MODES) for (const tier of ['beginner', 'medium', 'advanced', 'expert']) {
+      const regions = levelsFor(m).filter((d) => d.tier === tier).map((d) => d.region);
+      const blocks = regions.filter((r, i) => r !== regions[i - 1]);
+      expect(new Set(blocks).size, `${m} ${tier}: ${regions.join(', ')}`).toBe(blocks.length);
+    }
+  });
+
+  it('keeps the ten original levels as they were, with their questions dealt in the same order', () => {
     const old = [['world', 20], ['europe', 20], ['world', 40], ['south-america'], ['asia', 25], ['africa', 25], ['world', 90], ['europe'], ['world', 150], ['world']];
     // the photo quiz came later: its photos are picked by how well-known they are, and only its last level is an old id
     expect(levelsFor('photo-pin').filter((d) => isClassicLevel(d.id)).map((d) => d.id)).toEqual(['photo-pin:10']);
     // the flag games have the same ids in the same places, but other countries (see flag-variety.test.ts)
-    for (const m of DEALT_MODES) expect(levelsFor(m).map((d) => d.id.split(':')[1])).toEqual(levelsFor('flags').map((d) => d.id.split(':')[1]));
+    for (const m of DEALT_MODES) expect(levelsByStep(m).map((d) => d.id.split(':')[1])).toEqual(levelsByStep('flags').map((d) => d.id.split(':')[1]));
     for (const m of LEVEL_MODES.filter((x) => x !== 'photo-pin' && !DEALT_MODES.some((y) => y === x))) {
-      const classics = levelsFor(m).filter((d) => isClassicLevel(d.id));
+      const classics = levelsByStep(m).filter((d) => isClassicLevel(d.id));
       expect(classics.map((d) => d.id)).toEqual(old.map((_, i) => `${m}:${i + 1}`));
       classics.forEach((d, i) => { expect([d.region, d.pool]).toEqual([old[i][0], old[i][1]]); expect(d.variant).toBe(MODE_META[m].variants[0]); });
     }
@@ -54,9 +62,14 @@ describe('quiz levels', () => {
     const passed = nextLevelResult(undefined, 0.8);
     const levels = { 'flags:1': passed, 'flags:2': passed, 'flags:3': passed, 'flags:4': nextLevelResult(undefined, 0.3) };
     const open = levelsFor('flags').filter((d) => levelUnlocked(levels, d));
-    // up to the third original level, the one after it, and the level that was tried but not passed
-    const third = levelById('flags:3')!.n;
-    expect(open.map((d) => d.n)).toEqual([...Array.from({ length: third + 1 }, (_, i) => i + 1), levelById('flags:4')!.n]);
+    // up to the furthest level that was passed, the one after it, and the level that was tried but not passed
+    const furthest = Math.max(...['flags:1', 'flags:2', 'flags:3'].map((id) => levelById(id)!.n));
+    expect(open.map((d) => d.n)).toEqual([...Array.from({ length: furthest + 1 }, (_, i) => i + 1), levelById('flags:4')!.n]);
+    // showing the levels in another order than their questions are dealt in never leaves a player with fewer open levels
+    for (const m of LEVEL_MODES) levelsByStep(m).forEach((_, k, steps) => {
+      const done = Object.fromEntries(steps.slice(0, k + 1).map((d) => [d.id, passed]));
+      expect(levelsFor(m).filter((d) => levelUnlocked(done, d)).length, `${m} ${k + 1}`).toBeGreaterThanOrEqual(Math.min(k + 2, steps.length));
+    });
   });
 
   it('fills every level with different questions', () => {

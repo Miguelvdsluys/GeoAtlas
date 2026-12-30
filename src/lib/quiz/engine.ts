@@ -10,7 +10,7 @@ import { dailyTheme } from './daily';
 import { isFlagMode } from '@/lib/flagRecent';
 import { dealFlags, flagFits, flagsPerQuestion, isDealtMode, matchPairs } from './flagPlan';
 import { FILL_SHADES, flagFills, sameFlags, wrongFills } from '@/lib/flagGames';
-import { isClassicLevel, levelConfig, levelsFor, type LevelDef } from '@/lib/levels';
+import { isClassicLevel, levelConfig, levelsByStep, levelsFor, type LevelDef } from '@/lib/levels';
 import { PINS, dagprikQuestion, hasDagprik } from '@/lib/dagprik';
 import { HOP_LEVELS, hopDistances, hopGraphOf, hopRoute } from '@/lib/hop';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
@@ -1233,7 +1233,7 @@ export function flagDeal(base: GenContext): Map<string, string[]> {
 }
 /** What a level of the other quizzes avoids (`prior`) and asks (`own`). */
 function playedLevel(base: GenContext, def: LevelDef): PlayedLevel {
-  const defs = levelsFor(def.mode);
+  const defs = levelsByStep(def.mode);
   const classics = defs.filter((d) => isClassicLevel(d.id));
   let byMode = ladderCache.get(base.atlas);
   if (!byMode) { byMode = new Map(); ladderCache.set(base.atlas, byMode); }
@@ -1254,7 +1254,7 @@ function playedLevel(base: GenContext, def: LevelDef): PlayedLevel {
     let p = done.get(d.id);
     if (!p) {
       const prior = new Set<string>();
-      for (const e of classics) if (e.n < d.n) classic(e).own.forEach((k) => prior.add(k));
+      for (const e of classics) if (e.step < d.step) classic(e).own.forEach((k) => prior.add(k));
       p = replay(d, prior);
       done.set(d.id, p);
     }
@@ -1263,10 +1263,10 @@ function playedLevel(base: GenContext, def: LevelDef): PlayedLevel {
   const newer = (d: LevelDef): PlayedLevel => {
     let p = done.get(d.id);
     if (p) return p;
-    const next = classics.find((c) => c.n > d.n);
+    const next = classics.find((c) => c.step > d.step);
     for (const span of LADDER_WINDOWS) {
       const prior = new Set<string>(next ? classic(next).own : []);
-      for (const e of defs) if (e.n < d.n && e.n >= d.n - span) played(e).own.forEach((k) => prior.add(k));
+      for (const e of defs) if (e.step < d.step && e.step >= d.step - span) played(e).own.forEach((k) => prior.add(k));
       const r = replay(d, prior);
       p = r;
       if (!r.released) break;

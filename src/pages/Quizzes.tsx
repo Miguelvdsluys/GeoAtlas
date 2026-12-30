@@ -270,9 +270,11 @@ function LevelPicker({ mode, onStart, picked, onPick: setPicked }: { mode: Level
   const st = modeStars(levels, mode);
   const levelPlace = (d: (typeof defs)[number]) => `${t(`region.${d.region}` as never)}${d.pool ? ` · ${t('levels.top', { n: d.pool })}` : ''}`;
   const chosen = defs.find((d) => d.id === picked);
-  // where you are: the level after the last one you passed (or else the first without a star). A long ladder opens there.
-  const lastPassed = defs.reduce((n, d) => (levels[d.id]?.stars ? d.n : n), 0);
-  const current = defs[lastPassed] ?? defs.find((d) => !levels[d.id]?.stars);
+  // where you are: the first level without a star in the highest difficulty you passed a level of, or else after it
+  // (or anywhere, once you are at the end). A long ladder opens there.
+  const reached = [...defs].reverse().find((d) => levels[d.id]?.stars)?.tier ?? defs[0].tier;
+  const from = defs.findIndex((d) => d.tier === reached);
+  const current = defs.find((d, i) => i >= from && !levels[d.id]?.stars) ?? defs.find((d) => !levels[d.id]?.stars);
   const currentRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (!chosen && current && current.n > 4) currentRef.current?.scrollIntoView?.({ block: 'center' }); }, [!chosen]); // eslint-disable-line react-hooks/exhaustive-deps
   if (chosen) return <LevelIntro def={chosen} onStart={onStart} onBack={() => setPicked(null)} />;
