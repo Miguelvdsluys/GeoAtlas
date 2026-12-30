@@ -284,6 +284,16 @@ export function makeMatchQuestions(
     });
     if (questions.length === count) return questions;
   }
+  if (mode === 'landlocked') {
+    // only 44 countries have no coast, and a big party needs more questions: then the other way round
+    const inland = countries.filter((c) => c.landlocked);
+    for (const country of shuffled.filter((c) => !c.landlocked)) {
+      const opts = choices(country, inland, rng);
+      if (!opts) break;
+      questions.push({ kind: mode, country: country.id, flag: '', prompt: { nl: 'Welk land ligt wél aan zee?', en: 'Which country does have a sea coast?' }, options: opts.map((c) => c.name), correct: opts.indexOf(country) });
+      if (questions.length === count) return questions;
+    }
+  }
   throw new Error('not-enough-questions');
 }
 const pick = <T,>(list: T[], n: number, rng: () => number) => shuffle(list, rng).slice(0, n);
