@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Ghost as GhostIcon, RotateCcw, Trophy } from 'lucide-react';
+import { Ghost as GhostIcon, Trophy } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { decodeTrail, ghostAt, raceOutcome, trailCorrect, trailTime, type GhostStep } from '@/lib/ghost';
@@ -62,7 +62,7 @@ function Lane({ label, value, right, tone, ghost = false }: { label: string; val
 }
 
 /** Result of the race on the results screen. */
-export function GhostOutcome({ ghost, mine, onRace }: { ghost: GhostRun; mine: GhostStep[]; onRace?: () => void }) {
+export function GhostOutcome({ ghost, mine }: { ghost: GhostRun; mine: GhostStep[] }) {
   const { t } = useT();
   const outcome = raceOutcome(mine, ghost.trail);
   const counted = useRef(false);
@@ -85,7 +85,6 @@ export function GhostOutcome({ ghost, mine, onRace }: { ghost: GhostRun; mine: G
             {t('ghost.compare', { me: trailCorrect(mine), meTime: fmtDuration(trailTime(mine)), them: trailCorrect(ghost.trail), themTime: fmtDuration(trailTime(ghost.trail)), name: ghost.name })}
           </div>
         </div>
-        {onRace && outcome !== 'won' && <button className="btn-secondary shrink-0" onClick={onRace}><RotateCcw className="h-4 w-4" />{t('ghost.again')}</button>}
       </div>
     </div>
   );
