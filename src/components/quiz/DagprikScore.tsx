@@ -3,12 +3,12 @@ import { useT } from '@/i18n';
 import { DAGPRIK_MAX, PIN_POINTS, sum } from '@/lib/dagprik';
 
 /** Points of the Dagprik: the total and a bar per pin (the later pins are worth more). */
-export function DagprikScore({ points, className = '' }: { points: number[]; className?: string }) {
+export function DagprikScore({ points, label, className = '' }: { points: number[]; /** instead of the name of the game, where that is already above it */ label?: string; className?: string }) {
   const { t } = useT();
   return (
     <section className={className} data-testid="dagprik-score">
       <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-1.5 text-sm font-bold"><MapPin className="h-4 w-4 text-accent" />{t('dagprik.title')}</span>
+        <span className="flex items-center gap-1.5 text-sm font-bold"><MapPin className="h-4 w-4 text-accent" /><span className="inline-block first-letter:uppercase">{label ?? t('dagprik.title')}</span></span>
         <span className="font-display text-xl font-semibold tabular-nums">{sum(points)}<span className="text-sm opacity-60">/{DAGPRIK_MAX}</span></span>
       </div>
       <ol className="mt-2 flex items-end gap-2">

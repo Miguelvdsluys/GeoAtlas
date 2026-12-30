@@ -34,8 +34,10 @@ export interface MatchResult { code: string; ts: number; mode: string; rank: num
 export interface DayActivity { xp: number; answers: number; correct: number; ms: number; quizzes: number; minutes: number }
 export interface RecordEntry { value: number; ts: number }
 export interface Goal { id: string; skill: 'cap' | 'flag' | 'loc' | 'shape'; region: string; createdDay: string; deadline: string; completedDay?: string }
-/** `ms` is how long the run took (shared with friends to break ties on the same score); `pins` the points per pin of the Dagprik. */
+/** `ms` is how long the run took (shared with friends to break ties on the same score); `pins` the points per pin of the Dagprik, on the days it was part of the challenge. */
 export interface DailyResult { score: number; correct: number; total: number; xp: number; ts: number; ms?: number; pins?: number[] }
+/** A finished Dagprik (lib/dagprik): points per pin and how long it took. */
+export interface DagprikResult { pins: number[]; ts: number; ms?: number }
 export interface LearnSession { id: string; minutes: number; startedAt: number; elapsedMs: number; answered: number; correct: number; region: string }
 
 export interface ProgressData {
@@ -73,6 +75,8 @@ export interface ProgressData {
   cases?: Record<string, CaseProgress>;
   /** Guesses (country ids) in the daily border-hop puzzle, per day (lib/hop). */
   hops?: Record<string, string[]>;
+  /** Dagprik per day. */
+  dagprik?: Record<string, DagprikResult>;
   /** Countries you mixed up, per pair (lib/mixups). Missing until the first one is counted: then the quiz history is used. */
   mixups?: Mixups;
   session: LearnSession | null;
@@ -86,6 +90,7 @@ export interface ProgressActions {
   finishQuiz: (r: QuizRecord) => { newRecord: boolean; previous: number | null };
   setRecord: (key: string, value: number, higherIsBetter?: boolean) => boolean;
   bumpCounter: (key: string, by?: number) => void;
+  setDagprik: (day: string, r: DagprikResult) => void;
   setDaily: (day: string, r: DailyResult) => void;
   unlock: (ids: string[]) => void;
   addGoal: (g: Goal) => void;
@@ -136,7 +141,7 @@ export const emptyProgress = (): ProgressData => ({
 
 /** Optional parts that `replace` and `reset` must clear too (zustand merges state, so a missing key would survive,
  * and the next account on the device would see the previous one's travels). */
-const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, travelShare: undefined, cityShare: undefined, cases: undefined, hops: undefined, mixups: undefined, goalsRemoved: undefined };
+const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, travelShare: undefined, cityShare: undefined, cases: undefined, hops: undefined, dagprik: undefined, mixups: undefined, goalsRemoved: undefined };
 
 const emptyDay = (): DayActivity => ({ xp: 0, answers: 0, correct: 0, ms: 0, quizzes: 0, minutes: 0 });
 
@@ -190,6 +195,7 @@ export const useProgress = create<ProgressData & ProgressActions>()(
         return better && prev !== undefined;
       },
       bumpCounter: (key, by = 1) => set((s) => ({ counters: { ...s.counters, [key]: (s.counters[key] || 0) + by }, updatedAt: Date.now() })),
+      setDagprik: (day, r) => set((s) => (s.dagprik?.[day] ? {} : { dagprik: { ...(s.dagprik ?? {}), [day]: r }, updatedAt: Date.now() })),
       setDaily: (day, r) => set((s) => ({ daily: { ...s.daily, [day]: r }, updatedAt: Date.now() })),
       unlock: (ids) => set((s) => {
         const a = { ...s.achievements };
@@ -314,11 +320,11 @@ export const useProgress = create<ProgressData & ProgressActions>()(
 
 export function progressSnapshot(): ProgressData {
   const s = useProgress.getState();
-  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, goalsRemoved, journey, levels, look, matches, puzzles, travel, cities, travelShare, cityShare, cases, hops, mixups, session, counters, updatedAt } = s;
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, goalsRemoved, journey, levels, look, matches, puzzles, travel, cities, travelShare, cityShare, cases, hops, dagprik, mixups, session, counters, updatedAt } = s;
   return {
     version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(goalsRemoved?.length ? { goalsRemoved } : {}), ...(look ? { look } : {}),
     ...(matches?.length ? { matches } : {}), ...(puzzles && Object.keys(puzzles).length ? { puzzles } : {}),
-    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(travelShare ? { travelShare } : {}), ...(cityShare ? { cityShare } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), ...(hops && Object.keys(hops).length ? { hops } : {}), ...(mixups ? { mixups } : {}), session, counters, updatedAt,
+    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(travelShare ? { travelShare } : {}), ...(cityShare ? { cityShare } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), ...(hops && Object.keys(hops).length ? { hops } : {}), ...(dagprik && Object.keys(dagprik).length ? { dagprik } : {}), ...(mixups ? { mixups } : {}), session, counters, updatedAt,
   };
 }
 
@@ -356,8 +362,7 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     if (!goalsRemoved.includes(g.id)) goals.set(g.id, { ...g, ...(g.completedDay ?? goals.get(g.id)?.completedDay ? { completedDay: g.completedDay ?? goals.get(g.id)?.completedDay } : {}) });
   }
   // The daily challenge counts once: the first result of a day stays, also when a second device played it offline.
-  const daily = { ...a.daily };
-  for (const [day, r] of Object.entries(b.daily)) if (!daily[day] || r.ts < daily[day].ts) daily[day] = r;
+  const daily = mergeFirst(a.daily, b.daily);
   // A mistake that was answered correctly later (on the other device) is corrected and does not come back.
   const corrected = (m: { key: string; ts: number }) => { const s = items[m.key]; return !!s && s.last > m.ts && (s.hist[s.hist.length - 1] ?? 0) >= 0.999; };
   const mistakes = new Map<string, { key: string; ts: number }>();
@@ -385,6 +390,7 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     ...(a.cityShare || b.cityShare ? { cityShare: (a.cityShare?.ts ?? 0) >= (b.cityShare?.ts ?? 0) ? a.cityShare : b.cityShare } : {}),
     ...(a.cases || b.cases ? { cases: mergeCases(a.cases, b.cases) } : {}),
     ...(a.hops || b.hops ? { hops: mergePuzzles(a.hops ?? {}, b.hops ?? {}) } : {}),
+    ...(a.dagprik || b.dagprik ? { dagprik: mergeFirst(a.dagprik ?? {}, b.dagprik ?? {}) } : {}),
     ...(a.mixups || b.mixups ? { mixups: mergeMixups(a.mixups, b.mixups) } : {}),
     // the most recently used side knows whether a learning session is still open; otherwise a finished one came back
     session: (a.updatedAt >= b.updatedAt ? a : b).session,
@@ -431,6 +437,12 @@ function trimCases(c: Record<string, CaseProgress>): Record<string, CaseProgress
 }
 
 /** Per day the longer list of guesses (a puzzle is played on one device at a time). */
+/** What counts once a day: the first result stays. */
+function mergeFirst<R extends { ts: number }>(a: Record<string, R>, b: Record<string, R>): Record<string, R> {
+  const out = { ...a };
+  for (const [day, r] of Object.entries(b)) if (!out[day] || r.ts < out[day].ts) out[day] = r;
+  return out;
+}
 function mergePuzzles(a: Record<string, string[]>, b: Record<string, string[]>): Record<string, string[]> {
   const out = { ...a };
   for (const [k, v] of Object.entries(b)) if (!out[k] || v.length > out[k].length) out[k] = v;

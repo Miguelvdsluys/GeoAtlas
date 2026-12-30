@@ -1,7 +1,7 @@
 /** The four pages in the phone's bottom bar: these are where "back" ends, so they have no back button themselves. */
 export const MOBILE_MAIN = ['/', '/atlas', '/quizzes', '/learn'];
 /** Games you open from the Quizzen page: the Quizzen tab stays lit while you play them. */
-export const QUIZ_ROUTES = ['/puzzle', '/party', '/detective', '/hop', '/flag-draw', '/lines', '/world-trip', '/ghost', '/clock', '/antipode', '/mixups', '/conquest'];
+export const QUIZ_ROUTES = ['/puzzle', '/party', '/detective', '/hop', '/dagprik', '/flag-draw', '/lines', '/world-trip', '/ghost', '/clock', '/antipode', '/mixups', '/conquest'];
 /** The nav entry a path belongs to (a game counts as Quizzen). */
 export const navOwner = (path: string) => (QUIZ_ROUTES.includes(path) ? '/quizzes' : path);
 
@@ -10,7 +10,7 @@ export function parentRoute(path: string, search = ''): string {
   const p = new URLSearchParams(search);
   if (path === '/quizzes' && p.has('start')) return '/quizzes';
   if (path === '/mixups' && p.has('pair')) return '/mixups';
-  if (path === '/hop') return '/daily';
+  if (path === '/hop' || path === '/dagprik') return '/daily';
   const owner = navOwner(path);
   return owner === path ? '/' : owner;
 }

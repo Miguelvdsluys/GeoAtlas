@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownUp, ArrowLeftRight, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, PartyPopper, Plane, Puzzle, Route, Search, Swords, Trophy, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ArrowLeftRight, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, MapPin, PartyPopper, Plane, Puzzle, Route, Search, Swords, Trophy, type LucideIcon } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT, type TKey } from '@/i18n';
 import { useProgress } from '@/state/progress';
@@ -8,6 +8,7 @@ import { dayKey } from '@/lib/random';
 import { STOPS, caseFor, caseScore, caseWeek, currentStop } from '@/lib/detective';
 import { isRunning } from '@/lib/conquest';
 import { useConquestList } from '@/state/conquestList';
+import { DAGPRIK_MAX, dagprikRuns, sum } from '@/lib/dagprik';
 import { travelIds } from '@/lib/travel';
 import { useMixups } from '@/components/quiz/MixupHint';
 import { TRIP_BEST } from '@/lib/worldTrip';
@@ -31,6 +32,7 @@ export function GamesRow() {
   const lines = useProgress((s) => s.counters['lines:done'] || 0);
   const ghosts = useProgress((s) => s.counters['ghost:won'] || 0);
   const conquests = useConquestList((s) => s.games).filter((x) => isRunning(x)).length;
+  const pins = useProgress((s) => dagprikRuns(s)[dayKey()]);
   const mixups = useMixups().open.length;
   type Card = { to: string; icon: LucideIcon; title: TKey; text: string; tone: string };
   const card = {
@@ -42,6 +44,7 @@ export function GamesRow() {
     lines: { to: '/lines', icon: Route, title: 'lines.title', text: lines ? t('games.linesDone', { n: lines }) : t('games.lines'), tone: 'bg-good/15 text-good' },
     trip80: { to: '/world-trip', icon: Earth, title: 'trip80.title', text: trip !== undefined ? t('games.trip80Best', { n: trip }) : t('games.trip80'), tone: 'bg-ocean/15 text-ocean' },
     ghost: { to: '/ghost', icon: Ghost, title: 'ghost.title', text: ghosts ? t('games.ghostWon', { n: ghosts }) : t('games.ghost'), tone: 'bg-sky-400/15 text-sky-500' },
+    dagprik: { to: '/dagprik', icon: MapPin, title: 'dagprik.title', text: pins ? t('dagprik.points', { n: sum(pins), max: DAGPRIK_MAX }) : t('games.dagprik'), tone: 'bg-accent/15 text-accent' },
     hop: { to: '/hop', icon: Footprints, title: 'hop.title', text: t('games.hop'), tone: 'bg-accent/15 text-accent' },
     mixups: { to: '/mixups', icon: ArrowLeftRight, title: 'mix.title', text: mixups === 1 ? t('mix.countOne') : mixups ? t('mix.countN', { n: mixups }) : t('games.mixups'), tone: 'bg-bad/15 text-bad' },
     clock: { to: '/clock', icon: Clock3, title: 'clock.title', text: t('games.clock'), tone: 'bg-warn/15 text-warn' },
@@ -51,7 +54,7 @@ export function GamesRow() {
   // places to look around (world clock, antipodes, your own travels).
   const groups: { id: 'play' | 'daily' | 'explore'; cards: Card[] }[] = [
     { id: 'play', cards: [card.conquest, card.trip80, card.puzzle, card.lines, card.mixups, card.ghost, card.party] },
-    { id: 'daily', cards: [card.hop, card.detective] },
+    { id: 'daily', cards: [card.dagprik, card.hop, card.detective] },
     { id: 'explore', cards: [card.clock, card.antipode, card.travel] },
   ];
   return (

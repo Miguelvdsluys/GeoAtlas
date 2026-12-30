@@ -2,6 +2,7 @@ import { MAX_SHARED_GHOSTS, decodeTrail, ghostKey, trailCorrect, trailTime } fro
 import { leagueState, mondayOf } from './league';
 import { addDays, dayKey } from '@/lib/random';
 import { liveStreak, type DailyResult, type ProgressData, type QuizRecord } from '@/state/progress';
+import { DAGPRIK_MAX, sum } from './dagprik';
 import { isPackedLevel, type LevelResult } from './levels';
 import { allShareKey, decodeAllRun } from './allRun';
 import type { AtlasData } from '@/data/types';
@@ -171,10 +172,20 @@ export function socialLevels(p: ProgressData): SocialLevels {
     levels[key] = Math.max(r.value, run?.named ?? 0);
     if (run && run.named >= r.value && run.ms > 0) times[key] = shareMs(run.ms)!;
   }
+  // your latest Dagprik, "day=points@time": friends compare today's (lib/dagprik)
+  const [pinDay, pins] = Object.entries(p.dagprik ?? {}).sort(([x], [y]) => y.localeCompare(x))[0] ?? [];
+  if (pinDay && pins) { const ms = shareMs(pins.ms); levels[DAGPRIK_KEY] = `${pinDay}=${sum(pins.pins)}${ms ? `@${ms}` : ''}`; }
   // ghosts of the most recently played levels, under their own keys (lib/ghost); the document holds at most 250 entries
-  const room = Math.min(MAX_SHARED_GHOSTS, 245 - (played.length - packed.length) - Math.min(all.length, 40));
+  const room = Math.min(MAX_SHARED_GHOSTS, 244 - (played.length - packed.length) - Math.min(all.length, 40));
   played.filter(([, r]) => r.ghost).sort((a, b) => b[1].ts - a[1].ts).slice(0, Math.max(0, room)).forEach(([id, r]) => { levels[ghostKey(id)] = r.ghost!; });
   return Object.keys(times).length ? { levels, times } : { levels };
+}
+const DAGPRIK_KEY = 'dagprik';
+/** A friend's Dagprik of `day` from their levels document, or null when they have not played it (or an older app). */
+export function friendDagprik(levels: SocialLevels['levels'] | undefined, day: string): { points: number; ms?: number } | null {
+  const m = /^(\d{4}-\d{2}-\d{2})=(\d{1,4})(?:@(\d{1,8}))?$/.exec(String(levels?.[DAGPRIK_KEY] ?? ''));
+  if (!m || m[1] !== day || Number(m[2]) > DAGPRIK_MAX) return null;
+  return { points: Number(m[2]), ...(m[3] ? { ms: Number(m[3]) } : {}) };
 }
 /** Time of a daily run; runs from before the time was kept with the result take it from the quiz history (saved at the same moment). */
 export function dailyMs(r: DailyResult, quizzes: QuizRecord[]): number | undefined {

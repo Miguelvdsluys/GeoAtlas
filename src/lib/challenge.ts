@@ -26,7 +26,7 @@ const NO_CHALLENGE_MODES = new Set(['learn', 'all-countries', 'blitz', 'flag-min
 
 /** Only quizzes with a fixed set of questions that does not depend on your own progress can be replayed fairly. */
 export function challengeable(cfg: QuizConfig): boolean {
-  return !cfg.daily && !cfg.journey && !cfg.challenge && !cfg.event && !cfg.boss && !cfg.conquest && !NO_CHALLENGE_MODES.has(cfg.mode)
+  return !cfg.daily && !cfg.dagprik && !cfg.journey && !cfg.challenge && !cfg.event && !cfg.boss && !cfg.conquest && !NO_CHALLENGE_MODES.has(cfg.mode)
     && ['normal', 'untimed', 'record'].includes(cfg.gameMode)
     && cfg.difficulty !== 'adaptive' && cfg.region !== 'weak' && !cfg.focusIds?.length && cfg.count > 0 && cfg.count <= 50
     // the stored quiz may be at most 600 characters (firestore.rules): a long list of own countries does not fit

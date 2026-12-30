@@ -15,7 +15,7 @@ import { useSettings } from '@/state/settings';
 import { computeStats, lastDays, recommendQuiz, countryOfDay, factOfDay } from '@/lib/stats';
 import { levelFromXp, rankOf } from '@/lib/xp';
 import { useToday } from '@/hooks/useToday';
-import { dailyCount, dailyTheme } from '@/lib/quiz/daily';
+import { dailyTheme } from '@/lib/quiz/daily';
 import { FOG, WorldMap } from '@/components/map/WorldMap';
 import { discoveryStats } from '@/lib/explore';
 import { Flag } from '@/components/map/Silhouette';
@@ -67,7 +67,7 @@ export default function Dashboard() {
             <div className="min-w-0 flex-1 basis-48">
               <div className="label">{t('nav.daily')} · {t(`dailyTheme.${theme.id}` as never)}</div>
               <h2 className="font-display text-xl font-semibold leading-tight">{t('dash.dailyHeroTitle')}</h2>
-              <p className="mt-0.5 text-sm text-muted">{t('dash.dailyTodo', { n: dailyCount(today) })}</p>
+              <p className="mt-0.5 text-sm text-muted">{t('dash.dailyTodo', { n: theme.modes.length })}</p>
             </div>
             <Link to="/daily" className="btn-primary w-full sm:w-auto"><Play className="h-4 w-4" />{t('dash.dailyHeroCta')}</Link>
           </div>
@@ -247,7 +247,7 @@ export default function Dashboard() {
 }
 
 /** Quizzes that can be started again from their stored settings (not a boss, own country list or review round). */
-const canReplay = (q: QuizRecord) => q.mode !== 'daily' && q.mode !== 'boss' && q.mode !== 'conquest' && q.region !== 'custom' && q.gameMode !== 'review';
+const canReplay = (q: QuizRecord) => q.mode !== 'daily' && q.mode !== 'dagprik' && q.mode !== 'boss' && q.mode !== 'conquest' && q.region !== 'custom' && q.gameMode !== 'review';
 
 /** Lightweight 7-day XP chart (plain SVG/HTML, keeps the charting library out of the start-up bundle). */
 function WeekBars({ week, today }: { week: { day: string; xp: number; answers: number }[]; today: string }) {

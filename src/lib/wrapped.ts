@@ -81,7 +81,7 @@ export function computeWrapped(p: ProgressData, atlas: AtlasData, year: number):
   const bm = months.reduce((best, v, i) => (v > (best?.xp ?? 0) ? { month: i + 1, xp: v } : best), null as Wrapped['bestMonth']);
   const yq = p.quizzes.filter((q) => q.day.startsWith(y));
   const modeCount = new Map<string, number>();
-  for (const q of yq) if (q.mode !== 'daily' && q.mode !== 'boss' && q.mode !== 'conquest') modeCount.set(q.mode, (modeCount.get(q.mode) ?? 0) + 1);
+  for (const q of yq) if (q.mode !== 'daily' && q.mode !== 'dagprik' && q.mode !== 'boss' && q.mode !== 'conquest') modeCount.set(q.mode, (modeCount.get(q.mode) ?? 0) + 1);
   const modesSorted = [...modeCount].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const topModeE = modesSorted[0];
   const miss = new Map<string, number>();

@@ -51,7 +51,7 @@ describe('achievements', () => {
       records: { 'trip80:best': { value: 40, ts: 1 } }, daily: { '2026-12-29': day([100, 150, 200, 200, 200]) }, mixups: pair(10) };
     expect(newlyUnlocked(good, atlas).sort()).toEqual(['conquest-50', 'conquest-stolen-25', 'conquest-win', 'dagprik-850', 'mixups-10', 'mixups-perfect-25', 'trip-40-days', 'trip-flawless-3', 'trip-won-5']);
     const top = { ...base, counters: { 'conquest:taken': 250, ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`conquest:win:g${n}`, 1])) }, records: { 'trip80:best': { value: 45, ts: 1 } },
-      daily: Object.fromEntries([1, 2, 3].map((n) => [`2027-01-0${n}`, day([100, 150, 200, 200, 300])])), mixups: pair(50) };
+      dagprik: Object.fromEntries([1, 2, 3].map((n) => [`2027-01-0${n}`, { pins: [100, 150, 200, 200, 300], ts: 1 }])), mixups: pair(50) };
     expect(newlyUnlocked(top, atlas)).toEqual(expect.arrayContaining(['trip-35-days', 'conquest-250', 'conquest-win-5', 'dagprik-bullseye-10', 'dagprik-last-3', 'dagprik-950', 'mixups-50']));
   });
 

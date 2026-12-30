@@ -1,24 +1,36 @@
 /**
- * Dagprik: the second half of the daily challenge. Five places to pin on the map, the same for everyone, from easy
- * to hard; the later ones are worth more (1000 points in total). After every pin follows a short story.
+ * Dagprik: a daily game of its own, next to Warmer of kouder. Five places to pin on the map, the same for everyone,
+ * from easy to hard; the later ones are worth more (1000 points in total). After every pin follows a short story.
+ * On its first two days (29 and 30 December 2026) it was the second half of the daily challenge.
  */
 import type { AtlasData } from '@/data/types';
 import type { T } from '@/i18n';
-import type { AnswerResult, MapPointQ, Question } from '@/lib/quiz/types';
+import type { AnswerResult, MapPointQ, Question, QuizConfig } from '@/lib/quiz/types';
+import type { ProgressData } from '@/state/progress';
 import { DAGPRIK_PLACES, type DagprikPlace } from '@/data/dagprik';
 import { daysBetween, seeded, shuffle } from '@/lib/random';
 import { hasPhoto } from '@/lib/photos';
 
-/** First day with a Dagprik: a fixed date, so on any day everyone plays the same challenge whatever app version came first. */
+/** First day with a Dagprik; the order of the places is counted from here. */
 export const DAGPRIK_FROM = '2026-12-29';
 /** What each pin is worth. */
 export const PIN_POINTS = [100, 150, 200, 250, 300];
 export const PINS = PIN_POINTS.length;
 export const DAGPRIK_MAX = PIN_POINTS.reduce((a, b) => a + b, 0);
-/** Points that weigh as much as one ordinary question: five pins together count as five questions. */
+/** Average worth of a pin: the weight of a pin in the score of the run is relative to this. */
 const POINTS_PER_QUESTION = DAGPRIK_MAX / PINS;
 
-export const hasDagprik = (day: string) => day >= DAGPRIK_FROM;
+/** The run of one day, played in the quiz runner. */
+export const dagprikConfig = (day: string): QuizConfig => ({
+  mode: 'pinpoint', variant: 'mixed', region: 'world', difficulty: 'medium', gameMode: 'normal', count: PINS,
+  timeLimit: 0, input: 'choice', seed: `dagprik:${day}`, dagprik: day,
+});
+
+/** Points per pin for every day you played, also from when the pins were part of the daily challenge. */
+export function dagprikRuns(p: Pick<ProgressData, 'daily' | 'dagprik'>): Record<string, number[]> {
+  const old = Object.entries(p.daily).flatMap(([day, r]) => (r.pins?.length ? [[day, r.pins] as const] : []));
+  return { ...Object.fromEntries(old), ...Object.fromEntries(Object.entries(p.dagprik ?? {}).map(([day, r]) => [day, r.pins])) };
+}
 
 // one fixed order per level, so the days follow each other without repeats
 const ORDER = DAGPRIK_PLACES.map((list, i) => shuffle(list, seeded(`dagprik:${i}`)));
@@ -58,8 +70,8 @@ export function dagprikPoints(done: { q: Question; r: Pick<AnswerResult, 'score'
 
 export const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 
-/** The Dagprik line for a shared result: "📍 Dagprik 742/1000 🎯🟢🟡🟢🔴". */
-export function dagprikLine(points: number[], title: string): string {
+/** A Dagprik to share: "📍 GeoAtlas · Dagprik 2026-12-31", then "742/1000 🎯🟢🟡🟢🔴". */
+export function dagprikShare(points: number[], title: string, day: string): string {
   const dots = points.map((p, i) => { const s = p / PIN_POINTS[i]; return s >= 0.95 ? '🎯' : s >= 0.7 ? '🟢' : s >= 0.35 ? '🟡' : '🔴'; });
-  return `📍 ${title} ${sum(points)}/${DAGPRIK_MAX} ${dots.join('')}`;
+  return `📍 GeoAtlas · ${title} ${day}\n${sum(points)}/${DAGPRIK_MAX} ${dots.join('')}`;
 }
