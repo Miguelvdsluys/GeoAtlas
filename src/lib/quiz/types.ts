@@ -5,7 +5,8 @@ import type { EstimateSpec } from '@/lib/estimate';
 
 export type QuizModeId =
   | 'hot-cold' | 'hop' | 'find-country' | 'name-country' | 'capitals' | 'flags' | 'silhouettes' | 'neighbors' | 'pinpoint' | 'higher-lower'
-  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines' | 'estimate' | 'cities' | 'photo-pin';
+  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines' | 'estimate' | 'cities' | 'photo-pin'
+  | 'flag-type' | 'flag-match' | 'flag-color' | 'flag-map' | 'flag-minute';
 export type GameMode = 'normal' | 'untimed' | 'time-attack' | 'survival' | 'marathon' | 'practice' | 'record' | 'mistakes' | 'review';
 export type RegionId = 'world' | Exclude<Continent, 'antarctica' | 'other'> | 'weak' | 'custom';
 export type InputMode = 'auto' | 'choice' | 'type';
@@ -36,15 +37,19 @@ export interface QuizConfig {
   ghost?: string;
   /** Only the N best-known countries of the region (used by levels to grow from easy to hard). */
   poolSize?: number;
+  /** Countries not to ask about: flags you had in earlier rounds (lib/flagRecent). Part of a challenge, so a friend gets the same questions. */
+  avoid?: string[];
   /** preset item ids for "practise these" flows */
   focusIds?: string[];
 }
 
-export interface Option { id: string; label: string; flag?: string | null; sub?: string }
+export interface Option { id: string; label: string; flag?: string | null; sub?: string; /** shade of a colour answer */ color?: string }
 
 export type Prompt =
   | { type: 'text' }
   | { type: 'flag'; code: string }
+  /** a flag with these fills of its SVG left out (lib/flagGames) */
+  | { type: 'flag-gap'; code: string; fills: string[] }
   | { type: 'silhouette'; id: string; rotate: number }
   | { type: 'map'; countryId: string }
   | { type: 'feature'; featureId: string; lng: number; lat: number; /** countries to zoom in on (the whole world without them) */ focus?: string[] }
@@ -74,7 +79,7 @@ export interface ChoiceQ extends Base {
   prompt: Prompt;
   options: Option[];
   answer: string;
-  optionStyle?: 'text' | 'flag' | 'country';
+  optionStyle?: 'text' | 'flag' | 'country' | 'color';
   compare?: { metric: string; values: Record<string, number>; unit: string };
 }
 export interface TypeQ extends Base {
@@ -82,6 +87,8 @@ export interface TypeQ extends Base {
   prompt: Prompt;
   /** If set, the answer must resolve to this country id (via names). Otherwise compared to `accepted`. */
   answerCountry?: string;
+  /** Other countries that are right too (their flag is practically the same). */
+  alsoRight?: string[];
   accepted: string[];
   display: string;
   suggestFrom?: 'countries' | 'capitals' | 'cities';
@@ -104,7 +111,7 @@ export interface NeighborsQ extends Base { kind: 'neighbors'; country: string; a
 export interface BorderQ extends Base { kind: 'border'; from: string; to: string; shortest: string[] }
 export interface MysteryQ extends Base { kind: 'mystery'; country: string; clues: { label: string; value: string }[] }
 export interface OrderQ extends Base { kind: 'order'; ids: string[]; correct: string[]; metric: string; values: Record<string, number>; unit: string; asc: boolean }
-export interface MatchQ extends Base { kind: 'match'; pairs: { left: string; right: string; id: string }[] }
+export interface MatchQ extends Base { kind: 'match'; pairs: { left: string; right: string; id: string; /** shown as the left side instead of its text */ flag?: string }[] }
 /** Schat het maar: a number to estimate with a slider or by typing; all numbers are in EstimateSpec (lib/estimate). */
 export interface EstimateQ extends Base, EstimateSpec { kind: 'estimate'; prompt?: Prompt }
 
@@ -134,6 +141,11 @@ export const MODE_META: Record<Exclude<QuizModeId, 'learn'>, { icon: string; var
   'name-country': { icon: 'MapPin', variants: ['default'], regions: true, input: true, defaultCount: 10 },
   capitals: { icon: 'Landmark', variants: ['capital-of', 'country-of', 'click', 'match'], regions: true, input: true, defaultCount: 10 },
   flags: { icon: 'Flag', variants: ['flag-to-country', 'country-to-flag'], regions: true, input: true, defaultCount: 10 },
+  'flag-type': { icon: 'Keyboard', variants: ['default'], regions: true, input: false, defaultCount: 10 },
+  'flag-match': { icon: 'Shuffle', variants: ['default'], regions: true, input: false, defaultCount: 5 },
+  'flag-color': { icon: 'Palette', variants: ['default'], regions: true, input: false, defaultCount: 10 },
+  'flag-map': { icon: 'Map', variants: ['default'], regions: true, input: false, defaultCount: 10 },
+  'flag-minute': { icon: 'Timer', variants: ['mixed'], regions: true, input: false, defaultCount: 0 },
   silhouettes: { icon: 'Shapes', variants: ['normal', 'rotated'], regions: true, input: true, defaultCount: 10 },
   neighbors: { icon: 'Network', variants: ['default'], regions: true, input: false, defaultCount: 5 },
   pinpoint: { icon: 'Crosshair', variants: ['mixed', 'cities', 'capitals', 'peaks', 'lakes', 'rivers', 'islands'], regions: true, input: false, physical: true, defaultCount: 8 },

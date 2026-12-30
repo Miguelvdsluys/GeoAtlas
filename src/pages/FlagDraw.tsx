@@ -8,6 +8,7 @@ import { useGoBack } from '@/hooks/useGoBack';
 import { Confetti, PageHeader, ProgressBar } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { FH, FLAG_COLORS, FW, LAYOUTS, LAYOUT_IDS, UNPAINTED, flagRound, flagScore, flagStars, flagXp, shapeProps, type Drawing, type FlagAnswer, type FlagColor, type Layout } from '@/lib/flagDraw';
+import { recentFlags, rememberFlags } from '@/lib/flagRecent';
 import { shareText } from '@/lib/share';
 import { sfx } from '@/lib/sound';
 import { checkAchievements } from '@/components/quiz/rewards';
@@ -42,7 +43,7 @@ function FlagGame({ seed, onRestart }: { seed: string; onRestart: () => void }) 
   const atlas = useAtlas();
   const tx = useT();
   const { t, name } = tx;
-  const round = useMemo(() => flagRound(seed), [seed]);
+  const round = useMemo(() => flagRound(seed, undefined, recentFlags()), [seed]);
   const [i, setI] = useState(0);
   const [d, setD] = useState<Drawing | null>(null);
   const [color, setColor] = useState<FlagColor>('red');
@@ -64,6 +65,7 @@ function FlagGame({ seed, onRestart }: { seed: string; onRestart: () => void }) 
     const score = flagScore(d, a);
     const list = [...played, { a, d, score }];
     setPlayed(list);
+    rememberFlags([a.id]);
     if (score >= 0.999) sfx.correct(); else sfx.wrong();
     if (list.length === round.length) {
       const xp = list.reduce((s, p) => s + flagXp(p.score), 0);

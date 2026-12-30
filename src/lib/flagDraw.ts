@@ -92,11 +92,14 @@ export const DRAWABLE: FlagAnswer[] = [
 export const ROUND = 5;
 
 /** The flags of one round: five different layouts where possible, so a round never asks only stripes. */
-export function flagRound(seed: string, n = ROUND): FlagAnswer[] {
-  const list = shuffle(DRAWABLE, seeded(seed));
+export function flagRound(seed: string, n = ROUND, recent: string[] = []): FlagAnswer[] {
+  // flags you had lately (in any flag game) go to the back, the latest last
+  const age = (id: string) => { const i = recent.indexOf(id); return i < 0 ? recent.length : i; };
+  const list = shuffle(DRAWABLE, seeded(seed)).sort((a, b) => age(b.id) - age(a.id));
   const out: FlagAnswer[] = [];
   const layouts = new Set<Layout>();
-  for (const f of list) if (out.length < n && !layouts.has(f.layout)) { out.push(f); layouts.add(f.layout); }
+  const fresh = list.filter((f) => !recent.includes(f.id));
+  for (const f of fresh.length >= n ? fresh : list) if (out.length < n && !layouts.has(f.layout)) { out.push(f); layouts.add(f.layout); }
   for (const f of list) if (out.length < n && !out.includes(f)) out.push(f);
   return out;
 }

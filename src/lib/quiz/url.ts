@@ -22,6 +22,8 @@ export function configFromParams(p: URLSearchParams): QuizConfig | null {
     boss: p.get('boss') ?? undefined,
     ghost: p.get('level') ? p.get('ghost') ?? undefined : undefined,
     poolSize: Number(p.get('pool')) || undefined,
+    // three letters per country, without separators: a challenge may hold at most 600 characters
+    ...(p.get('avoid') ? { avoid: p.get('avoid')!.match(/[A-Z]{3}/g) ?? [] } : {}),
   };
 }
 export function quizUrl(cfg: Partial<QuizConfig> & { mode: QuizModeId }, start = true): string {
@@ -35,6 +37,7 @@ export function quizUrl(cfg: Partial<QuizConfig> & { mode: QuizModeId }, start =
   if (cfg.count) p.set('count', String(cfg.count));
   if (cfg.focusIds?.length) p.set('focus', cfg.focusIds.join(','));
   if (cfg.customIds?.length) p.set('ids', cfg.customIds.join(','));
+  if (cfg.avoid?.length) p.set('avoid', cfg.avoid.join(''));
   if (cfg.journey) p.set('journey', cfg.journey);
   if (cfg.level) p.set('level', cfg.level);
   else if (cfg.event) p.set('event', cfg.event);

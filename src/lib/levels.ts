@@ -7,7 +7,7 @@ import { MODE_META, type QuizConfig, type QuizModeId, type RegionId } from './qu
 import type { Difficulty } from './xp';
 import { betterTrail, decodeTrail } from './ghost';
 
-export type LevelMode = Exclude<QuizModeId, 'learn' | 'all-countries'>;
+export type LevelMode = Exclude<QuizModeId, 'learn' | 'all-countries' | 'flag-minute'>;
 export type Tier = 'beginner' | 'medium' | 'advanced' | 'expert';
 
 export interface LevelDef {
@@ -50,6 +50,13 @@ export const MASTER_LEVEL = CLASSIC_LEVELS;
 export const isMasterLevel = (id: string) => id.endsWith(`:${MASTER_LEVEL}`);
 /** One of the ten original levels (see above), or one added later? */
 export const isClassicLevel = (id: string) => Number(id.split(':')[1]) <= CLASSIC_LEVELS;
+
+/**
+ * Quizzes added after the levels document of friends (250 entries) was nearly full: all their levels share its one
+ * packed entry, also the first ten (see socialLevels).
+ */
+const PACKED_MODES = new Set(['flag-type', 'flag-match', 'flag-color', 'flag-map', 'estimate', 'cities', 'photo-pin']);
+export const isPackedLevel = (id: string) => !isClassicLevel(id) || PACKED_MODES.has(id.split(':')[0]);
 
 interface Step { id: number; region: RegionId; tier: Tier; pool?: number; variant?: string; fame?: [number, number] }
 const S = (id: number, tier: Tier, region: RegionId, pool?: number): Step => ({ id, tier, region, pool });
@@ -170,8 +177,24 @@ const PHOTO_LADDER: Step[] = [
   P(49, 'expert', 'world', 4, 5),
   P(10, 'expert', 'world', 3, 5),
 ];
+/**
+ * The flag games start harder than the other quizzes and reach the difficult answers sooner. Each game is in another
+ * part of the world than the others on the same level, so they need not share flags (lib/quiz/flagPlan deals them).
+ */
+const FLAG_GAMES = ['flag-type', 'flag-match', 'flag-color', 'flag-map'];
+const FLAG_REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa'];
+const flagLadder = (mode: LevelMode): Step[] => LADDER.map(({ id, region: quizRegion }, i): Step => {
+  const tier: Tier = i < 5 ? 'beginner' : i < 13 ? 'medium' : i < 22 ? 'advanced' : 'expert';
+  let region = i === 0 || id === MASTER_LEVEL ? 'world' : FLAG_REGIONS[(i + FLAG_GAMES.indexOf(mode)) % 4];
+  // matching takes 25 to 30 flags at a time: part of the world is only enough once every flag there takes part
+  if (region === quizRegion || (mode === 'flag-match' && tier !== 'expert')) region = 'world';
+  const pool = region === 'world'
+    ? (i < 5 ? (mode === 'flag-match' ? 90 : 75) : i < 9 ? 90 : i < 13 ? 110 : i < 18 ? 140 : i < 22 ? 170 : undefined)
+    : { beginner: 28, medium: 36, advanced: 42, expert: undefined }[tier];
+  return { id, tier, region, pool };
+});
 const ladderOf = (mode: LevelMode): Step[] =>
-  mode === 'photo-pin' ? PHOTO_LADDER : mode === 'neighbors' || mode === 'border' || mode === 'hop' ? BORDER_LADDER
+  FLAG_GAMES.includes(mode) ? flagLadder(mode) : mode === 'photo-pin' ? PHOTO_LADDER : mode === 'neighbors' || mode === 'border' || mode === 'hop' ? BORDER_LADDER
     : mode === 'landscape' || mode === 'skylines' || mode === 'culture' ? SHORT_LADDER : LADDER;
 
 /**
@@ -194,7 +217,7 @@ const VARIANTS: Partial<Record<LevelMode, { easy: string[]; hard: string[]; worl
   cities: { easy: ['city-guess', 'mixed'], hard: ['mixed', 'city-guess', 'city-numbers'], world: ['mixed', 'city-guess', 'city-numbers', 'city-country', 'city-distance'] },
 };
 
-export const LEVEL_MODES = (Object.keys(MODE_META) as QuizModeId[]).filter((m): m is LevelMode => m !== 'all-countries' && m !== 'learn');
+export const LEVEL_MODES = (Object.keys(MODE_META) as QuizModeId[]).filter((m): m is LevelMode => m !== 'all-countries' && m !== 'learn' && m !== 'flag-minute');
 
 const ladders = new Map<LevelMode, LevelDef[]>();
 export function levelsFor(mode: LevelMode): LevelDef[] {
