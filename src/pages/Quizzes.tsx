@@ -37,7 +37,7 @@ export const QUIZ_GROUPS: { id: 'basics' | 'map' | 'facts' | 'photos' | 'challen
   { id: 'basics', modes: ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors'] },
   { id: 'map', modes: ['pinpoint', 'physical', 'border', 'hop'] },
   { id: 'facts', modes: ['trivia', 'cities', 'higher-lower', 'ranking'] },
-  { id: 'photos', modes: ['culture', 'skylines', 'landscape'] },
+  { id: 'photos', modes: ['photo-pin', 'culture', 'skylines', 'landscape'] },
   { id: 'challenges', modes: ['mystery', 'hot-cold', 'blitz', 'master', 'all-countries'] },
 ];
 export const ORDER: Mode[] = QUIZ_GROUPS.flatMap((g) => g.modes);

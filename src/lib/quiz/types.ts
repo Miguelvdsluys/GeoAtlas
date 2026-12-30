@@ -5,7 +5,7 @@ import type { EstimateSpec } from '@/lib/estimate';
 
 export type QuizModeId =
   | 'hot-cold' | 'hop' | 'find-country' | 'name-country' | 'capitals' | 'flags' | 'silhouettes' | 'neighbors' | 'pinpoint' | 'higher-lower'
-  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines' | 'cities';
+  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines' | 'cities' | 'photo-pin';
 export type GameMode = 'normal' | 'untimed' | 'time-attack' | 'survival' | 'marathon' | 'practice' | 'record' | 'mistakes' | 'review';
 export type RegionId = 'world' | Exclude<Continent, 'antarctica' | 'other'> | 'weak' | 'custom';
 export type InputMode = 'auto' | 'choice' | 'type';
@@ -97,6 +97,8 @@ export interface MapPointQ extends Base {
   pointScore: boolean; // pinpoint-style distance scoring
   /** Dagprik, the pin round of the daily challenge (lib/dagprik): which pin it is, what it is worth and the story */
   dagprik?: { n: number; max: number; clue: string; story: string; wiki?: string };
+  /** "Waar is deze foto?" (lib/photoPin): the photo to place, the country it was taken in and a fact for afterwards */
+  photo?: { file: string; page: string; country: string; fact: string };
 }
 export interface NeighborsQ extends Base { kind: 'neighbors'; country: string; answer: string[] }
 export interface BorderQ extends Base { kind: 'border'; from: string; to: string; shortest: string[] }
@@ -144,6 +146,7 @@ export const MODE_META: Record<Exclude<QuizModeId, 'learn'>, { icon: string; var
   culture: { icon: 'Utensils', variants: ['mixed', 'food', 'festivals', 'customs'], regions: true, input: false, defaultCount: 10 },
   skylines: { icon: 'Building2', variants: ['mixed', 'city', 'country'], regions: true, input: false, defaultCount: 8 },
   cities: { icon: 'MapPinned', variants: ['mixed', 'city-guess', 'city-country', 'city-numbers', 'city-distance'], regions: true, input: false, defaultCount: 10 },
+  'photo-pin': { icon: 'Camera', variants: ['mixed', 'landmark', 'cities', 'nature'], regions: true, input: false, defaultCount: 8 },
   trivia: { icon: 'Lightbulb', variants: ['mixed', 'independence', 'eu', 'euro', 'currency', 'language', 'tld', 'largest-city'], regions: true, input: false, defaultCount: 10 },
   blitz: { icon: 'Timer', variants: ['default'], regions: true, input: false, defaultCount: 0 },
   master: { icon: 'Crown', variants: ['default'], regions: true, input: false, physical: true, defaultCount: 20 },

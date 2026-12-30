@@ -27,6 +27,7 @@ const UA = 'GeoAtlasPhotoFetcher/1.0 (https://github.com/Miguelvdsluys/GeoAtlas;
 const WIDTH = 720;
 
 const { SKYLINES } = await import(join(root, 'src/data/skylines.ts'));
+const { PHOTO_SPOTS } = await import(join(root, 'src/data/photoSpots.ts'));
 const { CULTURE } = await import(join(root, 'src/data/culture.ts'));
 const { CITY_FACTS } = await import(join(root, 'src/data/cityFacts.ts'));
 const countries = JSON.parse(readFileSync(join(root, 'public/data/countries.json'), 'utf8'));
@@ -36,6 +37,7 @@ const titles = new Set([
   ...list.flatMap((c) => (c.landmarks ?? []).map((l) => l.wiki)),
   ...SKYLINES.map((s) => s.wiki),
   ...CITY_FACTS.map((c) => c.wiki),
+  ...PHOTO_SPOTS.flatMap((s) => (s.wiki ? [s.wiki] : [])),
   ...CULTURE.filter((c) => c.wiki).map((c) => c.wiki),
 ]);
 
