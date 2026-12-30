@@ -20,13 +20,19 @@ export const localPhoto = (title: string): { file: string; page: string } | null
 export interface CountryPhoto { file: string; page: string; nl: string; en: string }
 const byCountry = COUNTRY_PHOTOS as Record<string, { f: string; page: string; nl: string; en: string }>;
 
+/** The hand-picked photo of a country, if it has one. */
+export function countryPhotoOf(id: string): CountryPhoto | null {
+  const own = byCountry[id];
+  return own ? { file: `photos/${own.f}`, page: own.page, nl: own.nl, en: own.en } : null;
+}
+
 /**
  * The photo at the top of a country's info panel. Hand-picked ones (scripts/curated/country-photos.mjs) go first, since
  * the lead photo of an article is sometimes a map or a satellite image; otherwise the country's first landmark.
  */
 export function countryPhoto(c: { id: string; landmarks: { wiki: string; nl: string; en: string }[] }): CountryPhoto | null {
-  const own = byCountry[c.id];
-  if (own) return { file: `photos/${own.f}`, page: own.page, nl: own.nl, en: own.en };
+  const own = countryPhotoOf(c.id);
+  if (own) return own;
   const l = c.landmarks[0];
   const p = l && localPhoto(l.wiki);
   return p ? { ...p, nl: l.nl, en: l.en } : null;

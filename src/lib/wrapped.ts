@@ -43,7 +43,7 @@ export interface Wrapped {
 }
 
 const MODE_PERSONA: Record<string, Persona> = {
-  flags: 'flags', capitals: 'capitals', 'find-country': 'maps', 'name-country': 'maps', pinpoint: 'maps', silhouettes: 'shapes', blitz: 'speed',
+  flags: 'flags', capitals: 'capitals', 'find-country': 'maps', 'name-country': 'maps', pinpoint: 'maps', 'photo-pin': 'maps', silhouettes: 'shapes', blitz: 'speed',
 };
 const CONTS: Continent[] = ['europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania'];
 

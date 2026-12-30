@@ -16,6 +16,7 @@ import type {
 import { CULTURE, type CultureCat } from '@/data/culture';
 import { SKYLINES, type SkylineCity } from '@/data/skylines';
 import { hasPhoto } from '@/lib/photos';
+import { fameRange, spotPhoto, spotsOf } from '@/lib/photoPin';
 import { FAMOUS_FEATURES, featureKindLabel, featurePhrase, goodFeatureName } from './features';
 
 export interface GenContext {
@@ -807,6 +808,47 @@ const skylines: Gen = (ctx, pool) => {
 };
 
 /**
+ * Waar is deze foto?: a photo to pin on the map (lib/photoPin). Photos of territories (Greenland, Bora Bora) count
+ * for their part of the world too. A country comes back only when all others had their turn.
+ */
+const photoPin: Gen = (ctx, pool) => {
+  const { tx, rng, atlas, cfg } = ctx;
+  const continent = !['world', 'custom', 'weak'].includes(cfg.region) && !cfg.focusIds?.length;
+  const ids = new Set(pool.map((c) => c.id));
+  const own = cfg.region === 'custom' || cfg.region === 'weak' || !!cfg.focusIds?.length;
+  let all = spotsOf(cfg.variant).filter((s) => { const c = atlas.byId.get(s.c); return c && (continent ? c.continent === cfg.region : !own || ids.has(c.id)); });
+  if (cfg.gameMode === 'mistakes') {
+    const missed = new Set(ctx.mistakes.map((m) => m.key));
+    const again = all.filter((s) => missed.has(`pin:photo:${s.id}`));
+    if (again.length) all = again;
+  }
+  const [from, to] = fameRange(cfg);
+  const known = all.filter((s) => s.fame >= from && s.fame <= to);
+  const free = (list: typeof all) => list.filter((s) => !ctx.used.has(`photo:${s.id}`));
+  let fresh = free(known);
+  // a level first asks about the photos of earlier levels again (levelQuestions); a free quiz takes other photos
+  if (!fresh.length && !cfg.level) fresh = free(all);
+  if (!fresh.length && ['survival', 'marathon', 'time-attack'].includes(cfg.gameMode)) {
+    for (const s of all) ctx.used.delete(`photo:${s.id}`);
+    fresh = known.length ? known : all;
+  }
+  if (!fresh.length) return null;
+  const newCountry = fresh.filter((s) => !ctx.used.has(`photo-c:${s.c}`));
+  const s = pick(newCountry.length ? newCountry : fresh, rng);
+  ctx.used.add(`photo:${s.id}`);
+  ctx.used.add(`photo-c:${s.c}`);
+  const c = atlas.byId.get(s.c)!;
+  const name = s.name[tx.lang === 'nl' ? 'nl' : 'en'], country = tx.name(c);
+  const q: MapPointQ = {
+    id: nid('photo'), kind: 'map-point', skill: 'pin', items: [`pin:photo:${s.id}`], title: tx.t('q.photoPin'),
+    target: { lng: s.lng, lat: s.lat, name: name.includes(country) ? name : `${name} (${country})` }, tolerance: 50, pointScore: true,
+    hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }),
+    photo: { ...spotPhoto(s)!, country: s.c, fact: s.fact[tx.lang === 'nl' ? 'nl' : 'en'] },
+  };
+  return q;
+};
+
+/**
  * Grenshoppen as a quiz: a start and an end country from the quiz pool, a shortest route of the level's length, and
  * a guess budget of that route plus the level's spare guesses. The route itself may pass countries outside the pool.
  */
@@ -851,7 +893,7 @@ export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
       explain: ctx.tx.t('hotcold.answer', { name: ctx.tx.name(c) }) };
   },
   'find-country': findCountry, 'name-country': nameCountry, capitals, flags, silhouettes, neighbors, pinpoint, 'higher-lower': higherLower,
-  landscape, physical, border, mystery, ranking, trivia, culture, skylines,
+  landscape, physical, border, mystery, ranking, trivia, culture, skylines, 'photo-pin': photoPin,
 };
 
 /**
