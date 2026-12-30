@@ -293,7 +293,7 @@ html.native input, html.native textarea { -webkit-user-select: text; user-select
 @media (max-width: 1023px) {
   html[data-playing='true'] .quiz-feedback { position: fixed; left: 12px; right: 12px; bottom: max(8px, env(safe-area-inset-bottom)); }
   .quiz-feedback > .flex-1 { max-height: 22dvh; overflow-y: auto; }
-  .quiz-runner:has(.quiz-feedback) { padding-bottom: 110px; }
+  .quiz-runner:has(.quiz-feedback) { padding-bottom: 136px; }
   .all-countries-game > .mb-4 { margin-bottom: 8px; }
   .all-countries-game .worldmap { min-height: 0; }
 }

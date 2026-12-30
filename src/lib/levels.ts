@@ -139,6 +139,7 @@ const VARIANTS: Partial<Record<LevelMode, { easy: string[]; hard: string[]; worl
   physical: { easy: ['mixed'], hard: ['mixed'], world: ['mountains', 'seas', 'islands', 'rivers', 'lakes', 'mixed'] },
   culture: { easy: ['mixed'], hard: ['mixed'], world: ['food', 'festivals', 'customs', 'mixed'] },
   skylines: { easy: ['country', 'city'], hard: ['city', 'country'] },
+  cities: { easy: ['city-guess', 'mixed'], hard: ['mixed', 'city-guess', 'city-numbers'], world: ['mixed', 'city-guess', 'city-numbers', 'city-country', 'city-distance'] },
 };
 
 export const LEVEL_MODES = (Object.keys(MODE_META) as QuizModeId[]).filter((m): m is LevelMode => m !== 'all-countries' && m !== 'learn');
