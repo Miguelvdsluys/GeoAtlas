@@ -173,18 +173,20 @@ export function Toaster() {
 }
 
 // ------------------------------------------------------------------------------- country picker
-export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, clearOnPick = true, disabled, ariaLabel, dropUp = false }: {
-  onPick: (c: Country, raw: string) => void; placeholder?: string; exclude?: Set<string>; autoFocus?: boolean; pool?: Country[]; clearOnPick?: boolean; disabled?: boolean; ariaLabel?: string;
+/** Text field with suggestions while you type; `spell` gives every spelling of an item. */
+export function SuggestInput<I extends { id: string }>({ items, spell, render, onPick, placeholder, exclude, autoFocus, clearOnPick = true, disabled, ariaLabel, dropUp = false, onRaw, button }: {
+  items: readonly I[]; spell: (item: I) => string[]; render: (item: I) => ReactNode;
+  onPick: (item: I, raw: string) => void; placeholder: string; exclude?: Set<string>; autoFocus?: boolean; clearOnPick?: boolean; disabled?: boolean; ariaLabel?: string;
   /** Open the suggestions above the field (for a field at the bottom of the screen, above the keyboard). */
   dropUp?: boolean;
+  /** What to do with text that matches nothing (by default the field just waits). */
+  onRaw?: (raw: string) => void;
+  /** Label of a button behind the field that hands the answer in. */
+  button?: string;
 }) {
-  const atlas = useAtlas();
-  const { name, t } = useT();
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
-  const items = pool ?? atlas.playable;
-  const spell = (c: Country) => [c.name.nl, c.name.en, ...c.alt];
-  const list = useMemo(() => suggest(q, items.filter((c) => !exclude?.has(c.id)), spell, 6), [q, items, exclude]);
+  const list = useMemo(() => suggest(q, items.filter((c) => !exclude?.has(c.id)), spell, 6), [q, items, exclude]); // eslint-disable-line react-hooks/exhaustive-deps
   // On a phone the keyboard covers the bottom of the screen: open the list on the side with the most room and let it
   // scroll, so no suggestion is hidden behind the keyboard.
   const inputRef = useRef<HTMLInputElement>(null);
@@ -210,23 +212,24 @@ export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, cl
     window.addEventListener('resize', measure);
     return () => { vv?.removeEventListener('resize', measure); vv?.removeEventListener('scroll', measure); window.removeEventListener('resize', measure); };
   }, [open, dropUp, list.length]);
-  const submit = (c?: Country) => {
+  const submit = (c?: I) => {
     const choice = c ?? list[active] ?? bestMatch(q, items, spell)?.item;
-    if (!choice) return;
-    onPick(choice, q);
+    if (choice) onPick(choice, q);
+    else if (onRaw && q.trim()) onRaw(q.trim());
+    else return;
     if (clearOnPick) setQ('');
     setActive(0);
   };
-  return (
-    <div className="relative">
+  const field = (
+    <div className="relative min-w-0 flex-1">
       <input
         ref={inputRef}
         className="input"
         value={q}
         disabled={disabled}
         autoFocus={autoFocus}
-        placeholder={placeholder ?? t('common.typeCountry')}
-        aria-label={ariaLabel ?? placeholder ?? t('common.typeCountry')}
+        placeholder={placeholder}
+        aria-label={ariaLabel ?? placeholder}
         autoComplete="off" autoCorrect="off" spellCheck={false}
         onChange={(e) => { setQ(e.target.value); setActive(0); }}
         onKeyDown={(e) => {
@@ -240,14 +243,26 @@ export function CountryInput({ onPick, placeholder, exclude, autoFocus, pool, cl
           {list.map((c, i) => (
             <li key={c.id} role="option" aria-selected={i === active}>
               <button type="button" className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${i === active ? 'bg-raised' : ''}`} onMouseDown={(e) => { e.preventDefault(); submit(c); }}>
-                <Flag code={c.cca2} className="h-3.5 w-5" />
-                <span className="font-medium">{name(c)}</span>
+                {render(c)}
               </button>
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+  return button ? <div className="flex gap-2">{field}<button type="button" className="btn-primary shrink-0" disabled={disabled || !q.trim()} onClick={() => submit()}>{button}</button></div> : field;
+}
+
+const countryNames = (c: Country) => [c.name.nl, c.name.en, ...c.alt];
+export function CountryInput({ pool, placeholder, ...rest }: {
+  onPick: (c: Country, raw: string) => void; placeholder?: string; exclude?: Set<string>; autoFocus?: boolean; pool?: Country[]; clearOnPick?: boolean; disabled?: boolean; ariaLabel?: string; dropUp?: boolean;
+}) {
+  const atlas = useAtlas();
+  const { name, t } = useT();
+  return (
+    <SuggestInput items={pool ?? atlas.playable} spell={countryNames} placeholder={placeholder ?? t('common.typeCountry')} {...rest}
+      render={(c) => <><Flag code={c.cca2} className="h-3.5 w-5" /><span className="font-medium">{name(c)}</span></>} />
   );
 }
 

@@ -187,9 +187,11 @@ const VARIANTS: Partial<Record<LevelMode, { easy: string[]; hard: string[]; worl
   'higher-lower': { easy: ['area', 'population'], hard: ['mixed', 'density', 'elevation', 'population', 'area'] },
   ranking: { easy: ['area', 'population'], hard: ['mixed', 'latitude', 'density', 'elevation'] },
   trivia: { easy: ['language', 'mixed'], hard: ['currency', 'mixed', 'language'], world: ['language', 'currency', 'mixed', 'largest-city', 'independence'] },
+  estimate: { easy: ['population', 'mixed'], hard: ['distance', 'mixed', 'area', 'elevation', 'density', 'population'], world: ['records', 'population', 'distance', 'years', 'elevation', 'rivers', 'area', 'mixed'] },
   physical: { easy: ['mixed'], hard: ['mixed'], world: ['mountains', 'seas', 'islands', 'rivers', 'lakes', 'mixed'] },
   culture: { easy: ['mixed'], hard: ['mixed'], world: ['food', 'festivals', 'customs', 'mixed'] },
   skylines: { easy: ['country', 'city'], hard: ['city', 'country'] },
+  cities: { easy: ['city-guess', 'mixed'], hard: ['mixed', 'city-guess', 'city-numbers'], world: ['mixed', 'city-guess', 'city-numbers', 'city-country', 'city-distance'] },
 };
 
 export const LEVEL_MODES = (Object.keys(MODE_META) as QuizModeId[]).filter((m): m is LevelMode => m !== 'all-countries' && m !== 'learn');

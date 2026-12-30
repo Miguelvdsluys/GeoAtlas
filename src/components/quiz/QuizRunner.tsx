@@ -5,6 +5,7 @@ import { resultText, shareText } from '@/lib/share';
 import { resultGrade, runAccuracy } from '@/lib/quiz/grade';
 import { PINS, dagprikLine, dagprikPoints, pinPoints } from '@/lib/dagprik';
 import { hotColdCounters } from '@/lib/quiz/hotcold';
+import { estimateCounters } from '@/lib/quiz/estimateCounters';
 import { challengeable, challengeQuiz, newSeed } from '@/lib/challenge';
 import { EVENT_PASS, eventCounter } from '@/lib/events';
 import type { Geometry } from 'geojson';
@@ -20,7 +21,7 @@ import { randomRng, seeded, dayKey, mulberry32 } from '@/lib/random';
 import { clearResume, loadResume, resumeKey, saveResume, type ResumeSnapshot } from '@/lib/quiz/resume';
 import { answerXp, quizBonusXp } from '@/lib/xp';
 import { sfx } from '@/lib/sound';
-import { QuestionView } from './Questions';
+import { QuestionView, StoryCard } from './Questions';
 import { checkAchievements } from './rewards';
 import { BackButton, AnimatedNumber, Confetti, Modal, ProgressBar, Ring, Spinner } from '@/components/ui';
 import { levelById, levelConfig, levelScore, levelsFor, starsFor } from '@/lib/levels';
@@ -229,6 +230,8 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         st.setJourney(cfg.journey, accuracy, accuracy >= pass);
       }
       for (const d of list) {
+        if (cfg.mode === 'cities' && d.r.correct && d.q.kind === 'type' && d.q.suggestFrom === 'cities') st.bumpCounter('cities:guessed');
+        if (cfg.mode === 'cities' && d.q.kind === 'estimate' && d.r.score >= 0.95) st.bumpCounter('cities:sharp');
         if (d.q.kind === 'border' && d.r.score > 0) st.bumpCounter('border:done');
         if (d.q.kind === 'map-point' && (d.r.points ?? 0) >= 950) st.bumpCounter('pin:perfect');
         if (d.q.kind === 'map-point' && d.q.photo && d.r.score >= 1) st.bumpCounter('photo:bullseye');
@@ -236,7 +239,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         if (d.q.kind !== 'map-point' && d.q.title === t('q.shapeRotated') && d.r.correct) st.bumpCounter('rotated:correct');
       }
       // Use the supplied config: the runner's automatically generated challenge seed is fresh for this run.
-      for (const [key, count] of Object.entries(hotColdCounters(given, list))) if (count) st.bumpCounter(key, count);
+      for (const [key, count] of Object.entries({ ...hotColdCounters(given, list), ...estimateCounters(given, list) })) if (count) st.bumpCounter(key, count);
     }
     const unlocked = checkAchievements(atlas);
     sfx.finish();
@@ -389,7 +392,8 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
               <p className="mt-0.5 text-sm text-muted">{current.dagprik.clue}</p>
             </div>
           ) : <h2 className="h-display mb-5 text-center text-2xl leading-tight sm:text-3xl">{current.title}</h2>}
-          <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} showTarget={showTarget} />
+          <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} showTarget={showTarget} given={answer} />
+          {answer && current.story && <StoryCard story={current.story} />}
         </motion.div>
       </AnimatePresence>
 
@@ -405,13 +409,13 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
             <div className="min-w-0 flex-1">
               <div className="font-bold">
                 {current.kind === 'map-point' && current.dagprik ? t('dagprik.points', { n: pinPoints(answer.score, current.dagprik.max), max: current.dagprik.max }) : answer.correct ? t('quiz.correct') : answer.score > 0 ? t('quiz.partial', { pct: Math.round(answer.score * 100) }) : t('quiz.wrong')}
-                {answer.detail && <span className="ml-2 font-semibold text-muted">· {answer.detail}</span>}
+                {answer.detail && current.kind !== 'estimate' && <span className="ml-2 font-semibold text-muted">· {answer.detail}</span>}
                 {done[done.length - 1]?.xp > 0 && <span className="ml-2 text-sm font-bold text-accent">+{done[done.length - 1].xp} XP</span>}
               </div>
               {!answer.correct && answer.given && answer.given !== '—' && !answer.detail && (
                 <div className="text-sm font-semibold text-bad" data-testid="quiz-given">{t('quiz.yourAnswer', { answer: answer.given })}</div>
               )}
-              {!answer.correct && answer.expected && !(current.kind === 'map-point' && (current.dagprik || current.photo)) && <div className="text-sm text-muted">{t('quiz.answerWas', { answer: answer.expected })}</div>}
+              {!answer.correct && answer.expected && current.kind !== 'estimate' && !(current.kind === 'map-point' && (current.dagprik || current.photo)) && <div className="text-sm text-muted">{t('quiz.answerWas', { answer: answer.expected })}</div>}
               {current.explain && <div className="mt-0.5 text-sm text-muted">{current.explain}</div>}
             </div>
             <div className="flex max-w-[48%] shrink-0 flex-col gap-2 sm:max-w-none sm:flex-row sm:items-center">
@@ -539,6 +543,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
               {d.q.kind === 'map-point' && d.q.photo && <img src={photoUrl(d.q.photo.file)} alt="" loading="lazy" className="h-12 w-16 shrink-0 rounded-lg object-cover" />}
               <div className="min-w-0 flex-1 text-sm">
                 <div className="font-semibold">{d.q.kind === 'map-point' && d.q.photo ? d.r.expected : d.q.title}</div>
+                {d.q.kind === 'type' && d.q.prompt.type === 'clue' && <div className="text-muted">{d.q.prompt.text}</div>}
                 <div className="text-muted">
                   {d.q.kind === 'map-point' && d.q.photo ? d.r.detail : d.r.correct ? <span className="text-good">{d.r.expected || d.r.given}</span> : <><span className="text-bad line-through decoration-1">{d.r.given || '—'}</span> → <span className="font-semibold text-ink">{d.r.expected}</span></>}
                   {d.r.detail && !(d.q.kind === 'map-point' && d.q.photo) && <span> · {d.r.detail}</span>}
