@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Swords, Trash2 } from 'lucide-react';
 import { useT, type TKey } from '@/i18n';
+import { levelById } from '@/lib/levels';
 import { MODE_META } from '@/lib/quiz/types';
 import { challengeOutcome, challengeUrl, type Challenge } from '@/lib/challenge';
 import { deleteChallenge, watchChallenges } from '@/state/social';
@@ -24,7 +25,7 @@ export function useChallengeTitle() {
     const mode = p.get('mode') ?? '';
     const level = p.get('level');
     const name = mode in MODE_META ? t(`mode.${mode}.name` as TKey) : mode;
-    return level ? `${name} · ${t('levels.level', { n: level.split(':')[1] })}` : `${name} · ${t('challenge.questions', { n: c.fromTotal })}`;
+    return level ? `${name} · ${t('levels.level', { n: levelById(level)?.n ?? level.split(':')[1] })}` : `${name} · ${t('challenge.questions', { n: c.fromTotal })}`;
   };
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'framer-motion';
-import { X, Loader2 } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { ChevronLeft, X, Loader2 } from 'lucide-react';
 import { create } from 'zustand';
 import { useReducedMotion } from '@/state/settings';
 import { useAtlas } from '@/data/atlas';
@@ -8,11 +9,24 @@ import type { Country } from '@/data/types';
 import { suggest, bestMatch } from '@/lib/fuzzy';
 import { useT } from '@/i18n';
 import { Flag } from '@/components/map/Silhouette';
+import { useBackHandler } from '@/hooks/useBackHandler';
+import { useGoBack } from '@/hooks/useGoBack';
+import { MOBILE_MAIN } from '@/lib/navRoutes';
+
+/** "Terug": one step back, exactly like the phone's own back button. */
+export function BackButton({ className = '' }: { className?: string }) {
+  const { t } = useT();
+  const back = useGoBack();
+  return <button type="button" className={`btn-ghost -ml-3 min-h-[44px] px-3 ${className}`} onClick={back} data-testid="back"><ChevronLeft className="h-5 w-5" />{t('common.back')}</button>;
+}
 
 export function PageHeader({ eyebrow, title, subtitle, actions, icon }: { eyebrow?: string; title: string; subtitle?: string; actions?: ReactNode; icon?: ReactNode }) {
+  // every page that is not in the bottom bar has a way back on the screen itself
+  const back = !MOBILE_MAIN.includes(useLocation().pathname);
   return (
     <header className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
+        {back && <BackButton className="-mt-3 mb-1" />}
         {eyebrow && <div className="label mb-2 flex items-center gap-2">{icon}{eyebrow}</div>}
         <h1 className="h-display text-3xl text-ink sm:text-[2.5rem] sm:leading-[1.1]">{title}</h1>
         {subtitle && <p className="mt-2 max-w-2xl text-[15px] text-muted">{subtitle}</p>}
@@ -89,12 +103,14 @@ export function Modal({ open, onClose, title, children, wide = false, labelledBy
   // search field inside it lost the cursor after each letter.
   const close = useRef(onClose);
   close.current = onClose;
+  useBackHandler(open && (() => close.current()), true);
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
     window.addEventListener('keydown', onKey);
-    const focus = setTimeout(() => ref.current?.querySelector<HTMLElement>('button, input, select, [tabindex]')?.focus(), 30);
+    // no scrolling: a long level list has already scrolled to where you are
+    const focus = setTimeout(() => ref.current?.querySelector<HTMLElement>('button, input, select, [tabindex]')?.focus({ preventScroll: true }), 30);
     return () => { clearTimeout(focus); window.removeEventListener('keydown', onKey); prev?.focus?.(); };
   }, [open]);
   return (

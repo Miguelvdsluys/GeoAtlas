@@ -72,7 +72,7 @@ export default function Conquest() {
     <div className="space-y-5">
       {!playing && (
         <PageHeader eyebrow={t('games.title')} title={t('conquest.title')} subtitle={game && !creating ? undefined : t('conquest.subtitle')} icon={<Globe2 className="h-4 w-4" />}
-          actions={game && uid && social.profile?.active ? <button className="btn-secondary" onClick={() => setCreating((v) => !v)}>{creating ? t('common.back') : <><Plus className="h-4 w-4" />{t('conquest.new')}</>}</button> : undefined} />
+          actions={game && !creating && uid && social.profile?.active ? <button className="btn-secondary" onClick={() => setCreating(true)}><Plus className="h-4 w-4" />{t('conquest.new')}</button> : undefined} />
       )}
       {!playing && !creating && games.length > 1 && game && (
         <Seg value={game.id} onChange={open} ariaLabel={t('conquest.title')} options={games.map((g) => ({ value: g.id, label: g.host === uid ? t('conquest.myGame') : t('conquest.gameOf', { name: g.hostName }) }))} />

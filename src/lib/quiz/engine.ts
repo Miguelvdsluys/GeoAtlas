@@ -6,6 +6,7 @@ import { pick, randomRng, sample, seeded, shuffle, weightedPick, type RNG } from
 import { shortestBorderPath, mainClimateGroup, distanceKm, distanceToGeometry } from '@/lib/geo';
 import { dueKeys, reviewTarget } from './review';
 import { dailyTheme } from './daily';
+import { isClassicLevel, levelConfig, levelsFor, type LevelDef } from '@/lib/levels';
 import { PINS, dagprikQuestion, hasDagprik } from '@/lib/dagprik';
 import { HOP_LEVELS, hopDistances, hopGraphOf, hopRoute } from '@/lib/hop';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
@@ -16,6 +17,7 @@ import { CULTURE, type CultureCat } from '@/data/culture';
 import { SKYLINES, type SkylineCity } from '@/data/skylines';
 import { hasPhoto } from '@/lib/photos';
 import { landQuestion } from './land';
+import { fameRange, spotPhoto, spotsOf } from '@/lib/photoPin';
 import { FAMOUS_FEATURES, featureKindLabel, featurePhrase, goodFeatureName } from './features';
 
 export interface GenContext {
@@ -300,7 +302,15 @@ function featureTargets(ctx: GenContext, pool: Country[], kinds: PhysFeature['ki
   return all.filter((f) => FAMOUS_FEATURES.has(f.id) || (f.rank ?? 9) <= maxRank);
 }
 /** Countries of a feature that lie close to its label point: the nearest one and any within 200 km of it. */
-function nearFeature(atlas: AtlasData, cs: Country[], at: [number, number]): Country[] {
+const nearCache = new WeakMap<AtlasData, Map<string, Country[]>>();
+function nearFeature(atlas: AtlasData, cs: Country[], f: PhysFeature): Country[] {
+  let cache = nearCache.get(atlas);
+  if (!cache) { cache = new Map(); nearCache.set(atlas, cache); }
+  let near = cache.get(f.id);
+  if (!near) { near = nearestCountries(atlas, cs, [f.lng, f.lat]); cache.set(f.id, near); }
+  return near;
+}
+function nearestCountries(atlas: AtlasData, cs: Country[], at: [number, number]): Country[] {
   const ds = cs.map((c) => { const g = atlas.shapeById.get(c.id)?.geometry; return { c, d: g ? distanceToGeometry(at, g) : Infinity }; });
   const min = Math.min(...ds.map((x) => x.d));
   return ds.filter((x) => x.d <= Math.min(min + 200, 700)).map((x) => x.c);
@@ -406,7 +416,9 @@ export function fmtMetric(tx: T, metric: string, v: number): string {
 const landscape: Gen = (ctx, pool) => {
   const { tx, rng, atlas } = ctx;
   const ids = new Set(pool.map((c) => c.id));
-  const lms = atlas.playable.flatMap((c) => c.landmarks.map((l) => ({ c, l }))).filter(({ c, l }) => (ctx.cfg.region === 'world' || ids.has(c.id)) && !ctx.used.has(`lm:${l.wiki}`) && hasPhoto(l.wiki));
+  // the original levels take photos from the whole world, newer ones keep to their best-known countries
+  const wide = ctx.cfg.region === 'world' && !(ctx.cfg.level && !isClassicLevel(ctx.cfg.level));
+  const lms = atlas.playable.flatMap((c) => c.landmarks.map((l) => ({ c, l }))).filter(({ c, l }) => (wide || ids.has(c.id)) && !ctx.used.has(`lm:${l.wiki}`) && hasPhoto(l.wiki));
   if (!lms.length) return null;
   const { c, l } = pick(lms, rng);
   ctx.used.add(`lm:${l.wiki}`);
@@ -473,7 +485,7 @@ const physical: Gen = (ctx, pool) => {
   }
   // Natural Earth links some features to countries that are merely nearby (Belgium for the Channel): only accept
   // countries that really lie at the feature (rivers are checked along their whole course in the data already)
-  const sure = f.kind === 'river' ? cs : nearFeature(atlas, cs, [f.lng, f.lat]);
+  const sure = f.kind === 'river' ? cs : nearFeature(atlas, cs, f);
   if (!sure.length) return null;
   const local = sure.filter((c) => ids.has(c.id) || cfg.region === 'world');
   const correct = pick(local.length ? local : sure, rng);
@@ -797,6 +809,47 @@ const skylines: Gen = (ctx, pool) => {
 };
 
 /**
+ * Waar is deze foto?: a photo to pin on the map (lib/photoPin). Photos of territories (Greenland, Bora Bora) count
+ * for their part of the world too. A country comes back only when all others had their turn.
+ */
+const photoPin: Gen = (ctx, pool) => {
+  const { tx, rng, atlas, cfg } = ctx;
+  const continent = !['world', 'custom', 'weak'].includes(cfg.region) && !cfg.focusIds?.length;
+  const ids = new Set(pool.map((c) => c.id));
+  const own = cfg.region === 'custom' || cfg.region === 'weak' || !!cfg.focusIds?.length;
+  let all = spotsOf(cfg.variant).filter((s) => { const c = atlas.byId.get(s.c); return c && (continent ? c.continent === cfg.region : !own || ids.has(c.id)); });
+  if (cfg.gameMode === 'mistakes') {
+    const missed = new Set(ctx.mistakes.map((m) => m.key));
+    const again = all.filter((s) => missed.has(`pin:photo:${s.id}`));
+    if (again.length) all = again;
+  }
+  const [from, to] = fameRange(cfg);
+  const known = all.filter((s) => s.fame >= from && s.fame <= to);
+  const free = (list: typeof all) => list.filter((s) => !ctx.used.has(`photo:${s.id}`));
+  let fresh = free(known);
+  // a level first asks about the photos of earlier levels again (levelQuestions); a free quiz takes other photos
+  if (!fresh.length && !cfg.level) fresh = free(all);
+  if (!fresh.length && ['survival', 'marathon', 'time-attack'].includes(cfg.gameMode)) {
+    for (const s of all) ctx.used.delete(`photo:${s.id}`);
+    fresh = known.length ? known : all;
+  }
+  if (!fresh.length) return null;
+  const newCountry = fresh.filter((s) => !ctx.used.has(`photo-c:${s.c}`));
+  const s = pick(newCountry.length ? newCountry : fresh, rng);
+  ctx.used.add(`photo:${s.id}`);
+  ctx.used.add(`photo-c:${s.c}`);
+  const c = atlas.byId.get(s.c)!;
+  const name = s.name[tx.lang === 'nl' ? 'nl' : 'en'], country = tx.name(c);
+  const q: MapPointQ = {
+    id: nid('photo'), kind: 'map-point', skill: 'pin', items: [`pin:photo:${s.id}`], title: tx.t('q.photoPin'),
+    target: { lng: s.lng, lat: s.lat, name: name.includes(country) ? name : `${name} (${country})` }, tolerance: 50, pointScore: true,
+    hint: tx.t('q.hint.continent', { continent: tx.continent(c.continent) }),
+    photo: { ...spotPhoto(s)!, country: s.c, fact: s.fact[tx.lang === 'nl' ? 'nl' : 'en'] },
+  };
+  return q;
+};
+
+/**
  * Grenshoppen as a quiz: a start and an end country from the quiz pool, a shortest route of the level's length, and
  * a guess budget of that route plus the level's spare guesses. The route itself may pass countries outside the pool.
  */
@@ -841,7 +894,7 @@ export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
       explain: ctx.tx.t('hotcold.answer', { name: ctx.tx.name(c) }) };
   },
   'find-country': findCountry, 'name-country': nameCountry, capitals, flags, silhouettes, neighbors, pinpoint, 'higher-lower': higherLower,
-  landscape, physical, border, mystery, ranking, trivia, culture, skylines,
+  landscape, physical, border, mystery, ranking, trivia, culture, skylines, 'photo-pin': photoPin,
 };
 
 /** Generate the next question for a quiz; returns null when nothing more can be produced. */
@@ -927,6 +980,63 @@ export function priorLevelSubjects(base: GenContext, earlier: QuizConfig[]): Set
     ctx.used.forEach((k) => prior.add(k));
   }
   return prior;
+}
+
+/** How many levels back a newer level avoids subjects, widest first: it takes the widest that leaves it enough to ask. */
+const LADDER_WINDOWS = [Infinity, 16, 10, 6, 4];
+interface PlayedLevel { prior: Set<string>; own: Set<string> }
+/** Replayed ladders, so opening the next level does not work out all levels before it again. */
+const ladderCache = new WeakMap<AtlasData, Map<string, Map<string, PlayedLevel>>>();
+
+/**
+ * Subjects a level avoids: those of the levels around it in its ladder. The ten original levels only look at each
+ * other, exactly as before newer levels came in between, so their questions (and the scores friends set on them) stay
+ * the same. A newer level avoids the levels before it, as far back as it can, and the original level that comes next.
+ */
+export function levelPrior(base: GenContext, def: LevelDef): Set<string> {
+  const defs = levelsFor(def.mode);
+  const classics = defs.filter((d) => isClassicLevel(d.id));
+  let byMode = ladderCache.get(base.atlas);
+  if (!byMode) { byMode = new Map(); ladderCache.set(base.atlas, byMode); }
+  // names decide which answers look alike, and the map shapes which features can be asked: both change the draw
+  const key = `${def.mode}:${base.tx.lang}:${base.physGeoms ? 1 : 0}`;
+  const done = byMode.get(key) ?? new Map<string, PlayedLevel>();
+  byMode.set(key, done);
+
+  /** Plays the level the way the player will; `released`: it ran out and fell back on subjects it should avoid. */
+  const replay = (d: LevelDef, prior: Set<string>): PlayedLevel & { released: boolean } => {
+    const cfg = levelConfig(d);
+    const left = new Set(prior);
+    const ctx: GenContext = { ...base, cfg, rng: seeded(cfg.seed ?? ''), used: new Set(prior), prior: left, index: 0 };
+    levelQuestions(ctx, cfg.count, seeded('order'));
+    return { prior, own: new Set([...ctx.used].filter((k) => !left.has(k))), released: left.size < prior.size };
+  };
+  const classic = (d: LevelDef): PlayedLevel => {
+    let p = done.get(d.id);
+    if (!p) {
+      const prior = new Set<string>();
+      for (const e of classics) if (e.n < d.n) classic(e).own.forEach((k) => prior.add(k));
+      p = replay(d, prior);
+      done.set(d.id, p);
+    }
+    return p;
+  };
+  const newer = (d: LevelDef): PlayedLevel => {
+    let p = done.get(d.id);
+    if (p) return p;
+    const next = classics.find((c) => c.n > d.n);
+    for (const span of LADDER_WINDOWS) {
+      const prior = new Set<string>(next ? classic(next).own : []);
+      for (const e of defs) if (e.n < d.n && e.n >= d.n - span) played(e).own.forEach((k) => prior.add(k));
+      const r = replay(d, prior);
+      p = r;
+      if (!r.released) break;
+    }
+    done.set(d.id, p!);
+    return p!;
+  };
+  const played = (d: LevelDef) => (isClassicLevel(d.id) ? classic(d) : newer(d));
+  return new Set(played(def).prior);
 }
 
 /** Score for the drag-and-drop ranking: share of correctly ordered pairs (Kendall). */

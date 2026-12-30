@@ -35,7 +35,7 @@ describe('level intro', () => {
     const onStart = vi.fn();
     const def = levelById('flags:3')!;
     render(<MemoryRouter><LevelIntro def={def} onStart={onStart} onBack={() => {}} /></MemoryRouter>);
-    expect(screen.getByText(/Vlaggen · Level 3/)).toBeTruthy();
+    expect(screen.getByText(/Vlaggen · Level 9/)).toBeTruthy();
     expect(screen.getByText('Nog niet gespeeld')).toBeTruthy();
     const board = screen.getByRole('region', { name: 'Vrienden op dit level' });
     expect(board.textContent).toContain('Sam');

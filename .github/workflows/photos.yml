@@ -36,7 +36,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898+github-actions[bot]@users.noreply.github.com'
-          git add public/photos src/data/photos.json
+          git add public/photos src/data/photos.json src/data/country-photos.json
           if git diff --cached --quiet; then echo 'No changes'; exit 0; fi
           git commit -m 'Quizfoto’s bijgewerkt'
           git push origin "HEAD:${GITHUB_REF_NAME}"

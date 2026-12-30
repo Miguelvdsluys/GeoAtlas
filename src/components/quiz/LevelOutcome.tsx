@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion';
 import { Lock, RotateCcw, Star } from 'lucide-react';
 import { useT } from '@/i18n';
-import { LEVEL_COUNT, levelById, levelConfig, levelNeeds, levelsFor } from '@/lib/levels';
+import { levelById, levelConfig, levelNeeds, levelTheme, levelsFor, levelUnlocked } from '@/lib/levels';
+import { useProgress } from '@/state/progress';
 import type { QuizConfig } from '@/lib/quiz/types';
 import { FriendsLevel } from '@/components/FriendsBoard';
 
@@ -12,16 +13,19 @@ export const fmtDuration = (ms: number) => { const s = Math.round(ms / 1000); re
 /** Result of a level attempt: stars, whether the next level opened, retry / next buttons and friends' scores. */
 export function LevelOutcomePanel({ id, outcome, onPlay }: { id: string; outcome: LevelOutcome; onPlay?: (c: QuizConfig) => void }) {
   const { t } = useT();
+  const played = useProgress((s) => s.levels) ?? {};
   const def = levelById(id);
   if (!def) return null;
   const passed = outcome.stars > 0;
-  const next = def.n < LEVEL_COUNT ? levelsFor(def.mode)[def.n] : null;
-  const opened = passed && outcome.prevStars === 0 && !!next;
+  const next = levelsFor(def.mode)[def.n] ?? null;
+  // was the next level still closed before this attempt?
+  const opened = passed && outcome.prevStars === 0 && !!next && !levelUnlocked({ ...played, [id]: { ...played[id], stars: 0 } }, next);
+  const nextClosed = !!next && !levelUnlocked(played, next);
   const [need, two, three] = levelNeeds(def);
   return (
     <div className="grid gap-5 border-b border-line p-5 sm:grid-cols-2">
       <div>
-        <div className="label">{t('levels.level', { n: def.n })} · {t(`region.${def.region}` as never)}{def.pool ? ` · ${t('levels.top', { n: def.pool })}` : ''} · {t(`diff.${def.tier}` as never)}</div>
+        <div className="label">{t('levels.level', { n: def.n })} · {t(`region.${def.region}` as never)}{def.pool ? ` · ${t('levels.top', { n: def.pool })}` : ''}{levelTheme(def) ? ` · ${t(`variant.${levelTheme(def)}` as never)}` : ''} · {t(`diff.${def.tier}` as never)}</div>
         <div className="mt-2 flex gap-1.5" aria-label={t('levels.stars', { n: outcome.stars })}>
           {[1, 2, 3].map((s) => (
             <motion.span key={s} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.2 + s * 0.15, type: 'spring' }}>
@@ -37,7 +41,7 @@ export function LevelOutcomePanel({ id, outcome, onPlay }: { id: string; outcome
         {outcome.stars < 3 && <p className="mt-1 text-xs text-muted">{t('levels.starHint', { two, three, total: def.count })}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
           {onPlay && <button className="btn-secondary" onClick={() => onPlay(levelConfig(def))}><RotateCcw className="h-4 w-4" />{t('levels.retry')}</button>}
-          {onPlay && next && !passed && outcome.prevStars === 0 && (<span className="flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t('levels.lockedNext', { n: next.n })}</span>)}
+          {onPlay && next && nextClosed && (<span className="flex items-center gap-1.5 text-xs text-muted"><Lock className="h-3.5 w-3.5" />{t('levels.lockedNext', { n: next.n })}</span>)}
         </div>
       </div>
       <FriendsLevel id={id} />

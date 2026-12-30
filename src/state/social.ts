@@ -29,7 +29,7 @@ import {
   parseFriendCode,
   socialDaily,
   socialDetail,
-  socialLevels,
+  socialLevels, unpackLevels,
   socialStats,
   type Friendship,
   type SocialDaily,
@@ -528,7 +528,7 @@ export function useSocialData(uid?: string) {
                     );
                     stopLevels = onSnapshot(
                       doc(db, 'socialProfiles', id, 'stats', 'levels'),
-                      (stat) => patch(id, { levels: stat.exists() ? (stat.data() as SocialLevels).levels : undefined, levelTimes: stat.exists() ? (stat.data() as SocialLevels).times : undefined }),
+                      (stat) => { const d = stat.exists() ? unpackLevels(stat.data() as SocialLevels) : undefined; patch(id, { levels: d?.levels, levelTimes: d?.times }); },
                       () => patch(id, { levels: undefined, levelTimes: undefined }),
                     );
                     stopDaily = onSnapshot(

@@ -11,13 +11,29 @@
   "f": "abu-dhabi.jpg",
   "page": "https://en.wikipedia.org/wiki/Abu_Dhabi"
  },
+ "Abu Simbel temples": {
+  "f": "abu-simbel-temples.jpg",
+  "page": "https://en.wikipedia.org/wiki/Abu_Simbel"
+ },
  "Accra": {
   "f": "accra.jpg",
   "page": "https://en.wikipedia.org/wiki/Accra"
  },
+ "Aconcagua": {
+  "f": "aconcagua.jpg",
+  "page": "https://en.wikipedia.org/wiki/Aconcagua"
+ },
  "Addis Ababa": {
   "f": "addis-ababa.jpg",
   "page": "https://en.wikipedia.org/wiki/Addis_Ababa"
+ },
+ "Adelaide": {
+  "f": "adelaide.jpg",
+  "page": "https://en.wikipedia.org/wiki/Adelaide"
+ },
+ "African Renaissance Monument": {
+  "f": "african-renaissance-monument.jpg",
+  "page": "https://en.wikipedia.org/wiki/African_Renaissance_Monument"
  },
  "Afrobeat": {
   "f": "afrobeat.jpg",
@@ -31,13 +47,25 @@
   "f": "algiers.jpg",
   "page": "https://en.wikipedia.org/wiki/Algiers"
  },
+ "Alhambra": {
+  "f": "alhambra.jpg",
+  "page": "https://en.wikipedia.org/wiki/Alhambra"
+ },
  "Alphorn": {
   "f": "alphorn.jpg",
   "page": "https://en.wikipedia.org/wiki/Alphorn"
  },
+ "Amazon Theatre": {
+  "f": "amazon-theatre.jpg",
+  "page": "https://en.wikipedia.org/wiki/Amazon_Theatre"
+ },
  "Amman": {
   "f": "amman.jpg",
   "page": "https://en.wikipedia.org/wiki/Amman"
+ },
+ "Amphitheatre of El Jem": {
+  "f": "amphitheatre-of-el-jem.jpg",
+  "page": "https://en.wikipedia.org/wiki/Amphitheatre_of_El_Jem"
  },
  "Amsterdam": {
   "f": "amsterdam.jpg",
@@ -47,9 +75,25 @@
   "f": "angel-falls.jpg",
   "page": "https://en.wikipedia.org/wiki/Angel_Falls"
  },
+ "Antelope Canyon": {
+  "f": "antelope-canyon.jpg",
+  "page": "https://en.wikipedia.org/wiki/Antelope_Canyon"
+ },
+ "Antigua Guatemala": {
+  "f": "antigua-guatemala.jpg",
+  "page": "https://en.wikipedia.org/wiki/Antigua_Guatemala"
+ },
  "Aoraki / Mount Cook": {
   "f": "aoraki-mount-cook.jpg",
   "page": "https://en.wikipedia.org/wiki/Aoraki_%2F_Mount_Cook"
+ },
+ "Apia": {
+  "f": "apia.jpg",
+  "page": "https://en.wikipedia.org/wiki/Apia"
+ },
+ "Arc de Triomphe": {
+  "f": "arc-de-triomphe.jpg",
+  "page": "https://en.wikipedia.org/wiki/Arc_de_Triomphe"
  },
  "Ardennes": {
   "f": "ardennes.jpg",
@@ -83,6 +127,10 @@
   "f": "athens.jpg",
   "page": "https://en.wikipedia.org/wiki/Athens"
  },
+ "Atomium": {
+  "f": "atomium.jpg",
+  "page": "https://en.wikipedia.org/wiki/Atomium"
+ },
  "Auckland": {
   "f": "auckland.jpg",
   "page": "https://en.wikipedia.org/wiki/Auckland"
@@ -90,6 +138,10 @@
  "Avenue of the Baobabs": {
   "f": "avenue-of-the-baobabs.jpg",
   "page": "https://en.wikipedia.org/wiki/Avenue_of_the_Baobabs"
+ },
+ "Aït Benhaddou": {
+  "f": "ai-t-benhaddou.jpg",
+  "page": "https://en.wikipedia.org/wiki/A%C3%AFt_Benhaddou"
  },
  "Baguette": {
   "f": "baguette.jpg",
@@ -106,6 +158,10 @@
  "Balalaika": {
   "f": "balalaika.jpg",
   "page": "https://en.wikipedia.org/wiki/Balalaika"
+ },
+ "Banaue Rice Terraces": {
+  "f": "banaue-rice-terraces.jpg",
+  "page": "https://en.wikipedia.org/wiki/Banaue_Rice_Terraces"
  },
  "Bandiagara Escarpment": {
   "f": "bandiagara-escarpment.jpg",
@@ -139,9 +195,21 @@
   "f": "belgrade.jpg",
   "page": "https://en.wikipedia.org/wiki/Belgrade"
  },
+ "Belém Tower": {
+  "f": "bele-m-tower.jpg",
+  "page": "https://en.wikipedia.org/wiki/Bel%C3%A9m_Tower"
+ },
  "Berlin": {
   "f": "berlin.jpg",
   "page": "https://en.wikipedia.org/wiki/Berlin"
+ },
+ "Big Ben": {
+  "f": "big-ben.jpg",
+  "page": "https://en.wikipedia.org/wiki/Big_Ben"
+ },
+ "Blyde River Canyon": {
+  "f": "blyde-river-canyon.jpg",
+  "page": "https://en.wikipedia.org/wiki/Blyde_River_Canyon"
  },
  "Bogotá": {
   "f": "bogota.jpg",
@@ -150,6 +218,14 @@
  "Bohemian Switzerland": {
   "f": "bohemian-switzerland.jpg",
   "page": "https://en.wikipedia.org/wiki/Bohemian_Switzerland"
+ },
+ "Bondi Beach": {
+  "f": "bondi-beach.jpg",
+  "page": "https://en.wikipedia.org/wiki/Bondi_Beach"
+ },
+ "Borobudur": {
+  "f": "borobudur.jpg",
+  "page": "https://en.wikipedia.org/wiki/Borobudur"
  },
  "Borscht": {
   "f": "borscht.jpg",
@@ -163,9 +239,17 @@
   "f": "braai.jpg",
   "page": "https://en.wikipedia.org/wiki/Regional_variations_of_barbecue"
  },
+ "Brandenburg Gate": {
+  "f": "brandenburg-gate.jpg",
+  "page": "https://en.wikipedia.org/wiki/Brandenburg_Gate"
+ },
  "Brisbane": {
   "f": "brisbane.jpg",
   "page": "https://en.wikipedia.org/wiki/Brisbane"
+ },
+ "Brooklyn Bridge": {
+  "f": "brooklyn-bridge.jpg",
+  "page": "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
  },
  "Bruges": {
   "f": "bruges.jpg",
@@ -178,6 +262,14 @@
  "Brussels": {
   "f": "brussels.jpg",
   "page": "https://en.wikipedia.org/wiki/Brussels"
+ },
+ "Bryce Canyon National Park": {
+  "f": "bryce-canyon-national-park.jpg",
+  "page": "https://en.wikipedia.org/wiki/Bryce_Canyon_National_Park"
+ },
+ "Bryggen": {
+  "f": "bryggen.jpg",
+  "page": "https://en.wikipedia.org/wiki/Bryggen"
  },
  "Bucharest": {
   "f": "bucharest.jpg",
@@ -195,6 +287,14 @@
   "f": "bunad.jpg",
   "page": "https://en.wikipedia.org/wiki/Bunad"
  },
+ "Burj Al Arab": {
+  "f": "burj-al-arab.jpg",
+  "page": "https://en.wikipedia.org/wiki/Burj_Al_Arab"
+ },
+ "Buzludzha monument": {
+  "f": "buzludzha-monument.jpg",
+  "page": "https://en.wikipedia.org/wiki/Buzludzha_Monument"
+ },
  "Cabo da Roca": {
   "f": "cabo-da-roca.jpg",
   "page": "https://en.wikipedia.org/wiki/Cabo_da_Roca"
@@ -207,9 +307,21 @@
   "f": "cairo.jpg",
   "page": "https://en.wikipedia.org/wiki/Cairo"
  },
+ "Caminito": {
+  "f": "caminito.jpg",
+  "page": "https://en.wikipedia.org/wiki/Caminito"
+ },
+ "Cape Reinga": {
+  "f": "cape-reinga.jpg",
+  "page": "https://en.wikipedia.org/wiki/Cape_Reinga"
+ },
  "Cape Town": {
   "f": "cape-town.jpg",
   "page": "https://en.wikipedia.org/wiki/Cape_Town"
+ },
+ "Cape of Good Hope": {
+  "f": "cape-of-good-hope.jpg",
+  "page": "https://en.wikipedia.org/wiki/Cape_of_Good_Hope"
  },
  "Capoeira": {
   "f": "capoeira.jpg",
@@ -239,6 +351,10 @@
   "f": "casablanca.jpg",
   "page": "https://en.wikipedia.org/wiki/Casablanca"
  },
+ "Cathedral of Brasília": {
+  "f": "cathedral-of-brasi-lia.jpg",
+  "page": "https://en.wikipedia.org/wiki/Cathedral_of_Bras%C3%ADlia"
+ },
  "Caño Cristales": {
   "f": "can-o-cristales.jpg",
   "page": "https://en.wikipedia.org/wiki/Ca%C3%B1o_Cristales"
@@ -255,6 +371,10 @@
   "f": "charyn-canyon.jpg",
   "page": "https://en.wikipedia.org/wiki/Charyn_Canyon"
  },
+ "Chefchaouen": {
+  "f": "chefchaouen.jpg",
+  "page": "https://en.wikipedia.org/wiki/Chefchaouen"
+ },
  "Chicago": {
   "f": "chicago.jpg",
   "page": "https://en.wikipedia.org/wiki/Chicago"
@@ -263,17 +383,45 @@
   "f": "chicken-bus.jpg",
   "page": "https://en.wikipedia.org/wiki/Bus_transport_in_Central_America"
  },
+ "Chimborazo": {
+  "f": "chimborazo.jpg",
+  "page": "https://en.wikipedia.org/wiki/Chimborazo"
+ },
  "Chinese New Year": {
   "f": "chinese-new-year.jpg",
   "page": "https://en.wikipedia.org/wiki/Chinese_New_Year"
  },
  "Chocolate Hills": {
-  "f": "chocolate-hills.jpg",
-  "page": "https://en.wikipedia.org/wiki/Chocolate_Hills"
+  "f": "chocolate-hills-chocolate-hills-over.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Chocolate_Hills_overview.JPG"
  },
  "Chott el Djerid": {
   "f": "chott-el-djerid.jpg",
   "page": "https://en.wikipedia.org/wiki/Chott_el_Djerid"
+ },
+ "Church of Saint George, Lalibela": {
+  "f": "church-of-saint-george-lalibela.jpg",
+  "page": "https://en.wikipedia.org/wiki/Church_of_Saint_George%2C_Lalibela"
+ },
+ "Church of the Good Shepherd, Lake Tekapo": {
+  "f": "church-of-the-good-shepherd-lake-tekapo.jpg",
+  "page": "https://en.wikipedia.org/wiki/Church_of_the_Good_Shepherd%2C_Lake_Tekapo"
+ },
+ "Château Frontenac": {
+  "f": "cha-teau-frontenac.jpg",
+  "page": "https://en.wikipedia.org/wiki/Ch%C3%A2teau_Frontenac"
+ },
+ "Château de Chambord": {
+  "f": "cha-teau-de-chambord.jpg",
+  "page": "https://en.wikipedia.org/wiki/Ch%C3%A2teau_de_Chambord"
+ },
+ "Cinque Terre": {
+  "f": "cinque-terre.jpg",
+  "page": "https://en.wikipedia.org/wiki/Cinque_Terre"
+ },
+ "Cité de Carcassonne": {
+  "f": "cite-de-carcassonne.jpg",
+  "page": "https://en.wikipedia.org/wiki/Cit%C3%A9_de_Carcassonne"
  },
  "Cliffs of Moher": {
   "f": "cliffs-of-moher.jpg",
@@ -283,9 +431,25 @@
   "f": "clog.jpg",
   "page": "https://en.wikipedia.org/wiki/Clog"
  },
+ "Cloud Gate": {
+  "f": "cloud-gate.jpg",
+  "page": "https://en.wikipedia.org/wiki/Cloud_Gate"
+ },
  "Coffee Cultural Landscape of Colombia": {
   "f": "coffee-cultural-landscape-of-colombia.jpg",
   "page": "https://en.wikipedia.org/wiki/Colombian_coffee_growing_axis"
+ },
+ "Colca Canyon": {
+  "f": "colca-canyon.jpg",
+  "page": "https://en.wikipedia.org/wiki/Colca_Canyon"
+ },
+ "Cologne Cathedral": {
+  "f": "cologne-cathedral.jpg",
+  "page": "https://en.wikipedia.org/wiki/Cologne_Cathedral"
+ },
+ "Coober Pedy": {
+  "f": "coober-pedy.jpg",
+  "page": "https://en.wikipedia.org/wiki/Coober_Pedy"
  },
  "Copenhagen": {
   "f": "copenhagen.jpg",
@@ -294,6 +458,18 @@
  "Copper Canyon": {
   "f": "copper-canyon.jpg",
   "page": "https://en.wikipedia.org/wiki/Copper_Canyon"
+ },
+ "Cotopaxi": {
+  "f": "cotopaxi.jpg",
+  "page": "https://en.wikipedia.org/wiki/Cotopaxi"
+ },
+ "Cradle Mountain": {
+  "f": "cradle-mountain.jpg",
+  "page": "https://en.wikipedia.org/wiki/Cradle_Mountain"
+ },
+ "Crater Lake": {
+  "f": "crater-lake.jpg",
+  "page": "https://en.wikipedia.org/wiki/Crater_Lake"
  },
  "Cricket": {
   "f": "cricket.jpg",
@@ -315,6 +491,10 @@
   "f": "dar-es-salaam.jpg",
   "page": "https://en.wikipedia.org/wiki/Dar_es_Salaam"
  },
+ "Darwin, Northern Territory": {
+  "f": "darwin-northern-territory.jpg",
+  "page": "https://en.wikipedia.org/wiki/Darwin%2C_Northern_Territory"
+ },
  "Day of the Dead": {
   "f": "day-of-the-dead.jpg",
   "page": "https://en.wikipedia.org/wiki/Day_of_the_Dead"
@@ -322,6 +502,26 @@
  "Dead Sea": {
   "f": "dead-sea.jpg",
   "page": "https://en.wikipedia.org/wiki/Dead_Sea"
+ },
+ "Delicate Arch": {
+  "f": "delicate-arch.jpg",
+  "page": "https://en.wikipedia.org/wiki/Delicate_Arch"
+ },
+ "Delphi": {
+  "f": "delphi.jpg",
+  "page": "https://en.wikipedia.org/wiki/Delphi"
+ },
+ "Denali": {
+  "f": "denali.jpg",
+  "page": "https://en.wikipedia.org/wiki/Denali"
+ },
+ "Devils Tower": {
+  "f": "devils-tower.jpg",
+  "page": "https://en.wikipedia.org/wiki/Devils_Tower"
+ },
+ "Diamond Head, Hawaii": {
+  "f": "diamond-head-hawaii.jpg",
+  "page": "https://en.wikipedia.org/wiki/Diamond_Head%2C_Hawaii"
  },
  "Didgeridoo": {
   "f": "didgeridoo.jpg",
@@ -339,6 +539,10 @@
   "f": "dolomites.jpg",
   "page": "https://en.wikipedia.org/wiki/Dolomites"
  },
+ "Drakensberg": {
+  "f": "drakensberg.jpg",
+  "page": "https://en.wikipedia.org/wiki/Drakensberg"
+ },
  "Dubai": {
   "f": "dubai.jpg",
   "page": "https://en.wikipedia.org/wiki/Dubai"
@@ -351,13 +555,41 @@
   "f": "dubrovnik.jpg",
   "page": "https://en.wikipedia.org/wiki/Dubrovnik"
  },
+ "Dune of Pilat": {
+  "f": "dune-of-pilat.jpg",
+  "page": "https://en.wikipedia.org/wiki/Dune_of_Pilat"
+ },
+ "Dunedin": {
+  "f": "dunedin.jpg",
+  "page": "https://en.wikipedia.org/wiki/Dunedin"
+ },
+ "Easter Island": {
+  "f": "easter-island.jpg",
+  "page": "https://en.wikipedia.org/wiki/Easter_Island"
+ },
+ "Edinburgh Castle": {
+  "f": "edinburgh-castle.jpg",
+  "page": "https://en.wikipedia.org/wiki/Edinburgh_Castle"
+ },
  "Edinburgh": {
   "f": "edinburgh.jpg",
   "page": "https://en.wikipedia.org/wiki/Edinburgh"
  },
+ "Eilean Donan": {
+  "f": "eilean-donan.jpg",
+  "page": "https://en.wikipedia.org/wiki/Eilean_Donan"
+ },
+ "El Peñón de Guatapé": {
+  "f": "el-pen-o-n-de-guatape.jpg",
+  "page": "https://en.wikipedia.org/wiki/El_Pe%C3%B1%C3%B3n_de_Guatap%C3%A9"
+ },
  "Ennedi Plateau": {
   "f": "ennedi-plateau.jpg",
   "page": "https://en.wikipedia.org/wiki/Ennedi_Plateau"
+ },
+ "Erasmusbrug": {
+  "f": "erasmusbrug.jpg",
+  "page": "https://en.wikipedia.org/wiki/Erasmusbrug"
  },
  "Erg Chebbi": {
   "f": "erg-chebbi.jpg",
@@ -370,6 +602,10 @@
  "Fado": {
   "f": "fado.jpg",
   "page": "https://en.wikipedia.org/wiki/Fado"
+ },
+ "Faisal Mosque": {
+  "f": "faisal-mosque.jpg",
+  "page": "https://en.wikipedia.org/wiki/Faisal_Mosque"
  },
  "Falafel": {
   "f": "falafel.jpg",
@@ -387,13 +623,25 @@
   "f": "fantasy-coffin.jpg",
   "page": "https://en.wikipedia.org/wiki/Fantasy_coffin"
  },
+ "Fasil Ghebbi": {
+  "f": "fasil-ghebbi.jpg",
+  "page": "https://en.wikipedia.org/wiki/Fasil_Ghebbi"
+ },
  "Felucca": {
   "f": "felucca.jpg",
   "page": "https://en.wikipedia.org/wiki/Felucca"
  },
+ "Fernando de Noronha": {
+  "f": "fernando-de-noronha.jpg",
+  "page": "https://en.wikipedia.org/wiki/Fernando_de_Noronha"
+ },
  "Finnish sauna": {
   "f": "finnish-sauna.jpg",
   "page": "https://en.wikipedia.org/wiki/Finnish_sauna"
+ },
+ "Fish River Canyon": {
+  "f": "fish-river-canyon.jpg",
+  "page": "https://en.wikipedia.org/wiki/Fish_River_Canyon"
  },
  "Fish and chips": {
   "f": "fish-and-chips.jpg",
@@ -403,6 +651,10 @@
   "f": "flamenco.jpg",
   "page": "https://en.wikipedia.org/wiki/Flamenco"
  },
+ "Flinders Street railway station": {
+  "f": "flinders-street-railway-station.jpg",
+  "page": "https://en.wikipedia.org/wiki/Flinders_Street_railway_station"
+ },
  "Florence": {
   "f": "florence.jpg",
   "page": "https://en.wikipedia.org/wiki/Florence"
@@ -411,9 +663,21 @@
   "f": "fondue.jpg",
   "page": "https://en.wikipedia.org/wiki/Fondue"
  },
+ "Forbidden City": {
+  "f": "forbidden-city.jpg",
+  "page": "https://en.wikipedia.org/wiki/Forbidden_City"
+ },
  "Frankfurt": {
   "f": "frankfurt.jpg",
   "page": "https://en.wikipedia.org/wiki/Frankfurt"
+ },
+ "Franz Josef Glacier": {
+  "f": "franz-josef-glacier.jpg",
+  "page": "https://en.wikipedia.org/wiki/Franz_Josef_Glacier"
+ },
+ "Fushimi Inari-taisha": {
+  "f": "fushimi-inari-taisha.jpg",
+  "page": "https://en.wikipedia.org/wiki/Fushimi_Inari-taisha"
  },
  "Galápagos Islands": {
   "f": "gala-pagos-islands.jpg",
@@ -423,13 +687,45 @@
   "f": "gamelan.jpg",
   "page": "https://en.wikipedia.org/wiki/Gamelan"
  },
+ "Gateway Arch": {
+  "f": "gateway-arch.jpg",
+  "page": "https://en.wikipedia.org/wiki/Gateway_Arch"
+ },
  "Geirangerfjord": {
   "f": "geirangerfjord.jpg",
   "page": "https://en.wikipedia.org/wiki/Geirangerfjord"
  },
+ "Ghardaïa": {
+  "f": "ghardai-a.jpg",
+  "page": "https://en.wikipedia.org/wiki/Gharda%C3%AFa"
+ },
  "Giant's Causeway": {
   "f": "giant-s-causeway.jpg",
   "page": "https://en.wikipedia.org/wiki/Giant's_Causeway"
+ },
+ "Giethoorn": {
+  "f": "giethoorn.jpg",
+  "page": "https://en.wikipedia.org/wiki/Giethoorn"
+ },
+ "Giza pyramid complex": {
+  "f": "giza-pyramid-complex.jpg",
+  "page": "https://en.wikipedia.org/wiki/Giza_pyramid_complex"
+ },
+ "Gold Coast, Queensland": {
+  "f": "gold-coast-queensland.jpg",
+  "page": "https://en.wikipedia.org/wiki/Gold_Coast%2C_Queensland"
+ },
+ "Golden Bridge (Vietnam)": {
+  "f": "golden-bridge-vietnam.jpg",
+  "page": "https://en.wikipedia.org/wiki/Golden_Bridge_(Vietnam)"
+ },
+ "Golden Gate Bridge": {
+  "f": "golden-gate-bridge.jpg",
+  "page": "https://en.wikipedia.org/wiki/Golden_Gate_Bridge"
+ },
+ "Golden Temple": {
+  "f": "golden-temple.jpg",
+  "page": "https://en.wikipedia.org/wiki/Golden_Temple"
  },
  "Goulash": {
   "f": "goulash.jpg",
@@ -439,6 +735,10 @@
   "f": "grand-canyon.jpg",
   "page": "https://en.wikipedia.org/wiki/Grand_Canyon"
  },
+ "Grand Prismatic Spring": {
+  "f": "grand-prismatic-spring.jpg",
+  "page": "https://en.wikipedia.org/wiki/Grand_Prismatic_Spring"
+ },
  "Great Barrier Reef": {
   "f": "great-barrier-reef.jpg",
   "page": "https://en.wikipedia.org/wiki/Great_Barrier_Reef"
@@ -447,17 +747,49 @@
   "f": "great-blue-hole.jpg",
   "page": "https://en.wikipedia.org/wiki/Great_Blue_Hole"
  },
+ "Great Sphinx of Giza": {
+  "f": "great-sphinx-of-giza.jpg",
+  "page": "https://en.wikipedia.org/wiki/Great_Sphinx_of_Giza"
+ },
+ "Great Wall of China": {
+  "f": "great-wall-of-china.jpg",
+  "page": "https://en.wikipedia.org/wiki/Great_Wall_of_China"
+ },
+ "Great Zimbabwe": {
+  "f": "great-zimbabwe.jpg",
+  "page": "https://en.wikipedia.org/wiki/Great_Zimbabwe"
+ },
  "Guadalajara": {
   "f": "guadalajara.jpg",
   "page": "https://en.wikipedia.org/wiki/Guadalajara"
+ },
+ "Guanajuato City": {
+  "f": "guanajuato-city.jpg",
+  "page": "https://en.wikipedia.org/wiki/Guanajuato_(city)"
  },
  "Guatemala City": {
   "f": "guatemala-city.jpg",
   "page": "https://en.wikipedia.org/wiki/Guatemala_City"
  },
+ "Guggenheim Museum Bilbao": {
+  "f": "guggenheim-museum-bilbao.jpg",
+  "page": "https://en.wikipedia.org/wiki/Guggenheim_Museum_Bilbao"
+ },
+ "Gullfoss": {
+  "f": "gullfoss.jpg",
+  "page": "https://en.wikipedia.org/wiki/Gullfoss"
+ },
+ "Gyeongbokgung": {
+  "f": "gyeongbokgung.jpg",
+  "page": "https://en.wikipedia.org/wiki/Gyeongbokgung"
+ },
  "Hagelslag": {
   "f": "hagelslag.jpg",
   "page": "https://en.wikipedia.org/wiki/Hagelslag"
+ },
+ "Hagia Sophia": {
+  "f": "hagia-sophia.jpg",
+  "page": "https://en.wikipedia.org/wiki/Hagia_Sophia"
  },
  "Haka": {
   "f": "haka.jpg",
@@ -466,6 +798,10 @@
  "Hallstatt": {
   "f": "hallstatt.jpg",
   "page": "https://en.wikipedia.org/wiki/Hallstatt"
+ },
+ "Hampi": {
+  "f": "hampi.jpg",
+  "page": "https://en.wikipedia.org/wiki/Hampi"
  },
  "Hanami": {
   "f": "hanami.jpg",
@@ -479,21 +815,57 @@
   "f": "harissa.jpg",
   "page": "https://en.wikipedia.org/wiki/Harissa"
  },
+ "Hassan II Mosque": {
+  "f": "hassan-ii-mosque.jpg",
+  "page": "https://en.wikipedia.org/wiki/Hassan_II_Mosque"
+ },
  "Havana": {
   "f": "havana.jpg",
   "page": "https://en.wikipedia.org/wiki/Havana"
+ },
+ "Hawa Mahal": {
+  "f": "hawa-mahal.jpg",
+  "page": "https://en.wikipedia.org/wiki/Hawa_Mahal"
  },
  "Helsinki": {
   "f": "helsinki.jpg",
   "page": "https://en.wikipedia.org/wiki/Helsinki"
  },
+ "Himeji Castle": {
+  "f": "himeji-castle.jpg",
+  "page": "https://en.wikipedia.org/wiki/Himeji_Castle"
+ },
  "Ho Chi Minh City": {
   "f": "ho-chi-minh-city.jpg",
   "page": "https://en.wikipedia.org/wiki/Ho_Chi_Minh_City"
  },
+ "Hobart": {
+  "f": "hobart.jpg",
+  "page": "https://en.wikipedia.org/wiki/Hobart"
+ },
+ "Hobbiton Movie Set": {
+  "f": "hobbiton-movie-set.jpg",
+  "page": "https://en.wikipedia.org/wiki/Hobbiton_Movie_Set"
+ },
  "Hongi": {
   "f": "hongi.jpg",
   "page": "https://en.wikipedia.org/wiki/Hongi"
+ },
+ "Horseshoe Bend (Arizona)": {
+  "f": "horseshoe-bend-arizona.jpg",
+  "page": "https://en.wikipedia.org/wiki/Horseshoe_Bend_(Arizona)"
+ },
+ "Huacachina": {
+  "f": "huacachina.jpg",
+  "page": "https://en.wikipedia.org/wiki/Huacachina"
+ },
+ "Huangshan": {
+  "f": "huangshan.jpg",
+  "page": "https://en.wikipedia.org/wiki/Huangshan"
+ },
+ "Hunza Valley": {
+  "f": "hunza-valley.jpg",
+  "page": "https://en.wikipedia.org/wiki/Hunza_Valley"
  },
  "Hurling": {
   "f": "hurling.jpg",
@@ -543,6 +915,14 @@
   "f": "istanbul.jpg",
   "page": "https://en.wikipedia.org/wiki/Istanbul"
  },
+ "Itchan Kala": {
+  "f": "itchan-kala.jpg",
+  "page": "https://en.wikipedia.org/wiki/Itchan_Kala"
+ },
+ "Itsukushima Shrine": {
+  "f": "itsukushima-shrine.jpg",
+  "page": "https://en.wikipedia.org/wiki/Itsukushima_Shrine"
+ },
  "Jakarta": {
   "f": "jakarta.jpg",
   "page": "https://en.wikipedia.org/wiki/Jakarta"
@@ -555,6 +935,10 @@
   "f": "jerusalem.jpg",
   "page": "https://en.wikipedia.org/wiki/Jerusalem"
  },
+ "Jiuzhaigou": {
+  "f": "jiuzhaigou.jpg",
+  "page": "https://en.wikipedia.org/wiki/Jiuzhaigou"
+ },
  "Johannesburg": {
   "f": "johannesburg.jpg",
   "page": "https://en.wikipedia.org/wiki/Johannesburg"
@@ -563,13 +947,33 @@
   "f": "jollof-rice.jpg",
   "page": "https://en.wikipedia.org/wiki/Jollof_rice"
  },
+ "Jungfrau": {
+  "f": "jungfrau.jpg",
+  "page": "https://en.wikipedia.org/wiki/Jungfrau"
+ },
  "Jökulsárlón": {
   "f": "jo-kulsa-rlo-n.jpg",
   "page": "https://en.wikipedia.org/wiki/J%C3%B6kuls%C3%A1rl%C3%B3n"
  },
+ "K'gari": {
+  "f": "k-gari.jpg",
+  "page": "https://en.wikipedia.org/wiki/K'gari"
+ },
  "K2": {
   "f": "k2.jpg",
   "page": "https://en.wikipedia.org/wiki/K2"
+ },
+ "Kakadu National Park": {
+  "f": "kakadu-national-park.jpg",
+  "page": "https://en.wikipedia.org/wiki/Kakadu_National_Park"
+ },
+ "Karnak": {
+  "f": "karnak.jpg",
+  "page": "https://en.wikipedia.org/wiki/Karnak"
+ },
+ "Kata Tjuta": {
+  "f": "kata-tjuta.jpg",
+  "page": "https://en.wikipedia.org/wiki/Kata_Tjuta"
  },
  "Kathmandu": {
   "f": "kathmandu.jpg",
@@ -583,9 +987,17 @@
   "f": "kazbek.jpg",
   "page": "https://en.wikipedia.org/wiki/Mount_Kazbek"
  },
+ "Kelimutu": {
+  "f": "kelimutu.jpg",
+  "page": "https://en.wikipedia.org/wiki/Kelimutu"
+ },
  "Kente cloth": {
   "f": "kente-cloth.jpg",
   "page": "https://en.wikipedia.org/wiki/Kente_cloth"
+ },
+ "Keukenhof": {
+  "f": "keukenhof.jpg",
+  "page": "https://en.wikipedia.org/wiki/Keukenhof"
  },
  "Kigali": {
   "f": "kigali.jpg",
@@ -607,6 +1019,22 @@
   "f": "kinderdijk.jpg",
   "page": "https://en.wikipedia.org/wiki/Kinderdijk"
  },
+ "Kinkaku-ji": {
+  "f": "kinkaku-ji.jpg",
+  "page": "https://en.wikipedia.org/wiki/Kinkaku-ji"
+ },
+ "Kirkjufell": {
+  "f": "kirkjufell.jpg",
+  "page": "https://en.wikipedia.org/wiki/Kirkjufell"
+ },
+ "Kizhi Pogost": {
+  "f": "kizhi-pogost.jpg",
+  "page": "https://en.wikipedia.org/wiki/Kizhi_Pogost"
+ },
+ "Klyuchevskaya Sopka": {
+  "f": "klyuchevskaya-sopka.jpg",
+  "page": "https://en.wikipedia.org/wiki/Klyuchevskaya_Sopka"
+ },
  "Koli National Park": {
   "f": "koli-national-park.jpg",
   "page": "https://en.wikipedia.org/wiki/Koli_National_Park"
@@ -624,8 +1052,8 @@
   "page": "https://en.wikipedia.org/wiki/Kuala_Lumpur"
  },
  "Kuang Si Falls": {
-  "f": "kuang-si-falls.jpg",
-  "page": "https://en.wikipedia.org/wiki/Kuang_Si_Falls"
+  "f": "kuang-si-falls-kuang-si-falls-and-i.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Kuang_Si_Falls_and_its_emerald_water_pools_in_Luang_Prabang_province_Laos.jpg"
  },
  "Kumari (goddess)": {
   "f": "kumari-goddess.jpg",
@@ -643,29 +1071,57 @@
   "f": "kyoto.jpg",
   "page": "https://en.wikipedia.org/wiki/Kyoto"
  },
+ "Kīlauea": {
+  "f": "ki-lauea.jpg",
+  "page": "https://en.wikipedia.org/wiki/K%C4%ABlauea"
+ },
+ "La Mano de Punta del Este": {
+  "f": "la-mano-de-punta-del-este.jpg",
+  "page": "https://en.wikipedia.org/wiki/La_Mano_de_Punta_del_Este"
+ },
  "La Paz": {
   "f": "la-paz.jpg",
   "page": "https://en.wikipedia.org/wiki/La_Paz"
+ },
+ "La Santísima Trinidad de Paraná": {
+  "f": "la-santi-sima-trinidad-de-parana.jpg",
+  "page": "https://en.wikipedia.org/wiki/La_Sant%C3%ADsima_Trinidad_de_Paran%C3%A1"
  },
  "Lagos": {
   "f": "lagos.jpg",
   "page": "https://en.wikipedia.org/wiki/Lagos"
  },
  "Lake Atitlán": {
-  "f": "lake-atitla-n.jpg",
-  "page": "https://en.wikipedia.org/wiki/Lake_Atitl%C3%A1n"
+  "f": "lake-atitla-n-la-casa-del-mundo-jp.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:La_Casa_del_Mundo.jpg"
  },
  "Lake Baikal": {
-  "f": "lake-baikal.jpg",
-  "page": "https://en.wikipedia.org/wiki/Lake_Baikal"
+  "f": "lake-baikal-lake-baikal-in-winte.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Lake_Baikal_in_winter.jpg"
  },
  "Lake Bled": {
   "f": "lake-bled.jpg",
   "page": "https://en.wikipedia.org/wiki/Lake_Bled"
  },
+ "Lake Como": {
+  "f": "lake-como.jpg",
+  "page": "https://en.wikipedia.org/wiki/Lake_Como"
+ },
  "Lake District": {
   "f": "lake-district.jpg",
   "page": "https://en.wikipedia.org/wiki/Lake_District"
+ },
+ "Lake Hillier": {
+  "f": "lake-hillier.jpg",
+  "page": "https://en.wikipedia.org/wiki/Lake_Hillier"
+ },
+ "Lake Louise (Alberta)": {
+  "f": "lake-louise-alberta.jpg",
+  "page": "https://en.wikipedia.org/wiki/Lake_Louise_(Alberta)"
+ },
+ "Lake Pukaki": {
+  "f": "lake-pukaki.jpg",
+  "page": "https://en.wikipedia.org/wiki/Lake_Pukaki"
  },
  "Lake Retba": {
   "f": "lake-retba.jpg",
@@ -679,9 +1135,21 @@
   "f": "le-morne-brabant.jpg",
   "page": "https://en.wikipedia.org/wiki/Le_Morne_Brabant"
  },
+ "Leaning Tower of Pisa": {
+  "f": "leaning-tower-of-pisa.jpg",
+  "page": "https://en.wikipedia.org/wiki/Leaning_Tower_of_Pisa"
+ },
  "Lençóis Maranhenses National Park": {
   "f": "lenc-o-is-maranhenses-national-park.jpg",
   "page": "https://en.wikipedia.org/wiki/Len%C3%A7%C3%B3is_Maranhenses_National_Park"
+ },
+ "Leptis Magna": {
+  "f": "leptis-magna.jpg",
+  "page": "https://en.wikipedia.org/wiki/Leptis_Magna"
+ },
+ "Leshan Giant Buddha": {
+  "f": "leshan-giant-buddha.jpg",
+  "page": "https://en.wikipedia.org/wiki/Leshan_Giant_Buddha"
  },
  "Li River": {
   "f": "li-river.jpg",
@@ -711,6 +1179,10 @@
   "f": "los-angeles.jpg",
   "page": "https://en.wikipedia.org/wiki/Los_Angeles"
  },
+ "Louvre Pyramid": {
+  "f": "louvre-pyramid.jpg",
+  "page": "https://en.wikipedia.org/wiki/Louvre_Pyramid"
+ },
  "Luanda": {
   "f": "luanda.jpg",
   "page": "https://en.wikipedia.org/wiki/Luanda"
@@ -735,6 +1207,10 @@
   "f": "maghrebi-mint-tea.jpg",
   "page": "https://en.wikipedia.org/wiki/Maghrebi_mint_tea"
  },
+ "Malbork Castle": {
+  "f": "malbork-castle.jpg",
+  "page": "https://en.wikipedia.org/wiki/Malbork_Castle"
+ },
  "Manila": {
   "f": "manila.jpg",
   "page": "https://en.wikipedia.org/wiki/Manila"
@@ -755,6 +1231,10 @@
   "f": "marrakesh.jpg",
   "page": "https://en.wikipedia.org/wiki/Marrakesh"
  },
+ "Masada": {
+  "f": "masada.jpg",
+  "page": "https://en.wikipedia.org/wiki/Masada"
+ },
  "Mate (drink)": {
   "f": "mate-drink.jpg",
   "page": "https://en.wikipedia.org/wiki/Mate_(drink)"
@@ -763,6 +1243,10 @@
   "f": "matterhorn.jpg",
   "page": "https://en.wikipedia.org/wiki/Matterhorn"
  },
+ "Mayon": {
+  "f": "mayon.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mayon"
+ },
  "Medellín": {
   "f": "medelli-n.jpg",
   "page": "https://en.wikipedia.org/wiki/Medell%C3%ADn"
@@ -770,6 +1254,10 @@
  "Melbourne": {
   "f": "melbourne.jpg",
   "page": "https://en.wikipedia.org/wiki/Melbourne"
+ },
+ "Merlion": {
+  "f": "merlion.jpg",
+  "page": "https://en.wikipedia.org/wiki/Merlion"
  },
  "Meteora": {
   "f": "meteora.jpg",
@@ -799,9 +1287,17 @@
   "f": "moai.jpg",
   "page": "https://en.wikipedia.org/wiki/Moai"
  },
+ "Moeraki Boulders": {
+  "f": "moeraki-boulders.jpg",
+  "page": "https://en.wikipedia.org/wiki/Moeraki_Boulders"
+ },
  "Mola (art form)": {
   "f": "mola-art-form.jpg",
   "page": "https://en.wikipedia.org/wiki/Mola_(art_form)"
+ },
+ "Mont Blanc": {
+  "f": "mont-blanc.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mont_Blanc"
  },
  "Mont-Saint-Michel": {
   "f": "mont-saint-michel.jpg",
@@ -818,6 +1314,10 @@
  "Monument Valley": {
   "f": "monument-valley.jpg",
   "page": "https://en.wikipedia.org/wiki/Monument_Valley"
+ },
+ "Moorea": {
+  "f": "moorea.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mo%CA%BCorea"
  },
  "Moraine Lake": {
   "f": "moraine-lake.jpg",
@@ -839,9 +1339,17 @@
   "f": "mount-bromo.jpg",
   "page": "https://en.wikipedia.org/wiki/Mount_Bromo"
  },
+ "Mount Cameroon": {
+  "f": "mount-cameroon.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mount_Cameroon"
+ },
  "Mount Damavand": {
   "f": "mount-damavand.jpg",
   "page": "https://en.wikipedia.org/wiki/Mount_Damavand"
+ },
+ "Mount Etna": {
+  "f": "mount-etna.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mount_Etna"
  },
  "Mount Everest": {
   "f": "mount-everest.jpg",
@@ -851,6 +1359,10 @@
   "f": "mount-fuji.jpg",
   "page": "https://en.wikipedia.org/wiki/Mount_Fuji"
  },
+ "Mount Kenya": {
+  "f": "mount-kenya.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mount_Kenya"
+ },
  "Mount Kilimanjaro": {
   "f": "mount-kilimanjaro.jpg",
   "page": "https://en.wikipedia.org/wiki/Mount_Kilimanjaro"
@@ -859,9 +1371,45 @@
   "f": "mount-kinabalu.jpg",
   "page": "https://en.wikipedia.org/wiki/Mount_Kinabalu"
  },
+ "Mount Nemrut": {
+  "f": "mount-nemrut.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mount_Nemrut"
+ },
  "Mount Nyiragongo": {
   "f": "mount-nyiragongo.jpg",
   "page": "https://en.wikipedia.org/wiki/Mount_Nyiragongo"
+ },
+ "Mount Roraima": {
+  "f": "mount-roraima.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mount_Roraima"
+ },
+ "Mount Rushmore": {
+  "f": "mount-rushmore.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mount_Rushmore"
+ },
+ "Mount St. Helens": {
+  "f": "mount-st-helens.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mount_St._Helens"
+ },
+ "Mount Taranaki": {
+  "f": "mount-taranaki.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mount_Taranaki"
+ },
+ "Mount Tavurvur": {
+  "f": "mount-tavurvur.jpg",
+  "page": "https://en.wikipedia.org/wiki/Tavurvur"
+ },
+ "Mount Tongariro": {
+  "f": "mount-tongariro.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mount_Tongariro"
+ },
+ "Mount Wilhelm": {
+  "f": "mount-wilhelm.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mount_Wilhelm"
+ },
+ "Mount Yasur": {
+  "f": "mount-yasur.jpg",
+  "page": "https://en.wikipedia.org/wiki/Mount_Yasur"
  },
  "Muay Thai": {
   "f": "muay-thai.jpg",
@@ -870,6 +1418,10 @@
  "Mumbai": {
   "f": "mumbai.jpg",
   "page": "https://en.wikipedia.org/wiki/Mumbai"
+ },
+ "Murchison Falls": {
+  "f": "murchison-falls.jpg",
+  "page": "https://en.wikipedia.org/wiki/Murchison_Falls"
  },
  "Møns Klint": {
   "f": "m-ns-klint.jpg",
@@ -891,6 +1443,14 @@
   "f": "namaste.jpg",
   "page": "https://en.wikipedia.org/wiki/Namaste"
  },
+ "Nan Madol": {
+  "f": "nan-madol.jpg",
+  "page": "https://en.wikipedia.org/wiki/Nan_Madol"
+ },
+ "Navagio": {
+  "f": "navagio.jpg",
+  "page": "https://en.wikipedia.org/wiki/Navagio_Beach"
+ },
  "Nazar (amulet)": {
   "f": "nazar-amulet.jpg",
   "page": "https://en.wikipedia.org/wiki/Nazar_(amulet)"
@@ -903,6 +1463,10 @@
   "f": "necktie.jpg",
   "page": "https://en.wikipedia.org/wiki/Necktie"
  },
+ "Neuschwanstein Castle": {
+  "f": "neuschwanstein-castle.jpg",
+  "page": "https://en.wikipedia.org/wiki/Neuschwanstein_Castle"
+ },
  "New Delhi": {
   "f": "new-delhi.jpg",
   "page": "https://en.wikipedia.org/wiki/New_Delhi"
@@ -911,9 +1475,21 @@
   "f": "new-york-city.jpg",
   "page": "https://en.wikipedia.org/wiki/New_York_City"
  },
+ "Ngorongoro Conservation Area": {
+  "f": "ngorongoro-conservation-area.jpg",
+  "page": "https://en.wikipedia.org/wiki/Ngorongoro_Conservation_Area"
+ },
  "Niagara Falls": {
   "f": "niagara-falls.jpg",
   "page": "https://en.wikipedia.org/wiki/Niagara_Falls"
+ },
+ "Notre-Dame de Paris": {
+  "f": "notre-dame-de-paris.jpg",
+  "page": "https://en.wikipedia.org/wiki/Notre-Dame_de_Paris"
+ },
+ "Nouméa": {
+  "f": "noume-a.jpg",
+  "page": "https://en.wikipedia.org/wiki/Noum%C3%A9a"
  },
  "Nowruz": {
   "f": "nowruz.jpg",
@@ -923,6 +1499,18 @@
   "f": "nyepi.jpg",
   "page": "https://en.wikipedia.org/wiki/Nyepi"
  },
+ "Nyhavn": {
+  "f": "nyhavn.jpg",
+  "page": "https://en.wikipedia.org/wiki/Nyhavn"
+ },
+ "Nā Pali Coast State Park": {
+  "f": "na-pali-coast-state-park.jpg",
+  "page": "https://en.wikipedia.org/wiki/N%C4%81_Pali_Coast_State_Park"
+ },
+ "Obelisco de Buenos Aires": {
+  "f": "obelisco-de-buenos-aires.jpg",
+  "page": "https://en.wikipedia.org/wiki/Obelisco_de_Buenos_Aires"
+ },
  "Okavango Delta": {
   "f": "okavango-delta.jpg",
   "page": "https://en.wikipedia.org/wiki/Okavango_Delta"
@@ -931,9 +1519,25 @@
   "f": "oktoberfest.jpg",
   "page": "https://en.wikipedia.org/wiki/Oktoberfest"
  },
+ "Ol Doinyo Lengai": {
+  "f": "ol-doinyo-lengai.jpg",
+  "page": "https://en.wikipedia.org/wiki/Ol_Doinyo_Lengai"
+ },
+ "Old Faithful": {
+  "f": "old-faithful.jpg",
+  "page": "https://en.wikipedia.org/wiki/Old_Faithful"
+ },
+ "Old Man of Storr": {
+  "f": "old-man-of-storr.jpg",
+  "page": "https://en.wikipedia.org/wiki/The_Storr"
+ },
  "Oslo": {
   "f": "oslo.jpg",
   "page": "https://en.wikipedia.org/wiki/Oslo"
+ },
+ "Osorno (volcano)": {
+  "f": "osorno-volcano.jpg",
+  "page": "https://en.wikipedia.org/wiki/Osorno_(volcano)"
  },
  "Pad thai": {
   "f": "pad-thai.jpg",
@@ -943,6 +1547,14 @@
   "f": "paella.jpg",
   "page": "https://en.wikipedia.org/wiki/Paella"
  },
+ "Palace of Versailles": {
+  "f": "palace-of-versailles.jpg",
+  "page": "https://en.wikipedia.org/wiki/Palace_of_Versailles"
+ },
+ "Palace of the Parliament": {
+  "f": "palace-of-the-parliament.jpg",
+  "page": "https://en.wikipedia.org/wiki/Palace_of_the_Parliament"
+ },
  "Pamukkale": {
   "f": "pamukkale.jpg",
   "page": "https://en.wikipedia.org/wiki/Pamukkale"
@@ -951,9 +1563,21 @@
   "f": "panama-city.jpg",
   "page": "https://en.wikipedia.org/wiki/Panama_City"
  },
+ "Pantanal": {
+  "f": "pantanal.jpg",
+  "page": "https://en.wikipedia.org/wiki/Pantanal"
+ },
+ "Papeete": {
+  "f": "papeete.jpg",
+  "page": "https://en.wikipedia.org/wiki/Papeete"
+ },
  "Paris": {
   "f": "paris.jpg",
   "page": "https://en.wikipedia.org/wiki/Paris"
+ },
+ "Parliament House, Canberra": {
+  "f": "parliament-house-canberra.jpg",
+  "page": "https://en.wikipedia.org/wiki/Parliament_House%2C_Canberra"
  },
  "Paro Taktsang": {
   "f": "paro-taktsang.jpg",
@@ -963,17 +1587,41 @@
   "f": "pastel-de-nata.jpg",
   "page": "https://en.wikipedia.org/wiki/Pastel_de_nata"
  },
+ "Peggys Cove": {
+  "f": "peggys-cove.jpg",
+  "page": "https://en.wikipedia.org/wiki/Peggys_Cove%2C_Nova_Scotia"
+ },
  "Peking duck": {
   "f": "peking-duck.jpg",
   "page": "https://en.wikipedia.org/wiki/Peking_duck"
+ },
+ "Peleș Castle": {
+  "f": "peles-castle.jpg",
+  "page": "https://en.wikipedia.org/wiki/Pele%C8%99_Castle"
+ },
+ "Pena Palace": {
+  "f": "pena-palace.jpg",
+  "page": "https://en.wikipedia.org/wiki/Pena_Palace"
+ },
+ "Percé Rock": {
+  "f": "perce-rock.jpg",
+  "page": "https://en.wikipedia.org/wiki/Perc%C3%A9_Rock"
  },
  "Perito Moreno Glacier": {
   "f": "perito-moreno-glacier.jpg",
   "page": "https://en.wikipedia.org/wiki/Perito_Moreno_Glacier"
  },
+ "Persepolis": {
+  "f": "persepolis.jpg",
+  "page": "https://en.wikipedia.org/wiki/Persepolis"
+ },
  "Perth": {
   "f": "perth.jpg",
   "page": "https://en.wikipedia.org/wiki/Perth"
+ },
+ "Petra": {
+  "f": "petra.jpg",
+  "page": "https://en.wikipedia.org/wiki/Petra"
  },
  "Phi Phi Islands": {
   "f": "phi-phi-islands.jpg",
@@ -1000,28 +1648,76 @@
   "page": "https://en.wikipedia.org/wiki/Pi%C3%B1ata"
  },
  "Plitvice Lakes National Park": {
-  "f": "plitvice-lakes-national-park.jpg",
-  "page": "https://en.wikipedia.org/wiki/Plitvice_Lakes_National_Park"
+  "f": "plitvice-lakes-national-park-plitvice-lakes1-jpg.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Plitvice_Lakes1.jpg"
+ },
+ "Pompeii": {
+  "f": "pompeii.jpg",
+  "page": "https://en.wikipedia.org/wiki/Pompeii"
+ },
+ "Pont du Gard": {
+  "f": "pont-du-gard.jpg",
+  "page": "https://en.wikipedia.org/wiki/Pont_du_Gard"
+ },
+ "Popocatépetl": {
+  "f": "popocate-petl.jpg",
+  "page": "https://en.wikipedia.org/wiki/Popocat%C3%A9petl"
+ },
+ "Port Moresby": {
+  "f": "port-moresby.jpg",
+  "page": "https://en.wikipedia.org/wiki/Port_Moresby"
  },
  "Porto": {
   "f": "porto.jpg",
   "page": "https://en.wikipedia.org/wiki/Porto"
  },
+ "Potala Palace": {
+  "f": "potala-palace.jpg",
+  "page": "https://en.wikipedia.org/wiki/Potala_Palace"
+ },
  "Poutine": {
   "f": "poutine.jpg",
   "page": "https://en.wikipedia.org/wiki/Poutine"
+ },
+ "Poás Volcano": {
+  "f": "poa-s-volcano.jpg",
+  "page": "https://en.wikipedia.org/wiki/Po%C3%A1s_Volcano"
  },
  "Prague": {
   "f": "prague.jpg",
   "page": "https://en.wikipedia.org/wiki/Prague"
  },
+ "Preikestolen": {
+  "f": "preikestolen.jpg",
+  "page": "https://en.wikipedia.org/wiki/Preikestolen"
+ },
+ "Purmamarca": {
+  "f": "purmamarca.jpg",
+  "page": "https://en.wikipedia.org/wiki/Purmamarca"
+ },
  "Pétanque": {
   "f": "pe-tanque.jpg",
   "page": "https://en.wikipedia.org/wiki/P%C3%A9tanque"
  },
+ "Queenstown, New Zealand": {
+  "f": "queenstown-new-zealand.jpg",
+  "page": "https://en.wikipedia.org/wiki/Queenstown%2C_New_Zealand"
+ },
  "Quito": {
   "f": "quito.jpg",
   "page": "https://en.wikipedia.org/wiki/Quito"
+ },
+ "Qvevri": {
+  "f": "qvevri.jpg",
+  "page": "https://en.wikipedia.org/wiki/Kvevri"
+ },
+ "Raja Ampat Islands": {
+  "f": "raja-ampat-islands.jpg",
+  "page": "https://en.wikipedia.org/wiki/Raja_Ampat_Islands"
+ },
+ "Remarkable Rocks": {
+  "f": "remarkable-rocks.jpg",
+  "page": "https://en.wikipedia.org/wiki/Flinders_Chase_National_Park"
  },
  "Rendang": {
   "f": "rendang.jpg",
@@ -1030,6 +1726,10 @@
  "Reykjavík": {
   "f": "reykjavi-k.jpg",
   "page": "https://en.wikipedia.org/wiki/Reykjav%C3%ADk"
+ },
+ "Rialto Bridge": {
+  "f": "rialto-bridge.jpg",
+  "page": "https://en.wikipedia.org/wiki/Rialto_Bridge"
  },
  "Richat Structure": {
   "f": "richat-structure.jpg",
@@ -1059,9 +1759,21 @@
   "f": "rome.jpg",
   "page": "https://en.wikipedia.org/wiki/Rome"
  },
+ "Ronda": {
+  "f": "ronda.jpg",
+  "page": "https://en.wikipedia.org/wiki/Ronda"
+ },
+ "Sagrada Família": {
+  "f": "sagrada-fami-lia.jpg",
+  "page": "https://en.wikipedia.org/wiki/Sagrada_Fam%C3%ADlia"
+ },
  "Sahara": {
   "f": "sahara.jpg",
   "page": "https://en.wikipedia.org/wiki/Sahara"
+ },
+ "Saint Basil's Cathedral": {
+  "f": "saint-basil-s-cathedral.jpg",
+  "page": "https://en.wikipedia.org/wiki/Saint_Basil's_Cathedral"
  },
  "Saint Patrick's Day": {
   "f": "saint-patrick-s-day.jpg",
@@ -1074,6 +1786,10 @@
  "Salar de Uyuni": {
   "f": "salar-de-uyuni.jpg",
   "page": "https://en.wikipedia.org/wiki/Salar_de_Uyuni"
+ },
+ "Salvador, Bahia": {
+  "f": "salvador-bahia.jpg",
+  "page": "https://en.wikipedia.org/wiki/Salvador%2C_Bahia"
  },
  "Samarkand": {
   "f": "samarkand.jpg",
@@ -1102,6 +1818,10 @@
  "Saxon Switzerland": {
   "f": "saxon-switzerland.jpg",
   "page": "https://en.wikipedia.org/wiki/Saxon_Switzerland"
+ },
+ "Schönbrunn Palace": {
+  "f": "scho-nbrunn-palace.jpg",
+  "page": "https://en.wikipedia.org/wiki/Sch%C3%B6nbrunn_Palace"
  },
  "Seattle": {
   "f": "seattle.jpg",
@@ -1135,6 +1855,14 @@
   "f": "shanghai.jpg",
   "page": "https://en.wikipedia.org/wiki/Shanghai"
  },
+ "Sheikh Zayed Grand Mosque": {
+  "f": "sheikh-zayed-grand-mosque.jpg",
+  "page": "https://en.wikipedia.org/wiki/Sheikh_Zayed_Grand_Mosque"
+ },
+ "Shwedagon Pagoda": {
+  "f": "shwedagon-pagoda.jpg",
+  "page": "https://en.wikipedia.org/wiki/Shwedagon_Pagoda"
+ },
  "Sigiriya": {
   "f": "sigiriya.jpg",
   "page": "https://en.wikipedia.org/wiki/Sigiriya"
@@ -1146,6 +1874,18 @@
  "Sirtaki": {
   "f": "sirtaki.jpg",
   "page": "https://en.wikipedia.org/wiki/Sirtaki"
+ },
+ "Skeleton Coast": {
+  "f": "skeleton-coast.jpg",
+  "page": "https://en.wikipedia.org/wiki/Skeleton_Coast"
+ },
+ "Skellig Michael": {
+  "f": "skellig-michael.jpg",
+  "page": "https://en.wikipedia.org/wiki/Skellig_Michael"
+ },
+ "Skógafoss": {
+  "f": "sko-gafoss.jpg",
+  "page": "https://en.wikipedia.org/wiki/Sk%C3%B3gafoss"
  },
  "Smørrebrød": {
   "f": "sm-rrebr-d.jpg",
@@ -1163,6 +1903,14 @@
   "f": "souvlaki.jpg",
   "page": "https://en.wikipedia.org/wiki/Souvlaki"
  },
+ "Spitzkoppe": {
+  "f": "spitzkoppe.jpg",
+  "page": "https://en.wikipedia.org/wiki/Spitzkoppe"
+ },
+ "Statue of Liberty": {
+  "f": "statue-of-liberty.jpg",
+  "page": "https://en.wikipedia.org/wiki/Statue_of_Liberty"
+ },
  "Steelpan": {
   "f": "steelpan.jpg",
   "page": "https://en.wikipedia.org/wiki/Steelpan"
@@ -1174,6 +1922,18 @@
  "Stone Town": {
   "f": "stone-town.jpg",
   "page": "https://en.wikipedia.org/wiki/Stone_Town"
+ },
+ "Stonehenge": {
+  "f": "stonehenge.jpg",
+  "page": "https://en.wikipedia.org/wiki/Stonehenge"
+ },
+ "Strokkur": {
+  "f": "strokkur.jpg",
+  "page": "https://en.wikipedia.org/wiki/Strokkur"
+ },
+ "Sucre": {
+  "f": "sucre.jpg",
+  "page": "https://en.wikipedia.org/wiki/Sucre"
  },
  "Sugarloaf Mountain": {
   "f": "sugarloaf-mountain.jpg",
@@ -1235,6 +1995,10 @@
   "f": "tallinn.jpg",
   "page": "https://en.wikipedia.org/wiki/Tallinn"
  },
+ "Tanah Lot": {
+  "f": "tanah-lot.jpg",
+  "page": "https://en.wikipedia.org/wiki/Tanah_Lot"
+ },
  "Tango": {
   "f": "tango.jpg",
   "page": "https://en.wikipedia.org/wiki/Tango"
@@ -1244,8 +2008,12 @@
   "page": "https://en.wikipedia.org/wiki/Taroko_National_Park"
  },
  "Tassili n'Ajjer": {
-  "f": "tassili-n-ajjer.jpg",
-  "page": "https://en.wikipedia.org/wiki/Tassili_n'Ajjer"
+  "f": "tassili-n-ajjer-tadrart-desert-lands.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:TADRART_-_Desert_landscape_at_Bouhediane_in_Tadrart_Rouge%2C_Algeria%2C_2005.jpg"
+ },
+ "Tayrona National Natural Park": {
+  "f": "tayrona-national-natural-park.jpg",
+  "page": "https://en.wikipedia.org/wiki/Tayrona_National_Natural_Park"
  },
  "Tbilisi": {
   "f": "tbilisi.jpg",
@@ -1259,6 +2027,14 @@
   "f": "teide.jpg",
   "page": "https://en.wikipedia.org/wiki/Teide"
  },
+ "Teotihuacan": {
+  "f": "teotihuacan.jpg",
+  "page": "https://en.wikipedia.org/wiki/Teotihuacan"
+ },
+ "Terracotta Army": {
+  "f": "terracotta-army.jpg",
+  "page": "https://en.wikipedia.org/wiki/Terracotta_Army"
+ },
  "Thanksgiving (United States)": {
   "f": "thanksgiving-united-states.jpg",
   "page": "https://en.wikipedia.org/wiki/Thanksgiving_(United_States)"
@@ -1271,9 +2047,37 @@
   "f": "thawb.jpg",
   "page": "https://en.wikipedia.org/wiki/Thawb"
  },
+ "The Little Mermaid (statue)": {
+  "f": "the-little-mermaid-statue.jpg",
+  "page": "https://en.wikipedia.org/wiki/The_Little_Mermaid_(statue)"
+ },
+ "The Motherland Calls": {
+  "f": "the-motherland-calls.jpg",
+  "page": "https://en.wikipedia.org/wiki/The_Motherland_Calls"
+ },
+ "The Pinnacles (Western Australia)": {
+  "f": "the-pinnacles-western-australia.jpg",
+  "page": "https://en.wikipedia.org/wiki/The_Pinnacles_(Western_Australia)"
+ },
  "The Twelve Apostles (Victoria)": {
   "f": "the-twelve-apostles-victoria.jpg",
   "page": "https://en.wikipedia.org/wiki/The_Twelve_Apostles_(Victoria)"
+ },
+ "Three Sisters (Australia)": {
+  "f": "three-sisters-australia.jpg",
+  "page": "https://en.wikipedia.org/wiki/Three_Sisters_(Australia)"
+ },
+ "Tikal": {
+  "f": "tikal.jpg",
+  "page": "https://en.wikipedia.org/wiki/Tikal"
+ },
+ "Times Square": {
+  "f": "times-square.jpg",
+  "page": "https://en.wikipedia.org/wiki/Times_Square"
+ },
+ "Timgad": {
+  "f": "timgad.jpg",
+  "page": "https://en.wikipedia.org/wiki/Timgad"
  },
  "Tokyo": {
   "f": "tokyo.jpg",
@@ -1284,12 +2088,32 @@
   "page": "https://en.wikipedia.org/wiki/Toronto"
  },
  "Torres del Paine National Park": {
-  "f": "torres-del-paine-national-park.jpg",
-  "page": "https://en.wikipedia.org/wiki/Torres_del_Paine_National_Park"
+  "f": "torres-del-paine-national-park-cuernos-del-paine-la.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cuernos_del_Paine_Lago_PEHOE_-_panoramio.jpg"
  },
  "Transfăgărășan": {
-  "f": "transfa-ga-ra-s-an.jpg",
-  "page": "https://en.wikipedia.org/wiki/Transf%C4%83g%C4%83r%C4%83%C8%99an"
+  "f": "transfa-ga-ra-s-an-transfa-ga-ra-s-an-r.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Transf%C4%83g%C4%83r%C4%83%C8%99an_road_(by_Pudelek)_05.jpg"
+ },
+ "Trevi Fountain": {
+  "f": "trevi-fountain.jpg",
+  "page": "https://en.wikipedia.org/wiki/Trevi_Fountain"
+ },
+ "Trinidad, Cuba": {
+  "f": "trinidad-cuba.jpg",
+  "page": "https://en.wikipedia.org/wiki/Trinidad%2C_Cuba"
+ },
+ "Trolltunga": {
+  "f": "trolltunga.jpg",
+  "page": "https://en.wikipedia.org/wiki/Trolltunga"
+ },
+ "Tsingy de Bemaraha National Park": {
+  "f": "tsingy-de-bemaraha-national-park.jpg",
+  "page": "https://en.wikipedia.org/wiki/Tsingy_de_Bemaraha_National_Park"
+ },
+ "Tulum": {
+  "f": "tulum.jpg",
+  "page": "https://en.wikipedia.org/wiki/Tulum"
  },
  "Tunis": {
   "f": "tunis.jpg",
@@ -1303,6 +2127,14 @@
   "f": "uluru.jpg",
   "page": "https://en.wikipedia.org/wiki/Uluru"
  },
+ "Ushuaia": {
+  "f": "ushuaia.jpg",
+  "page": "https://en.wikipedia.org/wiki/Ushuaia"
+ },
+ "Valle de la Luna (Chile)": {
+  "f": "valle-de-la-luna-chile.jpg",
+  "page": "https://en.wikipedia.org/wiki/Valle_de_la_Luna_(Chile)"
+ },
  "Vallenato": {
   "f": "vallenato.jpg",
   "page": "https://en.wikipedia.org/wiki/Vallenato"
@@ -1311,9 +2143,21 @@
   "f": "valletta.jpg",
   "page": "https://en.wikipedia.org/wiki/Valletta"
  },
+ "Valley of the Kings": {
+  "f": "valley-of-the-kings.jpg",
+  "page": "https://en.wikipedia.org/wiki/Valley_of_the_Kings"
+ },
+ "Valparaíso": {
+  "f": "valparai-so.jpg",
+  "page": "https://en.wikipedia.org/wiki/Valpara%C3%ADso"
+ },
  "Vancouver": {
   "f": "vancouver.jpg",
   "page": "https://en.wikipedia.org/wiki/Vancouver"
+ },
+ "Varanasi": {
+  "f": "varanasi.jpg",
+  "page": "https://en.wikipedia.org/wiki/Varanasi"
  },
  "Vatnajökull": {
   "f": "vatnajo-kull.jpg",
@@ -1343,6 +2187,10 @@
   "f": "vienna.jpg",
   "page": "https://en.wikipedia.org/wiki/Vienna"
  },
+ "Villarrica (volcano)": {
+  "f": "villarrica-volcano.jpg",
+  "page": "https://en.wikipedia.org/wiki/Villarrica_(volcano)"
+ },
  "Vinicunca": {
   "f": "vinicunca.jpg",
   "page": "https://en.wikipedia.org/wiki/Vinicunca"
@@ -1363,9 +2211,17 @@
   "f": "wadi-rum.jpg",
   "page": "https://en.wikipedia.org/wiki/Wadi_Rum"
  },
+ "Wahiba Sands": {
+  "f": "wahiba-sands-desierto-de-wahiba-o.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Desierto_de_Wahiba%2C_Om%C3%A1n%2C_2024-08-17%2C_DD_08.jpg"
+ },
  "Wai (gesture)": {
   "f": "wai-gesture.jpg",
   "page": "https://en.wikipedia.org/wiki/Wai_(gesture)"
+ },
+ "Wai-O-Tapu": {
+  "f": "wai-o-tapu.jpg",
+  "page": "https://en.wikipedia.org/wiki/Waiotapu"
  },
  "Warsaw": {
   "f": "warsaw.jpg",
@@ -1375,13 +2231,29 @@
   "f": "washington-d-c.jpg",
   "page": "https://en.wikipedia.org/wiki/Washington%2C_D.C."
  },
+ "Wat Arun": {
+  "f": "wat-arun.jpg",
+  "page": "https://en.wikipedia.org/wiki/Wat_Arun"
+ },
+ "Wave Rock": {
+  "f": "wave-rock.jpg",
+  "page": "https://en.wikipedia.org/wiki/Wave_Rock"
+ },
  "Wellington": {
   "f": "wellington.jpg",
   "page": "https://en.wikipedia.org/wiki/Wellington"
  },
+ "White Cliffs of Dover": {
+  "f": "white-cliffs-of-dover.jpg",
+  "page": "https://en.wikipedia.org/wiki/White_Cliffs_of_Dover"
+ },
  "White Desert National Park": {
   "f": "white-desert-national-park.jpg",
   "page": "https://en.wikipedia.org/wiki/White_Desert_National_Park"
+ },
+ "Whitehaven Beach": {
+  "f": "whitehaven-beach.jpg",
+  "page": "https://en.wikipedia.org/wiki/Whitehaven_Beach"
  },
  "Wiener schnitzel": {
   "f": "wiener-schnitzel.jpg",
@@ -1403,9 +2275,17 @@
   "f": "yurt.jpg",
   "page": "https://en.wikipedia.org/wiki/Yurt"
  },
+ "Zaanse Schans": {
+  "f": "zaanse-schans.jpg",
+  "page": "https://en.wikipedia.org/wiki/Zaanse_Schans"
+ },
  "Zhangjiajie National Forest Park": {
   "f": "zhangjiajie-national-forest-park.jpg",
   "page": "https://en.wikipedia.org/wiki/Zhangjiajie_National_Forest_Park"
+ },
+ "Zion National Park": {
+  "f": "zion-national-park.jpg",
+  "page": "https://en.wikipedia.org/wiki/Zion_National_Park"
  },
  "Zürich": {
   "f": "zu-rich.jpg",
@@ -1414,5 +2294,13 @@
  "Áo dài": {
   "f": "a-o-da-i.jpg",
   "page": "https://en.wikipedia.org/wiki/%C3%81o_d%C3%A0i"
+ },
+ "Étretat": {
+  "f": "e-tretat.jpg",
+  "page": "https://en.wikipedia.org/wiki/%C3%89tretat"
+ },
+ "Øresund Bridge": {
+  "f": "resund-bridge.jpg",
+  "page": "https://en.wikipedia.org/wiki/%C3%98resund_Bridge"
  }
 }

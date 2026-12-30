@@ -119,15 +119,26 @@ export const PLAY_GAMES_IDS: Record<string, string> = {
   'travel-100': 'CgkIqcHq76UUEAIQRQ',
   'league-legend': 'CgkIqcHq76UUEAIQEg',
   'completionist': 'CgkIqcHq76UUEAIQOw',
+  'trip-won-5': 'CgkIqcHq76UUEAIQggE',
+  'trip-flawless-3': 'CgkIqcHq76UUEAIQhQE',
+  'trip-40-days': 'CgkIqcHq76UUEAIQgQE',
+  'trip-35-days': 'CgkIqcHq76UUEAIQfg',
+  'conquest-50': 'CgkIqcHq76UUEAIQfQ',
+  'conquest-stolen-25': 'CgkIqcHq76UUEAIQgAE',
+  'conquest-win': 'CgkIqcHq76UUEAIQhgE',
+  'conquest-250': 'CgkIqcHq76UUEAIQfA',
+  'conquest-win-5': 'CgkIqcHq76UUEAIQfw',
+  'dagprik-bullseye-10': 'CgkIqcHq76UUEAIQiAE',
+  'dagprik-850': 'CgkIqcHq76UUEAIQgwE',
+  'dagprik-last-3': 'CgkIqcHq76UUEAIQhwE',
+  'dagprik-950': 'CgkIqcHq76UUEAIQew',
+  'mixups-10': 'CgkIqcHq76UUEAIQiQE',
+  'mixups-perfect-25': 'CgkIqcHq76UUEAIQeg',
+  'mixups-50': 'CgkIqcHq76UUEAIQhAE',
 };
 
 /**
  * Badges that still have to be made in Play Console. They work in the app; once their id is moved to the list above,
  * PlayGamesSync also sends the ones players earned before that.
  */
-export const PLAY_GAMES_TODO: string[] = [
-  'trip-won-5', 'trip-flawless-3', 'trip-40-days', 'trip-35-days',
-  'conquest-50', 'conquest-stolen-25', 'conquest-win', 'conquest-250', 'conquest-win-5',
-  'dagprik-bullseye-10', 'dagprik-850', 'dagprik-last-3', 'dagprik-950',
-  'mixups-10', 'mixups-perfect-25', 'mixups-50',
-];
+export const PLAY_GAMES_TODO: string[] = ['photo-bullseye-25', 'photo-places-150', 'photo-bullseye-250', 'photo-places-450'];

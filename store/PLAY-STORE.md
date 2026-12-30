@@ -64,7 +64,7 @@ WERELDATLAS
 
 QUIZZEN
 • Meer dan twintig quizvormen: landen aanwijzen op de kaart, hoofdsteden, vlaggen, silhouetten, buurlanden, grensroutes, grenshoppen, plaatsen prikken, groter of kleiner, cultuur, skylines, landschappen en meer
-• Elke quiz heeft tien levels, van beginner tot expert: verdien sterren en speel het volgende level vrij
+• Elke quiz heeft 20 tot 30 levels, van beginner tot expert: verdien sterren en speel het volgende level vrij
 • Versla de eindbaas van elk werelddeel
 • Kies een werelddeel en moeilijkheid, of speel de hele wereld
 
@@ -108,7 +108,7 @@ WORLD ATLAS
 
 QUIZZES
 • More than twenty quiz types: find countries on the map, capitals, flags, silhouettes, neighbours, border routes, border hopping, pinpointing places, higher or lower, culture, skylines, landscapes and more
-• Every quiz has ten levels, from beginner to expert: earn stars and unlock the next level
+• Every quiz has 20 to 30 levels, from beginner to expert: earn stars and unlock the next level
 • Beat the boss of every continent
 • Pick a continent and difficulty, or play the whole world
 

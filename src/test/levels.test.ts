@@ -1,20 +1,84 @@
 import { describe, it, expect } from 'vitest';
-import { LEVEL_COUNT, LEVEL_MODES, levelNeeds, levelScore, levelById, levelConfig, levelsFor, levelUnlocked, mergeLevels, modeStars, nextLevelResult, starsFor } from '@/lib/levels';
+import { isClassicLevel, LEVEL_MODES, levelNeeds, levelScore, levelById, levelConfig, levelsFor, levelUnlocked, mergeLevels, modeStars, nextLevelResult, starsFor } from '@/lib/levels';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
-import { socialDaily, socialLevels } from '@/lib/social';
+import { socialDaily, socialLevels, unpackLevels } from '@/lib/social';
+import { encodeTrail } from '@/lib/ghost';
+import { levelPrior, levelQuestions, type GenContext } from '@/lib/quiz/engine';
+import { MODE_META } from '@/lib/quiz/types';
+import { makeT } from '@/i18n';
+import { seeded } from '@/lib/random';
+import { loadPhysGeoms, loadTestAtlas } from './fixtures';
 import { emptyProgress, mergeProgress } from '@/state/progress';
 
+const atlas = loadTestAtlas();
+const physGeoms = loadPhysGeoms();
+
 describe('quiz levels', () => {
-  it('gives every quiz type ten levels that get harder', () => {
+  it('gives every quiz type a long ladder that gets harder step by step', () => {
     expect(LEVEL_MODES).not.toContain('all-countries');
+    const order = ['beginner', 'medium', 'advanced', 'expert'];
     for (const m of LEVEL_MODES) {
       const defs = levelsFor(m);
-      expect(defs).toHaveLength(LEVEL_COUNT);
-      expect(defs[0]).toMatchObject({ region: 'world', tier: 'beginner', pool: 20, n: 1 });
-      expect(defs.at(-1)).toMatchObject({ region: 'world', tier: 'expert', master: true });
-      const order = ['beginner', 'medium', 'advanced', 'expert'];
-      defs.forEach((d, i) => i && expect(order.indexOf(d.tier)).toBeGreaterThanOrEqual(order.indexOf(defs[i - 1].tier)));
+      expect(defs).toHaveLength(m === 'photo-pin' ? 40 : ['landscape', 'skylines', 'culture'].includes(m) ? 20 : 30);
+      expect(defs.map((d) => d.n)).toEqual(defs.map((_, i) => i + 1));
+      expect(new Set(defs.map((d) => d.id)).size).toBe(defs.length);
+      expect(defs[0]).toMatchObject(m === 'photo-pin' ? { id: 'photo-pin:11', region: 'world', tier: 'beginner', fame: [1, 1] } : { id: `${m}:1`, region: 'world', tier: 'beginner', pool: 20 });
+      expect(defs.at(-1)).toMatchObject({ id: `${m}:10`, region: 'world', tier: 'expert', master: true });
+      expect(defs.filter((d) => d.tier === 'beginner').length).toBeGreaterThanOrEqual(5);
+      const pools: Record<string, number> = {};
+      defs.forEach((d, i) => {
+        if (i) expect(order.indexOf(d.tier)).toBeGreaterThanOrEqual(order.indexOf(defs[i - 1].tier));
+        // the pool of a region never shrinks again
+        expect(d.pool ?? Infinity, d.id).toBeGreaterThanOrEqual(pools[d.region] ?? 0);
+        pools[d.region] = d.pool ?? Infinity;
+        expect(MODE_META[m].variants).toContain(d.variant);
+      });
     }
+  });
+
+  it('keeps the ten original levels as they were, in the same order', () => {
+    const old = [['world', 20], ['europe', 20], ['world', 40], ['south-america'], ['asia', 25], ['africa', 25], ['world', 90], ['europe'], ['world', 150], ['world']];
+    // the photo quiz came later: its photos are picked by how well-known they are, and only its last level is an old id
+    expect(levelsFor('photo-pin').filter((d) => isClassicLevel(d.id)).map((d) => d.id)).toEqual(['photo-pin:10']);
+    for (const m of LEVEL_MODES.filter((x) => x !== 'photo-pin')) {
+      const classics = levelsFor(m).filter((d) => isClassicLevel(d.id));
+      expect(classics.map((d) => d.id)).toEqual(old.map((_, i) => `${m}:${i + 1}`));
+      classics.forEach((d, i) => { expect([d.region, d.pool]).toEqual([old[i][0], old[i][1]]); expect(d.variant).toBe(MODE_META[m].variants[0]); });
+    }
+  });
+
+  it('leaves everything open that a player had reached before levels came in between', () => {
+    const passed = nextLevelResult(undefined, 0.8);
+    const levels = { 'flags:1': passed, 'flags:2': passed, 'flags:3': passed, 'flags:4': nextLevelResult(undefined, 0.3) };
+    const open = levelsFor('flags').filter((d) => levelUnlocked(levels, d));
+    // up to the third original level, the one after it, and the level that was tried but not passed
+    const third = levelById('flags:3')!.n;
+    expect(open.map((d) => d.n)).toEqual([...Array.from({ length: third + 1 }, (_, i) => i + 1), levelById('flags:4')!.n]);
+  });
+
+  it('fills every level with different questions', () => {
+    for (const m of LEVEL_MODES) for (const d of levelsFor(m)) {
+      const cfg = levelConfig(d);
+      const ctx: GenContext = { atlas, physGeoms, items: {}, mistakes: [], tx: makeT('nl'), rng: seeded(cfg.seed!), cfg, used: new Set(), index: 0 };
+      ctx.prior = levelPrior(ctx, d);
+      ctx.prior.forEach((k) => ctx.used.add(k));
+      const qs = levelQuestions(ctx, cfg.count, seeded('o'));
+      expect(qs.length, d.id).toBe(cfg.count);
+      const keys = qs.map((q) => `${q.kind}|${q.title}|${q.items.join()}|${"prompt" in q ? JSON.stringify(q.prompt) : ""}`);
+      expect(new Set(keys).size, d.id).toBe(cfg.count);
+    }
+  }, 60_000);
+
+  it('shares every level with friends within the 250 entries the database allows', () => {
+    const all = LEVEL_MODES.flatMap((m) => levelsFor(m));
+    const levels = Object.fromEntries(all.map((d) => [d.id, { best: 0.9, stars: 2, plays: 1, ts: 1, bestMs: 61_000, ghost: encodeTrail([{ ok: true, at: 61_000 }]) }]));
+    const doc = socialLevels({ ...emptyProgress(), levels });
+    expect(Object.keys(doc.levels).length).toBeLessThanOrEqual(250);
+    expect(Object.keys(doc.times!).length).toBeLessThanOrEqual(250);
+    const back = unpackLevels(doc);
+    for (const d of all) { expect(back.levels[d.id], d.id).toBe(90); expect(back.times![d.id], d.id).toBe(61_000); }
+    expect(back.levels.pack).toBeUndefined();
+    expect(unpackLevels({ levels: { pack: 'flags:11=999;<x>=5;flags:12=70' } }).levels).toEqual({ 'flags:12': 70 });
   });
 
   it('awards stars at 60, 80 and 95 percent and unlocks the next level after a pass', () => {
@@ -32,7 +96,7 @@ describe('quiz levels', () => {
     expect(r).toEqual({ best: 0.9, stars: 2, plays: 2, ts: 2 });
     const merged = mergeLevels({ 'capitals:1': r }, { 'capitals:1': { best: 0.97, stars: 3, plays: 1, ts: 5 }, 'capitals:2': { best: 0.6, stars: 1, plays: 1, ts: 6 } });
     expect(merged['capitals:1']).toEqual({ best: 0.97, stars: 3, plays: 2, ts: 5 });
-    expect(modeStars(merged, 'capitals')).toEqual({ stars: 4, max: 30, done: 2 });
+    expect(modeStars(merged, 'capitals')).toEqual({ stars: 4, max: 90, done: 2, total: 30 });
     const a = { ...emptyProgress(), levels: { 'capitals:1': r } };
     const b = { ...emptyProgress() } as ReturnType<typeof emptyProgress>;
     delete (b as Partial<typeof b>).levels; // progress saved by an older app version

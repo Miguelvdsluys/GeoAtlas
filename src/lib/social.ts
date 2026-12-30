@@ -2,7 +2,7 @@ import { MAX_SHARED_GHOSTS, decodeTrail, ghostKey, trailCorrect, trailTime } fro
 import { leagueState, mondayOf } from './league';
 import { addDays, dayKey } from '@/lib/random';
 import { liveStreak, type DailyResult, type ProgressData, type QuizRecord } from '@/state/progress';
-import type { LevelResult } from './levels';
+import { isClassicLevel, type LevelResult } from './levels';
 import { allShareKey, decodeAllRun } from './allRun';
 import type { AtlasData } from '@/data/types';
 import { computeStats, lastDays } from '@/lib/stats';
@@ -130,17 +130,38 @@ export function socialDaily(p: ProgressData, today = dayKey()): SocialDaily {
   }
   return Object.keys(times).length ? { days, times } : { days };
 }
+const PACK_KEY = 'pack';
+const packLevel = (id: string, score: number, ms?: number) => `${id}=${score}${ms ? `@${ms}` : ''}`;
+/** A friend's levels document with the packed levels (see socialLevels) next to the others. */
+export function unpackLevels(d: SocialLevels): SocialLevels {
+  const pack = d.levels?.[PACK_KEY];
+  if (typeof pack !== 'string') return d;
+  const { [PACK_KEY]: _, ...levels } = d.levels;
+  const times = { ...d.times };
+  for (const part of pack.split(';')) {
+    const m = /^([a-z-]+:\d+)=(\d{1,3})(?:@(\d+))?$/.exec(part);
+    if (!m || Number(m[2]) > 100) continue;
+    levels[m[1]] = Number(m[2]);
+    if (m[3]) times[m[1]] = Number(m[3]);
+  }
+  return { ...d, levels, times };
+}
 /** Best score (0-100) per played quiz level, shared with friends so they can compare a level after playing it. */
 export interface SocialLevels { levels: Record<string, number | string>; times?: Record<string, number> }
 export function socialLevels(p: ProgressData): SocialLevels {
   const levels: Record<string, number | string> = {};
   const times: Record<string, number> = {};
   const played = Object.entries(p.levels ?? {}).filter(([, r]) => r.plays > 0);
+  // The document holds at most 250 entries (firestore.rules), fewer than there are levels: levels added after the first
+  // ten of a quiz share one entry. Older app versions skip it.
+  const packed: string[] = [];
   for (const [id, r] of played) {
+    if (!isClassicLevel(id)) { packed.push(packLevel(id, Math.round(r.best * 100), levelMs(r))); continue; }
     levels[id] = Math.round(r.best * 100);
     const ms = levelMs(r);
     if (ms) times[id] = ms;
   }
+  if (packed.length) levels[PACK_KEY] = packed.join(';');
   // "Alle landen": most countries named per region and time limit, with the time of that run (lib/allRun)
   const all = Object.entries(p.records).filter(([k]) => k.startsWith('all:'));
   for (const [k, r] of all.slice(0, 40)) {
@@ -151,7 +172,7 @@ export function socialLevels(p: ProgressData): SocialLevels {
     if (run && run.named >= r.value && run.ms > 0) times[key] = shareMs(run.ms)!;
   }
   // ghosts of the most recently played levels, under their own keys (lib/ghost); the document holds at most 250 entries
-  const room = Math.min(MAX_SHARED_GHOSTS, 245 - played.length - Math.min(all.length, 40));
+  const room = Math.min(MAX_SHARED_GHOSTS, 245 - (played.length - packed.length) - Math.min(all.length, 40));
   played.filter(([, r]) => r.ghost).sort((a, b) => b[1].ts - a[1].ts).slice(0, Math.max(0, room)).forEach(([id, r]) => { levels[ghostKey(id)] = r.ghost!; });
   return Object.keys(times).length ? { levels, times } : { levels };
 }

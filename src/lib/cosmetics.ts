@@ -6,6 +6,7 @@ import type { AtlasData } from '@/data/types';
 import type { ProgressData } from '@/state/progress';
 import { ACHIEVEMENTS, passportCount } from './achievements';
 import { levelFromXp, RANKS } from './xp';
+import { isMasterLevel } from './levels';
 import { countryMastery } from './srs';
 import { leagueState } from './league';
 import { eventsDone } from './events';
@@ -267,7 +268,7 @@ export function lookCtx(p: ProgressData, atlas: AtlasData): LookCtx {
     perfect: p.counters.perfect || 0,
     passport: passportCount(p, atlas),
     badges: Object.keys(p.achievements).length,
-    masters: levels.filter(([id, r]) => id.endsWith(':10') && r.stars >= 3).length,
+    masters: levels.filter(([id, r]) => isMasterLevel(id) && r.stars >= 3).length,
     night: Math.max(p.counters['quiz:night'] || 0, hours.filter((h) => h >= 23 || h < 4).length),
     early: Math.max(p.counters['quiz:early'] || 0, hours.filter((h) => h >= 5 && h < 7).length),
     mpPlayed: p.counters['mp:played'] || 0,

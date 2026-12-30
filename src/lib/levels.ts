@@ -1,6 +1,6 @@
 /**
- * Levels: every quiz type has a ladder of ten levels that get harder (smaller continents first, then the whole
- * world; beginner up to expert). A level is passed with 60% (one star); 80% and 95% earn the second and third star.
+ * Levels: every quiz type has a ladder of twenty to forty levels that get harder (well-known countries first,
+ * then the whole world; beginner up to expert). A level is passed with 60% (one star); 80% and 95% earn the second and third star.
  * Passing a level unlocks the next one.
  */
 import { MODE_META, type QuizConfig, type QuizModeId, type RegionId } from './quiz/types';
@@ -11,15 +11,19 @@ export type LevelMode = Exclude<QuizModeId, 'learn' | 'all-countries'>;
 export type Tier = 'beginner' | 'medium' | 'advanced' | 'expert';
 
 export interface LevelDef {
-  id: string; // `${mode}:${n}`
+  id: string; // `${mode}:${number}`: a fixed number, not the place in the ladder (see CLASSIC_LEVELS)
   mode: LevelMode;
-  n: number; // 1-based
+  n: number; // place in the ladder, 1-based
   tier: Tier;
   region: RegionId;
   /** Only the N best-known countries of the region; undefined = all. */
   pool?: number;
   difficulty: Difficulty;
+  /** Way of asking (MODE_META variants); the first one unless the level has a theme. */
+  variant: string;
   count: number;
+  /** Only photos this well-known (1 = iconic … 5 = for experts), for the photo-pin ladder. */
+  fame?: [from: number, to: number];
   /** The final level of every ladder: more questions, and typing the answer where the quiz allows it. */
   master: boolean;
 }
@@ -33,60 +37,217 @@ export interface LevelResult {
   ghost?: string;
 }
 
-export const LEVEL_COUNT = 10;
 export const PASS = 0.6;
 
 /**
- * From the best-known countries to all of them: every level adds less familiar countries, more answer options and
- * look-alike distractors (difficulty), and the last level asks to type the answer.
+ * Every ladder is built around the ten original levels. Those keep their id (`flags:1` … `flags:10`), and with it
+ * their questions, everyone's stars and the friends' scores, but not their place: newer levels (id 11 and up) stand in
+ * between. So the number in an id is NOT the place in the ladder; that is `LevelDef.n`.
  */
-const LADDER: { region: RegionId; tier: Tier; pool?: number }[] = [
-  { region: 'world', tier: 'beginner', pool: 20 },
-  { region: 'europe', tier: 'beginner', pool: 20 },
-  { region: 'world', tier: 'beginner', pool: 40 },
-  { region: 'south-america', tier: 'medium' },
-  { region: 'asia', tier: 'medium', pool: 25 },
-  { region: 'africa', tier: 'medium', pool: 25 },
-  { region: 'world', tier: 'advanced', pool: 90 },
-  { region: 'europe', tier: 'advanced' },
-  { region: 'world', tier: 'expert', pool: 150 },
-  { region: 'world', tier: 'expert' },
+export const CLASSIC_LEVELS = 10;
+/** Id number of the final "master" level of every ladder. */
+export const MASTER_LEVEL = CLASSIC_LEVELS;
+export const isMasterLevel = (id: string) => id.endsWith(`:${MASTER_LEVEL}`);
+/** One of the ten original levels (see above), or one added later? */
+export const isClassicLevel = (id: string) => Number(id.split(':')[1]) <= CLASSIC_LEVELS;
+
+interface Step { id: number; region: RegionId; tier: Tier; pool?: number; variant?: string; fame?: [number, number] }
+const S = (id: number, tier: Tier, region: RegionId, pool?: number): Step => ({ id, tier, region, pool });
+
+/**
+ * From the best-known countries to all of them. Three things only ever go up: the tier (more answer options and
+ * look-alike distractors), the size of the pool per region, and with it how unfamiliar the countries are. The last
+ * level asks to type the answer. New steps get a new id number; never renumber or reuse one, players hold results.
+ */
+const LADDER: Step[] = [
+  S(1, 'beginner', 'world', 20),
+  S(11, 'beginner', 'world', 30),
+  S(12, 'beginner', 'europe', 15),
+  S(2, 'beginner', 'europe', 20),
+  S(13, 'beginner', 'asia', 12),
+  S(14, 'beginner', 'world', 35),
+  S(15, 'beginner', 'north-america', 12),
+  S(16, 'beginner', 'africa', 15),
+  S(3, 'beginner', 'world', 40),
+  S(17, 'medium', 'world', 50),
+  S(4, 'medium', 'south-america'),
+  S(18, 'medium', 'europe', 30),
+  S(19, 'medium', 'asia', 20),
+  S(5, 'medium', 'asia', 25),
+  S(20, 'medium', 'north-america', 16),
+  S(21, 'medium', 'world', 70),
+  S(6, 'medium', 'africa', 25),
+  S(22, 'medium', 'asia', 35),
+  S(23, 'medium', 'europe', 38),
+  S(7, 'advanced', 'world', 90),
+  S(24, 'advanced', 'north-america'),
+  S(25, 'advanced', 'africa', 40),
+  S(8, 'advanced', 'europe'),
+  S(26, 'advanced', 'asia'),
+  S(27, 'advanced', 'world', 120),
+  S(9, 'expert', 'world', 150),
+  S(28, 'expert', 'africa'),
+  S(29, 'expert', 'oceania'),
+  S(30, 'expert', 'world', 175),
+  S(10, 'expert', 'world'),
 ];
+
+/** Quizzes about land borders: North America has few of them and Oceania none, so other regions take those steps. */
+const BORDER_STEPS: Record<number, Omit<Step, 'id' | 'tier'>> = {
+  13: { region: 'asia', pool: 18 }, 15: { region: 'south-america' }, 20: { region: 'africa', pool: 20 }, 24: { region: 'world', pool: 100 }, 29: { region: 'asia' },
+};
+const BORDER_LADDER = LADDER.map((s) => ({ ...s, ...BORDER_STEPS[s.id] }));
+
+/** Quizzes with a limited collection of photos or facts: fewer levels, so the same ones don't keep coming back. */
+const SHORT_LADDER: Step[] = [
+  S(1, 'beginner', 'world', 20),
+  S(11, 'beginner', 'world', 30),
+  S(2, 'beginner', 'europe', 20),
+  S(12, 'beginner', 'asia', 20),
+  S(3, 'beginner', 'world', 40),
+  S(13, 'medium', 'europe', 30),
+  S(4, 'medium', 'south-america'),
+  S(14, 'medium', 'world', 60),
+  S(5, 'medium', 'asia', 25),
+  S(15, 'medium', 'north-america'),
+  S(6, 'medium', 'africa', 25),
+  S(16, 'medium', 'asia', 35),
+  S(7, 'advanced', 'world', 90),
+  S(17, 'advanced', 'asia'),
+  S(8, 'advanced', 'europe'),
+  S(18, 'advanced', 'world', 120),
+  S(9, 'expert', 'world', 150),
+  S(19, 'expert', 'africa'),
+  S(20, 'expert', 'world', 175),
+  S(10, 'expert', 'world'),
+];
+
+/**
+ * "Waar is deze foto?": every step picks its photos by how well-known they are, from icons like the Eiffel Tower to
+ * places only experts recognise, and takes turns between themes and parts of the world. All of these levels are newer
+ * than the original ten, so they start at id 11 (which also lets them share one entry in the friends' document).
+ */
+const P = (id: number, tier: Tier, region: RegionId, from: number, to: number, variant = 'mixed'): Step => ({ id, tier, region, fame: [from, to], variant });
+const PHOTO_LADDER: Step[] = [
+  P(11, 'beginner', 'world', 1, 1),
+  P(12, 'beginner', 'world', 1, 1, 'landmark'),
+  P(13, 'beginner', 'europe', 1, 1),
+  P(14, 'beginner', 'world', 1, 1, 'nature'),
+  P(15, 'beginner', 'world', 1, 1),
+  P(16, 'beginner', 'north-america', 1, 2),
+  P(17, 'beginner', 'europe', 1, 2, 'cities'),
+  P(18, 'beginner', 'asia', 1, 2),
+  P(19, 'beginner', 'world', 1, 2, 'landmark'),
+  P(20, 'beginner', 'africa', 1, 2),
+  P(21, 'beginner', 'world', 1, 2, 'nature'),
+  P(22, 'medium', 'world', 1, 2, 'cities'),
+  P(23, 'medium', 'europe', 2, 3, 'landmark'),
+  P(24, 'medium', 'oceania', 1, 3),
+  P(25, 'medium', 'south-america', 1, 3),
+  P(26, 'medium', 'asia', 2, 3, 'landmark'),
+  P(27, 'medium', 'north-america', 2, 3, 'nature'),
+  P(28, 'medium', 'world', 2, 3),
+  P(29, 'medium', 'africa', 2, 3),
+  P(30, 'medium', 'europe', 2, 3, 'nature'),
+  P(31, 'medium', 'asia', 2, 3, 'cities'),
+  P(32, 'medium', 'world', 2, 3, 'landmark'),
+  P(33, 'medium', 'south-america', 2, 3),
+  P(34, 'medium', 'world', 2, 3, 'nature'),
+  P(35, 'advanced', 'oceania', 2, 4),
+  P(36, 'advanced', 'world', 3, 4, 'cities'),
+  P(37, 'advanced', 'europe', 3, 4),
+  P(38, 'advanced', 'asia', 3, 4, 'nature'),
+  P(39, 'advanced', 'north-america', 3, 4),
+  P(40, 'advanced', 'africa', 3, 4),
+  P(41, 'advanced', 'world', 3, 4, 'landmark'),
+  P(42, 'advanced', 'south-america', 3, 4),
+  P(43, 'advanced', 'world', 3, 4, 'nature'),
+  P(44, 'expert', 'europe', 4, 5),
+  P(45, 'expert', 'africa', 4, 5),
+  P(46, 'expert', 'asia', 4, 5),
+  P(47, 'expert', 'world', 4, 5, 'landmark'),
+  P(48, 'expert', 'oceania', 4, 5),
+  P(49, 'expert', 'world', 4, 5),
+  P(10, 'expert', 'world', 3, 5),
+];
+const ladderOf = (mode: LevelMode): Step[] =>
+  mode === 'photo-pin' ? PHOTO_LADDER : mode === 'neighbors' || mode === 'border' || mode === 'hop' ? BORDER_LADDER
+    : mode === 'landscape' || mode === 'skylines' || mode === 'culture' ? SHORT_LADDER : LADDER;
+
+/**
+ * Other ways of asking, used in turn by the newer levels so a long ladder stays varied: the simple ones on the easy
+ * levels, the harder ones (turned shapes, pointing at a capital, density) from medium on. `world` lists themes that
+ * only have enough to ask about when the whole world takes part.
+ */
+const VARIANTS: Partial<Record<LevelMode, { easy: string[]; hard: string[]; world?: string[] }>> = {
+  capitals: { easy: ['country-of', 'capital-of'], hard: ['click', 'country-of', 'capital-of'] },
+  flags: { easy: ['country-to-flag', 'flag-to-country'], hard: ['country-to-flag', 'flag-to-country'] },
+  silhouettes: { easy: ['normal'], hard: ['rotated', 'normal'] },
+  pinpoint: { easy: ['capitals', 'cities'], hard: ['mixed', 'cities', 'capitals'] },
+  'higher-lower': { easy: ['area', 'population'], hard: ['mixed', 'density', 'elevation', 'population', 'area'] },
+  ranking: { easy: ['area', 'population'], hard: ['mixed', 'latitude', 'density', 'elevation'] },
+  trivia: { easy: ['language', 'mixed'], hard: ['currency', 'mixed', 'language'], world: ['language', 'currency', 'mixed', 'largest-city', 'independence'] },
+  physical: { easy: ['mixed'], hard: ['mixed'], world: ['mountains', 'seas', 'islands', 'rivers', 'lakes', 'mixed'] },
+  culture: { easy: ['mixed'], hard: ['mixed'], world: ['food', 'festivals', 'customs', 'mixed'] },
+  skylines: { easy: ['country', 'city'], hard: ['city', 'country'] },
+};
 
 export const LEVEL_MODES = (Object.keys(MODE_META) as QuizModeId[]).filter((m): m is LevelMode => m !== 'all-countries' && m !== 'learn');
 
+const ladders = new Map<LevelMode, LevelDef[]>();
 export function levelsFor(mode: LevelMode): LevelDef[] {
+  const known = ladders.get(mode);
+  if (known) return known;
   const base = MODE_META[mode].defaultCount || 10;
-  return LADDER.map((step, i) => {
-    const master = i === LADDER.length - 1;
+  const themes = VARIANTS[mode];
+  const turn = { easy: 0, hard: 0, world: 0 };
+  const defs = ladderOf(mode).map((step, i): LevelDef => {
+    const master = step.id === MASTER_LEVEL;
+    let variant = MODE_META[mode].variants[0];
+    if (step.variant) variant = step.variant;
+    else if (step.id > CLASSIC_LEVELS && themes) {
+      const kind = themes.world && step.region === 'world' ? 'world' : step.tier === 'beginner' ? 'easy' : 'hard';
+      const list = themes[kind]!;
+      variant = list[turn[kind]++ % list.length];
+    }
     return {
-      id: `${mode}:${i + 1}`, mode, n: i + 1, tier: step.tier, region: step.region, pool: step.pool, difficulty: step.tier, master,
+      id: `${mode}:${step.id}`, mode, n: i + 1, tier: step.tier, region: step.region, pool: step.pool, difficulty: step.tier, master, variant,
+      ...(step.fame ? { fame: step.fame } : {}),
       count: master ? Math.round(base * 1.5) : base,
     };
   });
+  ladders.set(mode, defs);
+  return defs;
 }
+export const TOTAL_LEVELS = LEVEL_MODES.reduce((n, m) => n + levelsFor(m).length, 0);
 
 export function levelById(id: string | undefined): LevelDef | null {
   if (!id) return null;
-  const [mode, n] = id.split(':');
-  if (!LEVEL_MODES.includes(mode as LevelMode)) return null;
-  return levelsFor(mode as LevelMode)[Number(n) - 1] ?? null;
+  const mode = id.split(':')[0] as LevelMode;
+  if (!LEVEL_MODES.includes(mode)) return null;
+  return levelsFor(mode).find((d) => d.id === id) ?? null;
 }
 
 export function starsFor(score: number): number {
   return score >= 0.95 ? 3 : score >= 0.8 ? 2 : score >= PASS ? 1 : 0;
 }
 
-/** Level 1 is always open; every next level opens once the previous one has at least one star. */
+/**
+ * Level 1 is always open; every next level opens once the previous one has at least one star. A level you played
+ * before, or that lies before one you passed, is open too: levels added in between never lock what you already had.
+ */
 export function levelUnlocked(levels: Record<string, LevelResult>, def: LevelDef): boolean {
-  return def.n === 1 || (levels[`${def.mode}:${def.n - 1}`]?.stars ?? 0) > 0;
+  return def.n === 1 || !!levels[def.id] || levelsFor(def.mode).slice(def.n - 2).some((d) => (levels[d.id]?.stars ?? 0) > 0);
 }
+
+/** The variant of a level when it differs from the way this quiz normally asks, to show with the level. */
+export const levelTheme = (def: LevelDef): string | null => (def.variant === MODE_META[def.mode].variants[0] ? null : def.variant);
 
 /** Quiz settings for a level. */
 export function levelConfig(def: LevelDef): QuizConfig {
   const meta = MODE_META[def.mode];
   return {
-    mode: def.mode, variant: meta.variants[0], region: def.region, difficulty: def.difficulty,
+    mode: def.mode, variant: def.variant, region: def.region, difficulty: def.difficulty,
     // levels never have a time limit: you pass them with enough correct answers, the time is only a statistic
     gameMode: 'normal', count: def.count, timeLimit: 0,
     input: def.master && meta.input ? 'type' : 'auto', customIds: [], level: def.id, poolSize: def.pool,
@@ -95,14 +256,15 @@ export function levelConfig(def: LevelDef): QuizConfig {
   };
 }
 
-export function modeStars(levels: Record<string, LevelResult>, mode: LevelMode): { stars: number; max: number; done: number } {
+export function modeStars(levels: Record<string, LevelResult>, mode: LevelMode): { stars: number; max: number; done: number; total: number } {
   let stars = 0, done = 0;
-  for (let n = 1; n <= LEVEL_COUNT; n++) {
-    const s = levels[`${mode}:${n}`]?.stars ?? 0;
+  const defs = levelsFor(mode);
+  for (const d of defs) {
+    const s = levels[d.id]?.stars ?? 0;
     stars += s;
     if (s > 0) done++;
   }
-  return { stars, max: LEVEL_COUNT * 3, done };
+  return { stars, max: defs.length * 3, done, total: defs.length };
 }
 
 /** Best result of a level after a new attempt. */

@@ -1,6 +1,6 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Play, Plane, Heart, Users, Maximize, Mountain, Clock, Languages, MapPin, Landmark, Sparkles, Compass, Flag as FlagIcon, Info, Thermometer, Navigation } from 'lucide-react';
+import { ChevronLeft, X, Play, Plane, Heart, Users, Maximize, Mountain, Clock, Languages, MapPin, Landmark, Sparkles, Compass, Flag as FlagIcon, Info, Thermometer, Navigation, Camera } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import type { Country, PhysFeature } from '@/data/types';
 import { useT } from '@/i18n';
@@ -11,6 +11,7 @@ import { countryFacts, relativeLocation } from '@/lib/facts';
 import { FLAG_MEANINGS } from '@/data/curated';
 import { Flag, Silhouette } from './map/Silhouette';
 import { WikiImage } from './quiz/WikiImage';
+import { countryPhoto } from '@/lib/photos';
 import { Ring } from './ui';
 import { quizUrl } from '@/lib/quiz/url';
 import { MASTERY_COLORS } from '@/lib/mapUtil';
@@ -21,6 +22,8 @@ export interface PanelActions {
   onFeature: (f: PhysFeature) => void;
   onPoint: (lng: number, lat: number, label: string) => void;
   onClose: () => void;
+  /** Set when there is something to go back to: the previous country, or the page that linked here. */
+  onBack?: () => void;
 }
 
 function Section({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
@@ -53,6 +56,7 @@ export function CountryPanel({ id, actions, onScrollTop, compact = false }: { id
   const c = atlas.byId.get(id) as Country | undefined;
   const facts = useMemo(() => (c ? countryFacts(atlas, c, tx) : []), [atlas, c, tx]);
   const rel = useMemo(() => (c ? relativeLocation(atlas, c) : []), [atlas, c]);
+  const [photoFailed, setPhotoFailed] = useState(false);
   if (!c) return null;
   if (c.status === 'special') {
     return (
@@ -67,7 +71,7 @@ export function CountryPanel({ id, actions, onScrollTop, compact = false }: { id
   const fchips = (ids: string[]) => ids.map(feat).filter(Boolean).map((f) => (
     <Chip key={f!.id} onClick={() => actions.onFeature(f!)} title={tx.kind(f!.kind)}>{tx.fname(f)}</Chip>
   ));
-  const landmark = c.landmarks[0];
+  const photo = countryPhoto(c);
   const hero = (
     <div className="topo-bg relative h-full w-full">
       <div className="absolute inset-0 grid place-items-center p-6 text-sand/40"><Silhouette id={c.id} size={200} /></div>
@@ -79,17 +83,23 @@ export function CountryPanel({ id, actions, onScrollTop, compact = false }: { id
 
   return (
     <article className="flex h-full flex-col" aria-label={name(c)}>
-      <div className={`relative shrink-0 overflow-hidden bg-navy transition-[height] duration-300 ${compact ? 'h-24' : 'h-44 sm:h-52'}`}>
-        {landmark ? (
-          <WikiImage key={landmark.wiki} title={landmark.wiki} className="h-full w-full" alt={lang === 'nl' ? landmark.nl : landmark.en} fallback={hero} />
+      <div className={`relative shrink-0 overflow-hidden bg-navy transition-[height] duration-300 ${compact ? 'h-28' : 'h-44 sm:h-52'}`}>
+        {photo ? (
+          <WikiImage key={photo.file} title={photo.en} photo={photo} className="h-full w-full" alt={photo[lang]} hideCaption onError={() => setPhotoFailed(true)} fallback={hero} />
         ) : hero}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy via-navy/30 to-transparent" />
-        <button onClick={actions.onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/40 text-white backdrop-blur hover:bg-black/60" aria-label={t('common.close')}><X className="h-5 w-5" /></button>
+        {actions.onBack && <button type="button" onClick={actions.onBack} className="absolute left-3 top-3 z-10 flex h-9 items-center gap-0.5 rounded-full bg-black/40 pl-2 pr-3.5 text-sm font-bold text-white backdrop-blur hover:bg-black/60" data-testid="panel-back"><ChevronLeft className="h-5 w-5" />{t('common.back')}</button>}
+        <button onClick={actions.onClose} className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full bg-black/40 text-white backdrop-blur hover:bg-black/60" aria-label={t('common.close')}><X className="h-5 w-5" /></button>
         <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4">
           <Flag code={c.cca2} className="h-11 w-16 shrink-0 shadow-lift" alt={t('panel.flagOf', { country: name(c) })} />
           <div className="min-w-0 text-white">
             <h2 className="h-display truncate text-2xl leading-tight sm:text-[1.75rem]">{name(c)}</h2>
             <div className="truncate text-xs text-white/70">{c.official[lang]}</div>
+            {photo && !photoFailed && !compact && (
+              <a href={photo.page} target="_blank" rel="noreferrer" className="mt-0.5 flex items-center gap-1 text-[10px] text-white/75 hover:underline">
+                <Camera className="h-3 w-3 shrink-0" /><span className="truncate">{photo[lang]} · {t('img.credit')}</span>
+              </a>
+            )}
           </div>
         </div>
       </div>

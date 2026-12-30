@@ -25,7 +25,7 @@ function guess(id: string) {
 beforeEach(cleanup);
 
 describe('Grenshoppen as a quiz', () => {
-  it('has ten levels whose routes fit the level and stay in the level region', () => {
+  it('has levels whose routes fit the level and stay in the level region', () => {
     expect(LEVEL_MODES).toContain('hop');
     for (const def of levelsFor('hop')) {
       const cfg = levelConfig(def);

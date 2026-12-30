@@ -1,11 +1,11 @@
-import { ArrowLeft, Globe2, Keyboard, ListChecks, Play, Star, Timer } from 'lucide-react';
+import { ArrowLeft, Globe2, Keyboard, ListChecks, Play, Star, Timer, Shuffle } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { Icon } from '@/components/Icon';
 import { FriendsLevel } from '@/components/FriendsBoard';
 import { GhostPicker } from '@/pages/GhostRace';
 import { fmtDuration } from './LevelOutcome';
-import { levelConfig, levelNeeds, type LevelDef } from '@/lib/levels';
+import { levelConfig, levelNeeds, levelTheme, type LevelDef } from '@/lib/levels';
 import { MODE_META, type QuizConfig } from '@/lib/quiz/types';
 
 /** Shown when you pick a level: what kind of quiz it is, what you need to pass, and how your friends did on it. */
@@ -28,6 +28,7 @@ export function LevelIntro({ def, onStart, onBack }: { def: LevelDef; onStart: (
         </div>
         <ul className="mt-4 space-y-2 text-sm">
           <li className="flex items-center gap-2"><Globe2 className="h-4 w-4 text-accent" />{place}</li>
+          {levelTheme(def) && <li className="flex items-center gap-2"><Shuffle className="h-4 w-4 text-accent" />{t(`variant.${levelTheme(def)}` as never)}</li>}
           <li className="flex items-center gap-2"><ListChecks className="h-4 w-4 text-accent" />{t('levels.questions', { n: def.count })} · {t(`diff.${def.tier}` as never)}{def.master ? ` · ${t('levels.master')}` : ''}</li>
           {typing && <li className="flex items-center gap-2"><Keyboard className="h-4 w-4 text-accent" />{t('levels.typeAnswer')}</li>}
           <li className="flex items-center gap-2"><Timer className="h-4 w-4 text-accent" />{t('levels.noLimit')}</li>
