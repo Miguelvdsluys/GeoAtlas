@@ -13,7 +13,12 @@ export type Tier = 'beginner' | 'medium' | 'advanced' | 'expert';
 export interface LevelDef {
   id: string; // `${mode}:${number}`: a fixed number, not the place in the ladder (see CLASSIC_LEVELS)
   mode: LevelMode;
-  n: number; // place in the ladder, 1-based
+  n: number; // place in the ladder as the player sees it, 1-based
+  /**
+   * Place in the order the ladder is written in (LADDER and the others). The questions of a level, and which subjects
+   * it leaves to other levels, follow from this one, so showing the levels in another order never changes them.
+   */
+  step: number;
   tier: Tier;
   region: RegionId;
   /** Only the N best-known countries of the region; undefined = all. */
@@ -219,7 +224,17 @@ const VARIANTS: Partial<Record<LevelMode, { easy: string[]; hard: string[]; worl
 
 export const LEVEL_MODES = (Object.keys(MODE_META) as QuizModeId[]).filter((m): m is LevelMode => m !== 'all-countries' && m !== 'learn' && m !== 'flag-minute');
 
+/** Order of the parts of the world within a difficulty. */
+const REGION_ORDER: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania'];
+/**
+ * Within a difficulty the levels of the same part of the world stand together, each from easy to hard. The whole world
+ * comes first, but last for experts: every ladder starts with the best-known countries and ends with the master level.
+ */
+const regionPlace = (d: LevelDef) => (d.region === 'world' && d.tier === 'expert' ? REGION_ORDER.length : REGION_ORDER.indexOf(d.region));
+const TIERS: Tier[] = ['beginner', 'medium', 'advanced', 'expert'];
+
 const ladders = new Map<LevelMode, LevelDef[]>();
+/** The levels of a quiz in the order you play them. */
 export function levelsFor(mode: LevelMode): LevelDef[] {
   const known = ladders.get(mode);
   if (known) return known;
@@ -236,14 +251,17 @@ export function levelsFor(mode: LevelMode): LevelDef[] {
       variant = list[turn[kind]++ % list.length];
     }
     return {
-      id: `${mode}:${step.id}`, mode, n: i + 1, tier: step.tier, region: step.region, pool: step.pool, difficulty: step.tier, master, variant,
+      id: `${mode}:${step.id}`, mode, n: 0, step: i + 1, tier: step.tier, region: step.region, pool: step.pool, difficulty: step.tier, master, variant,
       ...(step.fame ? { fame: step.fame } : {}),
       count: master ? Math.round(base * 1.5) : base,
     };
-  });
+  }).sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || regionPlace(a) - regionPlace(b) || a.step - b.step);
+  defs.forEach((d, i) => { d.n = i + 1; });
   ladders.set(mode, defs);
   return defs;
 }
+/** The levels in the order their questions are dealt out (LevelDef.step). */
+export const levelsByStep = (mode: LevelMode): LevelDef[] => [...levelsFor(mode)].sort((a, b) => a.step - b.step);
 export const TOTAL_LEVELS = LEVEL_MODES.reduce((n, m) => n + levelsFor(m).length, 0);
 
 export function levelById(id: string | undefined): LevelDef | null {
