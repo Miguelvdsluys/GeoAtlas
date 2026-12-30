@@ -5,7 +5,7 @@ import type { EstimateSpec } from '@/lib/estimate';
 
 export type QuizModeId =
   | 'hot-cold' | 'hop' | 'find-country' | 'name-country' | 'capitals' | 'flags' | 'silhouettes' | 'neighbors' | 'pinpoint' | 'higher-lower'
-  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines';
+  | 'landscape' | 'physical' | 'border' | 'mystery' | 'ranking' | 'master' | 'all-countries' | 'trivia' | 'blitz' | 'learn' | 'culture' | 'skylines' | 'estimate';
 export type GameMode = 'normal' | 'untimed' | 'time-attack' | 'survival' | 'marathon' | 'practice' | 'record' | 'mistakes' | 'review';
 export type RegionId = 'world' | Exclude<Continent, 'antarctica' | 'other'> | 'weak' | 'custom';
 export type InputMode = 'auto' | 'choice' | 'type';
@@ -47,7 +47,7 @@ export type Prompt =
   | { type: 'flag'; code: string }
   | { type: 'silhouette'; id: string; rotate: number }
   | { type: 'map'; countryId: string }
-  | { type: 'feature'; featureId: string; lng: number; lat: number }
+  | { type: 'feature'; featureId: string; lng: number; lat: number; /** countries to zoom in on (the whole world without them) */ focus?: string[] }
   | { type: 'image'; wiki: string; caption?: string }
   /** an illustration only: the question also works when the photo cannot be loaded */
   | { type: 'photo'; wiki: string };
@@ -137,6 +137,7 @@ export const MODE_META: Record<Exclude<QuizModeId, 'learn'>, { icon: string; var
   border: { icon: 'Route', variants: ['default'], regions: true, input: false, defaultCount: 3 },
   mystery: { icon: 'Search', variants: ['default'], regions: true, input: false, defaultCount: 5 },
   ranking: { icon: 'ListOrdered', variants: ['mixed', 'area', 'population', 'density', 'latitude', 'elevation'], regions: true, input: false, defaultCount: 5 },
+  estimate: { icon: 'SlidersHorizontal', variants: ['mixed', 'population', 'area', 'density', 'elevation', 'distance', 'rivers', 'records', 'years'], regions: true, input: false, defaultCount: 10 },
   culture: { icon: 'Utensils', variants: ['mixed', 'food', 'festivals', 'customs'], regions: true, input: false, defaultCount: 10 },
   skylines: { icon: 'Building2', variants: ['mixed', 'city', 'country'], regions: true, input: false, defaultCount: 8 },
   trivia: { icon: 'Lightbulb', variants: ['mixed', 'independence', 'eu', 'euro', 'currency', 'language', 'tld', 'largest-city'], regions: true, input: false, defaultCount: 10 },

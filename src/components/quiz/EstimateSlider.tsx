@@ -45,6 +45,8 @@ export function EstimateSlider({ q, value, onChange, onSubmit, label }: {
             type="range" className={`estimate-range min-w-0 flex-1 ${value === null ? 'is-fresh' : ''}`} min={0} max={STEPS} step={1} value={Math.round(pos * STEPS)}
             style={{ '--pos': pos } as CSSProperties} aria-label={label} aria-valuetext={fmtEstimate(tx, q, shown, true)}
             onChange={(e) => move(fromPos(q, Number(e.target.value) / STEPS))}
+            // a tap on the handle where it already is: that is a choice for the middle
+            onPointerUp={() => { if (value === null) move(shown); }}
             onKeyDown={(e) => {
               const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
               if (dir) { e.preventDefault(); move(nudge(q, shown, dir)); }
@@ -80,12 +82,12 @@ export function EstimateResult({ q, value }: { q: EstimateSpec; value: number | 
       </div>
       <dl className="grid grid-cols-2 gap-2 sm:gap-3">
         <div className="min-w-0 rounded-xl bg-raised p-3">
-          <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />{t('est.yours')}</dt>
+          <dt className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold sm:text-xs text-muted"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />{t('est.yours')}</dt>
           <dd className="mt-1 font-display text-base font-semibold leading-tight [overflow-wrap:anywhere] sm:text-lg">{value === null ? '—' : fmtEstimate(tx, q, value, true)}</dd>
           {value !== null && <dd className={`mt-0.5 text-xs font-bold ${text}`}>{estimateOff(tx, q, value)}</dd>}
         </div>
         <div className="min-w-0 rounded-xl bg-accent/10 p-3">
-          <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted"><span className="h-3.5 w-1.5 shrink-0 rounded-full bg-accent" />{t('est.real')}</dt>
+          <dt className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold sm:text-xs text-muted"><span className="h-3.5 w-1.5 shrink-0 rounded-full bg-accent" />{t('est.real')}</dt>
           <dd className="mt-1 font-display text-base font-semibold leading-tight [overflow-wrap:anywhere] sm:text-lg">{fmtEstimate(tx, q, q.answer, true)}</dd>
         </div>
       </dl>

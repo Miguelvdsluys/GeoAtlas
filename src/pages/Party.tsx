@@ -8,14 +8,17 @@ import { useGameScreen } from '@/hooks/useGameScreen';
 import { BackButton, Confetti, PageHeader, ProgressBar, Seg } from '@/components/ui';
 import { ModePicker, Podium, QuestionVisual } from '@/components/multiplayer/Extras';
 import { Flag } from '@/components/map/Silhouette';
-import type { MatchMode, MatchQuestion, MatchRound } from '@/lib/multiplayer';
-import { MAX_PARTY, MIN_PLAYERS, PARTY_MODES, PARTY_SECONDS, PER_TURN, addAnswer, partyNames, partyPoints, partyQuestions, partyScores, type PartyPlayer } from '@/lib/party';
+import type { MatchRound } from '@/lib/multiplayer';
+import { ESTIMATE_SECONDS, MAX_PARTY, MIN_PLAYERS, PARTY_MODES, PARTY_SECONDS, PER_TURN, addAnswer, estimatePoints, isEstimate, partyGame, partyNames, partyPoints, partyScores, partySeconds, type PartyMode, type PartyPlayer, type PartyQuestion } from '@/lib/party';
+import { estimateScore } from '@/lib/estimate';
+import { EstimateResult, EstimateSlider } from '@/components/quiz/EstimateSlider';
+import { PromptView } from '@/components/quiz/Questions';
 import { sfx } from '@/lib/sound';
 import { useBackHandler } from '@/hooks/useBackHandler';
 
 const NAMES_KEY = 'geoatlas-party-names';
 type Phase = 'handoff' | 'question' | 'turnEnd' | 'final';
-interface Game { id: number; players: PartyPlayer[]; questions: MatchQuestion[][][]; turns: number; mode: MatchMode }
+interface Game { id: number; players: PartyPlayer[]; questions: PartyQuestion[][][]; turns: number; mode: PartyMode }
 
 function savedNames(): string[] {
   try { const v = JSON.parse(localStorage.getItem(NAMES_KEY) || '[]'); return Array.isArray(v) && v.length >= MIN_PLAYERS ? v.slice(0, MAX_PARTY).map(String) : ['', '']; } catch { return ['', '']; }
@@ -23,9 +26,10 @@ function savedNames(): string[] {
 
 export default function Party() {
   const atlas = useAtlas();
-  const { t } = useT();
+  const tx = useT();
+  const { t } = tx;
   const [names, setNames] = useState<string[]>(savedNames);
-  const [mode, setMode] = useState<MatchMode>('mixed');
+  const [mode, setMode] = useState<PartyMode>('mixed');
   const [turns, setTurns] = useState('2');
   const [game, setGame] = useState<Game | null>(null);
 
@@ -36,7 +40,7 @@ export default function Party() {
     setGame({
       id: Date.now(),
       players: list.map((name) => ({ name, score: 0, correct: 0, answered: 0, ms: 0 })),
-      questions: partyQuestions(atlas.playable, mode, list.length, n, `party:${Date.now()}:${Math.random()}`), turns: n, mode,
+      questions: partyGame(atlas, tx, mode, list.length, n, `party:${Date.now()}:${Math.random()}`), turns: n, mode,
     });
   };
 
@@ -67,7 +71,7 @@ export default function Party() {
           <div className="label mb-2">{t('party.turns')}</div>
           <Seg value={turns} onChange={setTurns} options={['1', '2', '3'].map((v) => ({ value: v, label: t('party.turnsN', { n: v, q: Number(v) * PER_TURN }) }))} />
         </div>
-        <p className="text-sm text-muted">{t('party.rules', { n: PER_TURN, s: PARTY_SECONDS })}</p>
+        <p className="text-sm text-muted">{mode === 'estimate' ? t('party.rulesEstimate', { n: PER_TURN, s: ESTIMATE_SECONDS }) : t('party.rules', { n: PER_TURN, s: PARTY_SECONDS })}</p>
         <button className="btn-primary px-6 py-3 text-base" onClick={start} data-testid="party-start"><PartyPopper className="h-5 w-5" />{t('party.start')}</button>
       </section>
     </div>
@@ -83,25 +87,31 @@ function PartyGame({ game, onExit, onAgain }: { game: Game; onExit: () => void; 
   const [phase, setPhase] = useState<Phase>('handoff');
   const [picked, setPicked] = useState<number | null>(null);
   const [turnLog, setTurnLog] = useState<{ correct: boolean; points: number }[]>([]);
+  /** The estimate on the slider: null until it is touched. */
+  const [guess, setGuess] = useState<number | null>(null);
   const [left, setLeft] = useState(PARTY_SECONDS);
   const qStart = useRef(Date.now());
   useGameScreen(phase !== 'final');
 
   const q = game.questions[turn]?.[who]?.[qi];
-  const round: MatchRound | null = useMemo(() => (q ? { ...q, index: qi, correct: null, target: null, startedAt: null, revealedAt: null } : null), [q, qi]);
+  const round: MatchRound | null = useMemo(() => (q && !isEstimate(q) ? { ...q, index: qi, correct: null, target: null, startedAt: null, revealedAt: null } : null), [q, qi]);
 
+  const seconds = q ? partySeconds(q) : PARTY_SECONDS;
+  const expire = useRef<() => void>(() => {});
+  // time up: a number that is already on the slider counts
+  expire.current = () => (q && isEstimate(q) ? estimate() : answer(-1));
   useEffect(() => {
     if (phase !== 'question' || picked !== null) return;
     const id = setInterval(() => {
-      const s = Math.max(0, PARTY_SECONDS - Math.floor((Date.now() - qStart.current) / 1000));
+      const s = Math.max(0, seconds - Math.floor((Date.now() - qStart.current) / 1000));
       setLeft(s);
-      if (s === 0) answer(-1);
+      if (s === 0) expire.current();
     }, 250);
     return () => clearInterval(id);
   }, [phase, picked, qi]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const answer = (i: number) => {
-    if (!q || picked !== null) return;
+    if (!q || isEstimate(q) || picked !== null) return;
     const ms = Date.now() - qStart.current;
     const ok = i === q.correct;
     setPicked(i);
@@ -109,20 +119,30 @@ function PartyGame({ game, onExit, onAgain }: { game: Game; onExit: () => void; 
     setPlayers((ps) => ps.map((p, j) => (j === who ? addAnswer(p, ok, ms) : p)));
     setTurnLog((l) => [...l, { correct: ok, points: partyPoints(ok, ms) }]);
   };
+  const estimate = () => {
+    if (!q || !isEstimate(q) || picked !== null) return;
+    const ms = Date.now() - qStart.current;
+    const { score, correct } = guess === null ? { score: 0, correct: false } : estimateScore(q, guess);
+    const points = estimatePoints(score, correct, ms);
+    setPicked(guess === null ? -1 : 0);
+    if (correct) sfx.correct(); else sfx.wrong();
+    setPlayers((ps) => ps.map((p, j) => (j === who ? addAnswer(p, correct, ms, points, ESTIMATE_SECONDS) : p)));
+    setTurnLog((l) => [...l, { correct, points }]);
+  };
   const next = () => {
     if (qi + 1 < PER_TURN && game.questions[turn][who][qi + 1]) {
-      setQi(qi + 1); setPicked(null); setLeft(PARTY_SECONDS); qStart.current = Date.now();
+      setQi(qi + 1); setPicked(null); setGuess(null); setLeft(partySeconds(game.questions[turn][who][qi + 1])); qStart.current = Date.now();
     } else setPhase('turnEnd');
   };
   const nextPlayer = () => {
-    setTurnLog([]); setQi(0); setPicked(null);
+    setTurnLog([]); setQi(0); setPicked(null); setGuess(null);
     if (who + 1 < players.length) { setWho(who + 1); setPhase('handoff'); return; }
     if (turn + 1 < game.turns) { setTurn(turn + 1); setWho(0); setPhase('handoff'); return; }
     setPhase('final');
     sfx.finish();
     useProgress.getState().bumpCounter('party:played');
   };
-  const begin = () => { setPhase('question'); setLeft(PARTY_SECONDS); qStart.current = Date.now(); };
+  const begin = () => { setPhase('question'); setLeft(seconds); qStart.current = Date.now(); };
 
   const me = players[who];
   const header = (
@@ -190,7 +210,8 @@ function PartyGame({ game, onExit, onAgain }: { game: Game; onExit: () => void; 
     );
   }
 
-  if (!q || !round) return null;
+  if (!q) return null;
+  const last = turnLog[turnLog.length - 1];
   return (
     <div className="mx-auto max-w-3xl">
       {header}
@@ -199,7 +220,24 @@ function PartyGame({ game, onExit, onAgain }: { game: Game; onExit: () => void; 
           <span className="label">{me.name} · {qi + 1}/{PER_TURN}</span>
           <span className={`rounded-full px-3 py-1 font-mono font-bold ${left <= 5 ? 'bg-bad/10 text-bad' : 'bg-accent/10 text-accent'}`} role="timer">{left}s</span>
         </div>
-        <ProgressBar value={1 - left / PARTY_SECONDS} color={left <= 5 ? 'bg-bad' : 'bg-accent'} />
+        <ProgressBar value={1 - left / seconds} color={left <= 5 ? 'bg-bad' : 'bg-accent'} />
+        {isEstimate(q) ? (
+          <>
+            <h2 className="h-display text-2xl">{q.title}</h2>
+            {(q.prompt?.type === 'flag' || q.prompt?.type === 'photo') && <div className="party-prompt"><PromptView prompt={q.prompt} /></div>}
+            {picked === null ? (
+              <>
+                <EstimateSlider q={q} value={guess} onChange={setGuess} onSubmit={estimate} label={q.title} />
+                <button className="btn-primary min-h-[48px] w-full text-base" disabled={guess === null} onClick={estimate} data-testid="estimate-submit"><Check className="h-5 w-5" />{guess === null ? t('est.start') : t('est.submit')}</button>
+              </>
+            ) : (
+              <>
+                <EstimateResult q={q} value={guess} />
+                {q.explain && <p className="text-sm text-muted">{q.explain}</p>}
+              </>
+            )}
+          </>
+        ) : round && (<>
         <h2 className="h-display text-2xl">{q.prompt[lang]}</h2>
         <QuestionVisual round={round} />
         <div className="grid gap-3 sm:grid-cols-2">
@@ -215,9 +253,10 @@ function PartyGame({ game, onExit, onAgain }: { game: Game; onExit: () => void; 
             );
           })}
         </div>
+        </>)}
         {picked !== null && (
           <div className="flex items-center justify-between gap-3">
-            <span className={`font-bold ${picked === q.correct ? 'text-good' : 'text-bad'}`}>{picked === q.correct ? `${t('quiz.correct')} +${turnLog[turnLog.length - 1]?.points ?? 0}` : picked === -1 ? t('multi.timeUp') : t('quiz.wrong')}</span>
+            <span className={`font-bold ${last?.correct ? 'text-good' : last?.points ? 'text-warn' : 'text-bad'}`}>{last?.correct ? `${t('quiz.correct')} +${last.points}` : last?.points ? `${t('est.near')} +${last.points}` : picked === -1 ? t('multi.timeUp') : t('quiz.wrong')}</span>
             <button className="btn-primary" onClick={next} autoFocus data-testid="party-next">{t('quiz.next')}<ArrowRight className="h-4 w-4" /></button>
           </div>
         )}

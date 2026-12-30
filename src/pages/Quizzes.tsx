@@ -36,7 +36,7 @@ type Mode = Exclude<QuizModeId, 'learn'>;
 export const QUIZ_GROUPS: { id: 'basics' | 'map' | 'facts' | 'photos' | 'challenges'; modes: Mode[] }[] = [
   { id: 'basics', modes: ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors'] },
   { id: 'map', modes: ['pinpoint', 'physical', 'border', 'hop'] },
-  { id: 'facts', modes: ['trivia', 'higher-lower', 'ranking'] },
+  { id: 'facts', modes: ['trivia', 'estimate', 'higher-lower', 'ranking'] },
   { id: 'photos', modes: ['culture', 'skylines', 'landscape'] },
   { id: 'challenges', modes: ['mystery', 'hot-cold', 'blitz', 'master', 'all-countries'] },
 ];

@@ -16,7 +16,7 @@ import { conquestWins } from './conquest';
 /** Badge tiers from easy to nearly impossible; 'mythic' badges are the rarest and shine. */
 export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'mythic';
 /** Which part of the app a badge belongs to (filter on the achievements page). */
-export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'collector';
+export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'estimate' | 'collector';
 export interface Achievement {
   id: string;
   icon: string;
@@ -254,6 +254,12 @@ const MORE: Achievement[] = [
     { id: 'mixups-10', icon: 'Lightbulb', tier: 'silver', check: (p) => ratio(pairsSolved(p), 10) },
     { id: 'mixups-perfect-25', icon: 'Eye', tier: 'gold', check: counter('mixups:perfect', 25) },
     { id: 'mixups-50', icon: 'Brain', tier: 'platinum', check: (p) => ratio(pairsSolved(p), 50) },
+  ]),
+  ...group('estimate', [
+    { id: 'estimate-close-50', icon: 'Ruler', tier: 'silver', check: counter('est:close', 50) },
+    { id: 'estimate-exact-25', icon: 'Scale', tier: 'gold', check: counter('est:exact', 25) },
+    { id: 'estimate-flawless-5', icon: 'Gauge', tier: 'platinum', check: counter('est:flawless', 5) },
+    { id: 'estimate-expert', icon: 'SlidersHorizontal', tier: 'mythic', check: counter('est:expert', 1) },
   ]),
 ];
 
