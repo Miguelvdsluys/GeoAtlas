@@ -174,7 +174,7 @@ export function Toaster() {
 
 // ------------------------------------------------------------------------------- country picker
 /** Text field with suggestions while you type; `spell` gives every spelling of an item. */
-export function SuggestInput<I extends { id: string }>({ items, spell, render, onPick, placeholder, exclude, autoFocus, clearOnPick = true, disabled, ariaLabel, dropUp = false, onRaw, button }: {
+export function SuggestInput<I extends { id: string }>({ items, spell, render, onPick, placeholder, exclude, autoFocus, clearOnPick = true, disabled, ariaLabel, dropUp = false, onRaw, button, minChars = 1 }: {
   items: readonly I[]; spell: (item: I) => string[]; render: (item: I) => ReactNode;
   onPick: (item: I, raw: string) => void; placeholder: string; exclude?: Set<string>; autoFocus?: boolean; clearOnPick?: boolean; disabled?: boolean; ariaLabel?: string;
   /** Open the suggestions above the field (for a field at the bottom of the screen, above the keyboard). */
@@ -183,10 +183,12 @@ export function SuggestInput<I extends { id: string }>({ items, spell, render, o
   onRaw?: (raw: string) => void;
   /** Label of a button behind the field that hands the answer in. */
   button?: string;
+  /** Suggestions only come from this many letters on. */
+  minChars?: number;
 }) {
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
-  const list = useMemo(() => suggest(q, items.filter((c) => !exclude?.has(c.id)), spell, 6), [q, items, exclude]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useMemo(() => q.trim().length < minChars ? [] : suggest(q, items.filter((c) => !exclude?.has(c.id)), spell, 6), [q, items, exclude, minChars]); // eslint-disable-line react-hooks/exhaustive-deps
   // On a phone the keyboard covers the bottom of the screen: open the list on the side with the most room and let it
   // scroll, so no suggestion is hidden behind the keyboard.
   const inputRef = useRef<HTMLInputElement>(null);
@@ -213,7 +215,9 @@ export function SuggestInput<I extends { id: string }>({ items, spell, render, o
     return () => { vv?.removeEventListener('resize', measure); vv?.removeEventListener('scroll', measure); window.removeEventListener('resize', measure); };
   }, [open, dropUp, list.length]);
   const submit = (c?: I) => {
-    const choice = c ?? list[active] ?? bestMatch(q, items, spell)?.item;
+    // a few letters only count when they are a whole name (VS)
+    const short = q.trim().length < minChars;
+    const choice = c ?? list[active] ?? (short ? items.find((x) => spell(x).some((s) => s.toLowerCase() === q.trim().toLowerCase())) : bestMatch(q, items, spell)?.item);
     if (choice) onPick(choice, q);
     else if (onRaw && q.trim()) onRaw(q.trim());
     else return;
@@ -259,6 +263,7 @@ export function CountryInput({ pool, placeholder, hideFlags = false, ...rest }: 
   onPick: (c: Country, raw: string) => void; placeholder?: string; exclude?: Set<string>; autoFocus?: boolean; pool?: Country[]; clearOnPick?: boolean; disabled?: boolean; ariaLabel?: string; dropUp?: boolean;
   /** Leave the flags out of the suggestions, when the flag is what is being asked. */
   hideFlags?: boolean;
+  minChars?: number;
 }) {
   const atlas = useAtlas();
   const { name, t } = useT();

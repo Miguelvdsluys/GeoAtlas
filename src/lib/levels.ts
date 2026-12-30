@@ -177,8 +177,24 @@ const PHOTO_LADDER: Step[] = [
   P(49, 'expert', 'world', 4, 5),
   P(10, 'expert', 'world', 3, 5),
 ];
+/**
+ * The flag games start harder than the other quizzes and reach the difficult answers sooner. Each game is in another
+ * part of the world than the others on the same level, so they need not share flags (lib/quiz/flagPlan deals them).
+ */
+const FLAG_GAMES = ['flag-type', 'flag-match', 'flag-color', 'flag-map'];
+const FLAG_REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa'];
+const flagLadder = (mode: LevelMode): Step[] => LADDER.map(({ id, region: quizRegion }, i): Step => {
+  const tier: Tier = i < 5 ? 'beginner' : i < 13 ? 'medium' : i < 22 ? 'advanced' : 'expert';
+  let region = i === 0 || id === MASTER_LEVEL ? 'world' : FLAG_REGIONS[(i + FLAG_GAMES.indexOf(mode)) % 4];
+  // matching takes 25 to 30 flags at a time: part of the world is only enough once every flag there takes part
+  if (region === quizRegion || (mode === 'flag-match' && tier !== 'expert')) region = 'world';
+  const pool = region === 'world'
+    ? (i < 5 ? (mode === 'flag-match' ? 90 : 75) : i < 9 ? 90 : i < 13 ? 110 : i < 18 ? 140 : i < 22 ? 170 : undefined)
+    : { beginner: 28, medium: 36, advanced: 42, expert: undefined }[tier];
+  return { id, tier, region, pool };
+});
 const ladderOf = (mode: LevelMode): Step[] =>
-  mode === 'photo-pin' ? PHOTO_LADDER : mode === 'neighbors' || mode === 'border' || mode === 'hop' ? BORDER_LADDER
+  FLAG_GAMES.includes(mode) ? flagLadder(mode) : mode === 'photo-pin' ? PHOTO_LADDER : mode === 'neighbors' || mode === 'border' || mode === 'hop' ? BORDER_LADDER
     : mode === 'landscape' || mode === 'skylines' || mode === 'culture' ? SHORT_LADDER : LADDER;
 
 /**
