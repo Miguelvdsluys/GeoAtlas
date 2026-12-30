@@ -64,11 +64,11 @@ export function GamesRow() {
           <h2 className="label mb-2">{t(`games.group.${g.id}` as never)}</h2>
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             {g.cards.map((c) => (
-              <Link key={c.to} to={c.to} className="card group flex items-center gap-3 p-3 transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift sm:p-4">
+              <Link key={c.to} to={c.to} className="card group flex flex-col items-start gap-2.5 p-3 transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift sm:flex-row sm:items-center sm:gap-3 sm:p-4">
                 <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${c.tone}`}><c.icon className="h-5 w-5" /></span>
-                <span className="min-w-0">
-                  <span className="block font-display text-[15px] font-semibold leading-tight">{t(c.title)}</span>
-                  <span className="block truncate text-xs text-muted">{c.text}</span>
+                <span className="w-full min-w-0 sm:flex-1">
+                  <span className="block hyphens-auto break-words font-display text-[15px] font-semibold leading-tight">{t(c.title)}</span>
+                  <span className="mt-0.5 line-clamp-2 text-xs text-muted">{c.text}</span>
                 </span>
               </Link>
             ))}

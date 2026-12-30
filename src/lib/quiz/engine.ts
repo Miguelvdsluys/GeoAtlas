@@ -19,6 +19,7 @@ import type {
 import { CULTURE, type CultureCat } from '@/data/culture';
 import { SKYLINES, type SkylineCity } from '@/data/skylines';
 import { hasPhoto } from '@/lib/photos';
+import { cityQuestion } from './cities';
 import { fameRange, spotPhoto, spotsOf } from '@/lib/photoPin';
 import { FAMOUS_FEATURES, featureKindLabel, featurePhrase, goodFeatureName } from './features';
 
@@ -992,6 +993,7 @@ export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
   },
   'find-country': findCountry, 'name-country': nameCountry, capitals, flags, silhouettes, neighbors, pinpoint, 'higher-lower': higherLower,
   landscape, physical, border, mystery, ranking, trivia, culture, skylines, estimate, 'photo-pin': photoPin,
+  cities: (ctx, pool) => cityQuestion(ctx, pool, nid('city')),
 };
 
 /**

@@ -7,7 +7,7 @@ import { PUZZLE_REGIONS, puzzleRecordKey } from './puzzle';
 import { leagueState, DIVISIONS } from './league';
 import { eventsDone } from './events';
 import { travelStats } from './travel';
-import { LEVEL_MODES, TOTAL_LEVELS, isMasterLevel } from './levels';
+import { LEVEL_MODES, TOTAL_LEVELS, isMasterLevel, levelsFor } from './levels';
 import { PIN_POINTS, sum } from './dagprik';
 import { PHOTO_CORRECT } from './photoPin';
 import { isRealMixup, isSolved } from './mixups';
@@ -17,7 +17,7 @@ import { conquestWins } from './conquest';
 /** Badge tiers from easy to nearly impossible; 'mythic' badges are the rarest and shine. */
 export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'mythic';
 /** Which part of the app a badge belongs to (filter on the achievements page). */
-export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'photos' | 'estimate' | 'collector';
+export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'cities' | 'photos' | 'estimate' | 'collector';
 export interface Achievement {
   id: string;
   icon: string;
@@ -252,6 +252,12 @@ const MORE: Achievement[] = [
     { id: 'dagprik-850', icon: 'Target', tier: 'gold', check: (p) => ratio(bestDagprik(p), 850) },
     { id: 'dagprik-last-3', icon: 'Telescope', tier: 'platinum', check: (p) => ratio(dagpriks(p).filter((pins) => pins[PIN_POINTS.length - 1] >= PIN_POINTS[PIN_POINTS.length - 1]).length, 3) },
     { id: 'dagprik-950', icon: 'Crosshair', tier: 'mythic', check: (p) => ratio(bestDagprik(p), 950) },
+  ]),
+  ...group('cities', [
+    { id: 'cities-guessed-50', icon: 'MapPinned', tier: 'silver', check: counter('cities:guessed', 50) },
+    { id: 'cities-sharp-30', icon: 'Ruler', tier: 'gold', check: counter('cities:sharp', 30) },
+    { id: 'cities-guessed-400', icon: 'Building2', tier: 'platinum', check: counter('cities:guessed', 400) },
+    { id: 'cities-levels-3', icon: 'MapPinned', tier: 'mythic', check: (p) => ratio(levelsFor('cities').filter((d) => (p.levels?.[d.id]?.stars ?? 0) >= 3).length, 25) },
   ]),
   ...group('mixups', [
     { id: 'mixups-10', icon: 'Lightbulb', tier: 'silver', check: (p) => ratio(pairsSolved(p), 10) },

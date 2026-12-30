@@ -21,7 +21,7 @@ import { randomRng, seeded, dayKey, mulberry32 } from '@/lib/random';
 import { clearResume, loadResume, resumeKey, saveResume, type ResumeSnapshot } from '@/lib/quiz/resume';
 import { answerXp, quizBonusXp } from '@/lib/xp';
 import { sfx } from '@/lib/sound';
-import { QuestionView } from './Questions';
+import { QuestionView, StoryCard } from './Questions';
 import { checkAchievements } from './rewards';
 import { BackButton, AnimatedNumber, Confetti, Modal, ProgressBar, Ring, Spinner } from '@/components/ui';
 import { levelById, levelConfig, levelScore, levelsFor, starsFor } from '@/lib/levels';
@@ -230,6 +230,8 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
         st.setJourney(cfg.journey, accuracy, accuracy >= pass);
       }
       for (const d of list) {
+        if (cfg.mode === 'cities' && d.r.correct && d.q.kind === 'type' && d.q.suggestFrom === 'cities') st.bumpCounter('cities:guessed');
+        if (cfg.mode === 'cities' && d.q.kind === 'estimate' && d.r.score >= 0.95) st.bumpCounter('cities:sharp');
         if (d.q.kind === 'border' && d.r.score > 0) st.bumpCounter('border:done');
         if (d.q.kind === 'map-point' && (d.r.points ?? 0) >= 950) st.bumpCounter('pin:perfect');
         if (d.q.kind === 'map-point' && d.q.photo && d.r.score >= 1) st.bumpCounter('photo:bullseye');
@@ -391,6 +393,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
             </div>
           ) : <h2 className="h-display mb-5 text-center text-2xl leading-tight sm:text-3xl">{current.title}</h2>}
           <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} showTarget={showTarget} given={answer} />
+          {answer && current.story && <StoryCard story={current.story} />}
         </motion.div>
       </AnimatePresence>
 
@@ -540,6 +543,7 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
               {d.q.kind === 'map-point' && d.q.photo && <img src={photoUrl(d.q.photo.file)} alt="" loading="lazy" className="h-12 w-16 shrink-0 rounded-lg object-cover" />}
               <div className="min-w-0 flex-1 text-sm">
                 <div className="font-semibold">{d.q.kind === 'map-point' && d.q.photo ? d.r.expected : d.q.title}</div>
+                {d.q.kind === 'type' && d.q.prompt.type === 'clue' && <div className="text-muted">{d.q.prompt.text}</div>}
                 <div className="text-muted">
                   {d.q.kind === 'map-point' && d.q.photo ? d.r.detail : d.r.correct ? <span className="text-good">{d.r.expected || d.r.given}</span> : <><span className="text-bad line-through decoration-1">{d.r.given || '—'}</span> → <span className="font-semibold text-ink">{d.r.expected}</span></>}
                   {d.r.detail && !(d.q.kind === 'map-point' && d.q.photo) && <span> · {d.r.detail}</span>}

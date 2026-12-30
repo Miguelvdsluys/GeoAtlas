@@ -36,7 +36,7 @@ type Mode = Exclude<QuizModeId, 'learn'>;
 export const QUIZ_GROUPS: { id: 'basics' | 'map' | 'facts' | 'photos' | 'challenges'; modes: Mode[] }[] = [
   { id: 'basics', modes: ['find-country', 'name-country', 'capitals', 'flags', 'silhouettes', 'neighbors'] },
   { id: 'map', modes: ['pinpoint', 'physical', 'border', 'hop'] },
-  { id: 'facts', modes: ['trivia', 'estimate', 'higher-lower', 'ranking'] },
+  { id: 'facts', modes: ['trivia', 'cities', 'estimate', 'higher-lower', 'ranking'] },
   { id: 'photos', modes: ['photo-pin', 'culture', 'skylines', 'landscape'] },
   { id: 'challenges', modes: ['mystery', 'hot-cold', 'blitz', 'master', 'all-countries'] },
 ];
@@ -109,7 +109,7 @@ export default function Quizzes() {
                   : best > 0 && <span className="flex items-center gap-0.5 text-[11px] font-bold text-sand"><Trophy className="h-3 w-3" />{best}</span>}
               </div>
               <div className="mt-2.5 font-display text-[15px] font-semibold leading-tight">{t(`mode.${m}.name` as never)}</div>
-              <p className="mt-0.5 line-clamp-1 text-xs text-muted">{t(`mode.${m}.short` as never)}</p>
+              <p className="mt-0.5 line-clamp-2 text-xs text-muted">{t(`mode.${m}.short` as never)}</p>
               <div className="mt-auto pt-2.5">
                 {st ? <div className="h-1 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-warn" style={{ width: `${(st.stars / st.max) * 100}%` }} /></div>
                   : <div className="text-[11px] font-semibold text-faint">{t('quizzes.played', { n: plays })}</div>}
