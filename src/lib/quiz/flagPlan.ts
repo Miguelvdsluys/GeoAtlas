@@ -5,7 +5,7 @@
  */
 import type { Country } from '@/data/types';
 import { flagFills, sameFlags } from '@/lib/flagGames';
-import { levelsByStep, type LevelDef } from '@/lib/levels';
+import { levelsFor, type LevelDef } from '@/lib/levels';
 import type { Difficulty } from '@/lib/xp';
 import { seeded } from '@/lib/random';
 
@@ -27,17 +27,17 @@ export function flagFits(mode: string, c: Country, d: Difficulty): boolean {
 
 /** Levels back in which a game does not repeat a flag, as long as there are others. */
 const GAP = 3;
-/** Level id -> the countries it asks about. `quizFlags`: what the Vlaggenquiz asks on the level at step n. */
+/** Level id -> the countries it asks about. `quizFlags`: what the Vlaggenquiz asks on the level at place n. */
 export function dealFlags(poolOf: (d: LevelDef) => Country[], quizFlags: (n: number) => Set<string>): Map<string, string[]> {
   const out = new Map<string, string[]>();
   const count = new Map<string, number>();
   const last = new Map<string, number>();
-  const places = levelsByStep('flag-type').length;
+  const places = levelsFor('flag-type').length;
   for (let n = 1; n <= places; n++) {
     const taken = new Set<string>();
     const quiz = quizFlags(n);
     // games about one part of the world choose first, the ones with the whole world have plenty left
-    const defs = DEALT_MODES.map((m) => levelsByStep(m)[n - 1]).sort((a, b) => Number(a.region === 'world') - Number(b.region === 'world'));
+    const defs = DEALT_MODES.map((m) => levelsFor(m)[n - 1]).sort((a, b) => Number(a.region === 'world') - Number(b.region === 'world'));
     for (const d of defs) {
       const rng = seeded(`deal:${d.id}`);
       const need = d.count * flagsPerQuestion(d.mode, d.difficulty);

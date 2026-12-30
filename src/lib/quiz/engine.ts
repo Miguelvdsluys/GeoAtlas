@@ -10,7 +10,7 @@ import { dailyTheme } from './daily';
 import { isFlagMode } from '@/lib/flagRecent';
 import { dealFlags, flagFits, flagsPerQuestion, isDealtMode, matchPairs } from './flagPlan';
 import { FILL_SHADES, flagFills, sameFlags, wrongFills } from '@/lib/flagGames';
-import { isClassicLevel, levelConfig, levelsByStep, type LevelDef } from '@/lib/levels';
+import { isClassicLevel, levelConfig, levelsByStep, levelsFor, type LevelDef } from '@/lib/levels';
 import { PINS, dagprikQuestion, hasDagprik } from '@/lib/dagprik';
 import { HOP_LEVELS, hopDistances, hopGraphOf, hopRoute } from '@/lib/hop';
 import { INDEPENDENCE, EU_JOIN, EURO_CASH, LARGEST_CITY } from '@/data/trivia';
@@ -1225,7 +1225,7 @@ const deals = new WeakMap<AtlasData, Map<string, string[]>>();
 export function flagDeal(base: GenContext): Map<string, string[]> {
   let deal = deals.get(base.atlas);
   if (!deal) {
-    const quiz = levelsByStep('flags');
+    const quiz = levelsFor('flags');
     deal = dealFlags((d) => quizPool(base.atlas, levelConfig(d), {}), (n) => new Set([...playedLevel(base, quiz[n - 1]).own].filter((k) => k.startsWith('flag:')).map((k) => k.slice(5))));
     deals.set(base.atlas, deal);
   }

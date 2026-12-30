@@ -4,7 +4,7 @@ import { flagRound } from '@/lib/flagDraw';
 import { flagFits } from '@/lib/quiz/flagPlan';
 import { sameFlags } from '@/lib/flagGames';
 import { recentFlags, rememberFlags } from '@/lib/flagRecent';
-import { levelConfig, levelsByStep, levelsFor, type LevelMode } from '@/lib/levels';
+import { levelConfig, levelsFor, type LevelMode } from '@/lib/levels';
 import { flagLikeness, flagsToAvoid, levelPrior, levelQuestions, nextQuestion, type GenContext } from '@/lib/quiz/engine';
 import type { ChoiceQ, Question, QuizConfig, QuizModeId } from '@/lib/quiz/types';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
@@ -16,7 +16,7 @@ const atlas = loadTestAtlas();
 const NEW: LevelMode[] = ['flag-type', 'flag-match', 'flag-color', 'flag-map'];
 const ids = (qs: Question[]) => qs.flatMap((q) => q.items.map((k) => k.split(':')[1]));
 function level(mode: LevelMode, n: number, lang: 'nl' | 'en' = 'nl'): Question[] {
-  const d = levelsByStep(mode)[n - 1], cfg = levelConfig(d);
+  const d = levelsFor(mode)[n - 1], cfg = levelConfig(d);
   const ctx: GenContext = { atlas, physGeoms: null, items: {}, mistakes: [], tx: makeT(lang), rng: seeded(cfg.seed!), cfg, used: new Set(), index: 0 };
   ctx.prior = levelPrior(ctx, d);
   ctx.prior.forEach((k) => ctx.used.add(k));
@@ -31,14 +31,14 @@ function play(cfg: QuizConfig, n = cfg.count): Question[] {
 beforeEach(() => localStorage.clear());
 
 describe('levels of the flag games', () => {
-  it('ask different flags in every game on the same step, also compared with the Vlaggenquiz', () => {
+  it('ask different flags in every game on the same level, also compared with the Vlaggenquiz', () => {
     for (let n = 1; n <= 30; n++) {
       const list = [...all.values()].flatMap((l) => [...new Set(ids(l[n - 1]))]);
       const twice = list.filter((x, i) => list.indexOf(x) !== i);
       expect(twice, `level ${n}`).toEqual([]);
     }
   });
-  it('never ask a flag twice in one level, and not again in the next steps', () => {
+  it('never ask a flag twice in one level, and not again in the next levels', () => {
     for (const m of NEW) all.get(m)!.forEach((qs, i, l) => {
       const mine = ids(qs);
       expect(new Set(mine).size, `${m} ${i + 1}`).toBe(mine.length);
@@ -53,7 +53,7 @@ describe('levels of the flag games', () => {
   });
   it('only ask what the game can show, with the right number of answers', () => {
     for (const m of NEW) all.get(m)!.forEach((qs, i) => {
-      const d = levelsByStep(m)[i];
+      const d = levelsFor(m)[i];
       for (const q of qs) {
         for (const id of ids([q])) expect(flagFits(m, atlas.byId.get(id)!, d.difficulty), `${m} ${id}`).toBe(true);
         if (q.kind === 'match') expect(q.pairs).toHaveLength(d.difficulty === 'beginner' ? 5 : 6);

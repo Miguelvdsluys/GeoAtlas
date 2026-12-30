@@ -63,6 +63,7 @@ export const isClassicLevel = (id: string) => Number(id.split(':')[1]) <= CLASSI
 const PACKED_MODES = new Set(['flag-type', 'flag-match', 'flag-color', 'flag-map', 'estimate', 'cities', 'photo-pin']);
 export const isPackedLevel = (id: string) => !isClassicLevel(id) || PACKED_MODES.has(id.split(':')[0]);
 
+const TIERS: Tier[] = ['beginner', 'medium', 'advanced', 'expert'];
 interface Step { id: number; region: RegionId; tier: Tier; pool?: number; variant?: string; fame?: [number, number] }
 const S = (id: number, tier: Tier, region: RegionId, pool?: number): Step => ({ id, tier, region, pool });
 
@@ -183,23 +184,31 @@ const PHOTO_LADDER: Step[] = [
   P(10, 'expert', 'world', 3, 5),
 ];
 /**
- * The flag games start harder than the other quizzes and reach the difficult answers sooner. Each game is in another
- * part of the world than the others on the same level, so they need not share flags (lib/quiz/flagPlan deals them).
+ * The flag games start harder than the other quizzes and reach the difficult answers sooner. Per game the part of the
+ * world of every level, one letter each, from beginner to expert: already in the order they are shown, and chosen so
+ * that on the same level the games (and the Vlaggenquiz) are in different parts of the world as much as possible.
+ * That way there are enough flags to never repeat one in the next levels (lib/quiz/flagPlan deals them).
  */
-const FLAG_GAMES = ['flag-type', 'flag-match', 'flag-color', 'flag-map'];
-const FLAG_REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa'];
-const flagLadder = (mode: LevelMode): Step[] => LADDER.map(({ id, region: quizRegion }, i): Step => {
-  const tier: Tier = i < 5 ? 'beginner' : i < 13 ? 'medium' : i < 22 ? 'advanced' : 'expert';
-  let region = i === 0 || id === MASTER_LEVEL ? 'world' : FLAG_REGIONS[(i + FLAG_GAMES.indexOf(mode)) % 4];
-  // matching takes 25 to 30 flags at a time: part of the world is only enough once every flag there takes part
-  if (region === quizRegion || (mode === 'flag-match' && tier !== 'expert')) region = 'world';
-  const pool = region === 'world'
-    ? (i < 5 ? (mode === 'flag-match' ? 90 : 75) : i < 9 ? 90 : i < 13 ? 110 : i < 18 ? 140 : i < 22 ? 170 : undefined)
-    : { beginner: 28, medium: 36, advanced: 42, expert: undefined }[tier];
-  return { id, tier, region, pool };
-});
+const FLAG_REGIONS: Record<string, RegionId> = { w: 'world', e: 'europe', a: 'asia', f: 'africa' };
+const FLAG_PLAN: Partial<Record<LevelMode, string>> = {
+  'flag-type': 'weaff weaaafff weeaaafff eeaaafww',
+  'flag-color': 'wweaf wweeeaaf wwweeeaff eaaaffww',
+  'flag-map': 'wwwea wwwweeaa wwwweeeaa aaffwwww',
+  // matching takes 25 to 30 flags at a time, more than one part of the world can give twice in a row
+  'flag-match': 'wwwww wwwwwwww wwwwwwwww wwwwwwww',
+};
+const flagLadder = (mode: LevelMode, plan: string): Step[] => {
+  const tiers = plan.split(' ').flatMap((part, t) => [...part].map((r) => ({ tier: TIERS[t], region: FLAG_REGIONS[r] })));
+  return LADDER.map(({ id }, i): Step => {
+    const { tier, region } = tiers[i];
+    const pool = region === 'world'
+      ? (i < 5 ? (mode === 'flag-match' ? 90 : 75) : i < 9 ? 90 : i < 13 ? 110 : i < 18 ? 140 : i < 22 ? 170 : undefined)
+      : { beginner: 28, medium: 36, advanced: 42, expert: undefined }[tier];
+    return { id, tier, region, pool };
+  });
+};
 const ladderOf = (mode: LevelMode): Step[] =>
-  FLAG_GAMES.includes(mode) ? flagLadder(mode) : mode === 'photo-pin' ? PHOTO_LADDER : mode === 'neighbors' || mode === 'border' || mode === 'hop' ? BORDER_LADDER
+  FLAG_PLAN[mode] ? flagLadder(mode, FLAG_PLAN[mode]!) : mode === 'photo-pin' ? PHOTO_LADDER : mode === 'neighbors' || mode === 'border' || mode === 'hop' ? BORDER_LADDER
     : mode === 'landscape' || mode === 'skylines' || mode === 'culture' ? SHORT_LADDER : LADDER;
 
 /**
@@ -231,7 +240,6 @@ const REGION_ORDER: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-am
  * comes first, but last for experts: every ladder starts with the best-known countries and ends with the master level.
  */
 const regionPlace = (d: LevelDef) => (d.region === 'world' && d.tier === 'expert' ? REGION_ORDER.length : REGION_ORDER.indexOf(d.region));
-const TIERS: Tier[] = ['beginner', 'medium', 'advanced', 'expert'];
 
 const ladders = new Map<LevelMode, LevelDef[]>();
 /** The levels of a quiz in the order you play them. */
