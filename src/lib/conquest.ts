@@ -6,8 +6,12 @@ import type { QuizConfig } from './quiz/types';
  */
 export const CONQUEST_DAYS = 7;
 export const CONQUEST_ATTACKS = 10; // attacks per game day
-export const CONQUEST_QUESTIONS = 5;
-export const CONQUEST_MIN = 3; // correct answers needed for any country
+/** Questions per attack in a new game, and the correct answers needed for any country. */
+export const CONQUEST_QUESTIONS = 10;
+export const CONQUEST_MIN = 7;
+/** Games from before there were ten questions carry no number: they finish with five questions, three of them right. */
+export const OLD_QUESTIONS = 5;
+export const OLD_MIN = 3;
 export const CONQUEST_MAX_PLAYERS = 8;
 /** How long the result of a finished game stays visible. */
 export const CONQUEST_KEEP_DAYS = 14;
@@ -22,6 +26,8 @@ export interface ConquestGame {
   /** members who accepted the invitation */
   joined: string[];
   startedAt: number;
+  /** questions per attack, the same for the whole week */
+  questions: number;
 }
 export interface ConquestPlayer {
   uid: string;
@@ -65,9 +71,11 @@ export function nextAttack(g: Pick<ConquestGame, 'startedAt'>, p: Pick<ConquestP
   return p.used < CONQUEST_ATTACKS ? { day: p.day, used: p.used + 1 } : null;
 }
 
+export const minCorrect = (g: Pick<ConquestGame, 'questions'>) => (g.questions === OLD_QUESTIONS ? OLD_MIN : CONQUEST_MIN);
+
 /** Enough for a free country, and better than the owner's result: more correct answers, or as many but faster. */
-export function takesLand(r: ConquestScore, land: ConquestScore | undefined): boolean {
-  if (r.correct < CONQUEST_MIN) return false;
+export function takesLand(r: ConquestScore, land: ConquestScore | undefined, min: number): boolean {
+  if (r.correct < min) return false;
   return !land || r.correct > land.correct || (r.correct === land.correct && r.ms < land.ms);
 }
 
@@ -99,10 +107,10 @@ export const CONQUEST_COLORS = ['#2ba881', '#e4643c', '#3f7fdc', '#d9a016', '#94
 export const conquestColor = (g: Pick<ConquestGame, 'members'>, uid: string) => CONQUEST_COLORS[g.members.indexOf(uid)] ?? '#8894a0';
 
 /** The quiz of one attack. The key makes every attack different, and lets a half-finished one continue. */
-export function attackConfig(gameId: string, uid: string, p: Pick<ConquestPlayer, 'day' | 'used' | 'land'>): QuizConfig {
-  const key = `${gameId}:${uid}:${p.day}:${p.used}:${p.land}`;
+export function attackConfig(g: Pick<ConquestGame, 'id' | 'questions'>, uid: string, p: Pick<ConquestPlayer, 'day' | 'used' | 'land'>): QuizConfig {
+  const key = `${g.id}:${uid}:${p.day}:${p.used}:${p.land}`;
   return {
-    mode: 'master', variant: 'default', region: 'world', focusIds: [p.land], difficulty: 'medium', gameMode: 'normal',
-    count: CONQUEST_QUESTIONS, timeLimit: 90, input: 'choice', seed: `conquest:${key}`, conquest: key,
+    mode: 'master', variant: 'default', region: 'world', focusIds: [p.land], difficulty: 'advanced', gameMode: 'normal',
+    count: g.questions, timeLimit: 90, input: 'choice', seed: `conquest:${key}`, conquest: key,
   };
 }

@@ -4,7 +4,7 @@ import {
   type DocumentData, type Firestore,
 } from 'firebase/firestore';
 import {
-  CONQUEST_KEEP_DAYS, CONQUEST_MIN, CONQUEST_QUESTIONS, endsAt, nextAttack, takesLand,
+  CONQUEST_KEEP_DAYS, CONQUEST_QUESTIONS, OLD_QUESTIONS, endsAt, minCorrect, nextAttack, takesLand,
   type AttackResult, type ConquestGame, type ConquestLand, type ConquestPlayer, type ConquestScore,
 } from '@/lib/conquest';
 import { context, socialServices } from '@/state/social';
@@ -14,6 +14,7 @@ import { useConquestList } from '@/state/conquestList';
 const millis = (v: { toMillis?: () => number } | null | undefined) => v?.toMillis?.() ?? Date.now();
 const toGame = (id: string, v: DocumentData): ConquestGame => ({
   id, host: v.host, hostName: v.hostName, members: v.members, joined: v.joined, startedAt: millis(v.startedAt),
+  questions: v.questions ?? OLD_QUESTIONS,
 });
 const toPlayer = (uid: string, v: DocumentData): ConquestPlayer => ({ uid, name: v.name, day: v.day, used: v.used, land: v.land });
 const toLand = (id: string, v: DocumentData): ConquestLand => ({ id, owner: v.owner, from: v.from, correct: v.correct, ms: v.ms, takes: v.takes, at: millis(v.at) });
@@ -74,7 +75,7 @@ export async function startConquest(name: string, friends: string[]): Promise<{ 
   const { db, uid } = await context();
   const ref = doc(collection(db, 'conquests'));
   const batch = writeBatch(db);
-  batch.set(ref, { host: uid, hostName: name, members: [uid], joined: [uid], startedAt: serverTimestamp() });
+  batch.set(ref, { host: uid, hostName: name, members: [uid], joined: [uid], startedAt: serverTimestamp(), questions: CONQUEST_QUESTIONS });
   batch.set(playerRef(db, ref.id, uid), newPlayer(name));
   await batch.commit();
   return { id: ref.id, failed: await inviteToConquest(ref.id, friends) };
@@ -143,7 +144,7 @@ export async function startAttack(g: ConquestGame, land: string): Promise<Conque
  */
 export async function finishAttack(g: ConquestGame, land: string, r: ConquestScore): Promise<AttackResult> {
   const { db, uid } = await context();
-  const score = { correct: Math.min(CONQUEST_QUESTIONS, r.correct), ms: Math.max(1000, Math.round(r.ms)) };
+  const score = { correct: Math.min(g.questions, r.correct), ms: Math.max(1000, Math.round(r.ms)) };
   try {
     return await runTransaction(db, async (tx) => {
       const me = (await tx.get(playerRef(db, g.id, uid))).data();
@@ -153,7 +154,7 @@ export async function finishAttack(g: ConquestGame, land: string, r: ConquestSco
       // saved before (the answer of the server got lost)
       if (me.land !== land) return now?.owner === uid && now.correct === score.correct && now.ms === score.ms ? 'taken' : 'over';
       tx.update(playerRef(db, g.id, uid), { land: '' });
-      if (!takesLand(score, now)) return score.correct < CONQUEST_MIN ? 'missed' : 'held';
+      if (!takesLand(score, now, minCorrect(g))) return score.correct < minCorrect(g) ? 'missed' : 'held';
       tx.set(landRef(db, g.id, land), { owner: uid, from: now?.owner ?? '', ...score, takes: (now?.takes ?? 0) + 1, at: serverTimestamp() });
       return 'taken';
     });
