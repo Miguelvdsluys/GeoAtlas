@@ -1,5 +1,6 @@
 import type { Country, Lang, LocalName } from '@/data/types';
 import { seeded, shuffle } from '@/lib/random';
+import { sameFlags } from './flagGames';
 import type { Clue } from './hotcold';
 
 export type MatchMode =
@@ -141,10 +142,21 @@ export function makeMatchQuestions(
   );
   const byId = new Map(countries.map((c) => [c.id, c]));
   const questions: MatchQuestion[] = [];
+  // no country is the subject or the answer twice in a match
+  const asked = new Set<string>();
+  const late = new Set<string>();
   for (const country of shuffled) {
+    const before = questions[questions.length - 1];
+    if (before?.country) asked.add(before.country);
+    if (asked.has(country.id) && !late.has(country.id)) {
+      // had its turn as an answer: only again when a long game runs out of countries
+      late.add(country.id);
+      shuffled.push(country);
+      continue;
+    }
     const kind =
       mode === 'mixed' ? MATCH_KINDS[questions.length % MATCH_KINDS.length] : mode;
-    const extra = extraQuestion(kind, country, countries, rng);
+    const extra = extraQuestion(kind, country, countries, rng, asked);
     if (extra !== undefined) {
       if (extra) questions.push(extra);
       if (questions.length === count) return questions;
@@ -185,7 +197,7 @@ export function makeMatchQuestions(
         kind === 'population' ? c.population?.value || 0 : c.area || 0;
       const seen = new Set<number>();
       const choices = shuffle(
-        countries.filter((c) => value(c) > 0),
+        countries.filter((c) => value(c) > 0 && !asked.has(c.id)),
         rng,
       )
         .filter((c) => {
@@ -222,7 +234,9 @@ export function makeMatchQuestions(
         .map((id) => byId.get(id))
         .filter((c): c is Country => !!c);
       if (!neighbors.length) continue;
-      answer = shuffle(neighbors, rng)[0];
+      const order = shuffle(neighbors, rng);
+      answer = order.find((c) => !asked.has(c.id)) ?? order[0];
+      asked.add(answer.id);
       candidates = countries.filter(
         (c) => c.id !== country.id && !country.borders.includes(c.id),
       );
@@ -235,7 +249,7 @@ export function makeMatchQuestions(
       candidates = countries.filter(
         (c) =>
           c.id !== country.id &&
-          (kind === 'flags' ||
+          ((kind === 'flags' && !sameFlags(country.id).includes(c.id)) ||
             (c.capitals.length &&
               c.capitals[0].nl !== country.capitals[0].nl &&
               c.capitals[0].en !== country.capitals[0].en)),
@@ -288,7 +302,7 @@ function choices(answer: Country, others: Country[], rng: () => number): Country
  * Question kinds added after the first six. Returns undefined for the original kinds, null when this country
  * cannot make a question of this kind (the caller moves on to the next country).
  */
-function extraQuestion(kind: Exclude<MatchMode, 'mixed'>, country: Country, countries: Country[], rng: () => number): MatchQuestion | null | undefined {
+function extraQuestion(kind: Exclude<MatchMode, 'mixed'>, country: Country, countries: Country[], rng: () => number, asked: Set<string>): MatchQuestion | null | undefined {
   const named = (opts: Country[], answer: Country, prompt: LocalName, q: Partial<MatchQuestion> = {}): MatchQuestion => ({
     kind, country: answer.id, flag: '', prompt, options: opts.map((c) => c.name), correct: opts.indexOf(answer), ...q,
   });
@@ -308,7 +322,7 @@ function extraQuestion(kind: Exclude<MatchMode, 'mixed'>, country: Country, coun
     }
     case 'flag-pick': {
       if (!country.cca2) return null;
-      const opts = choices(country, countries.filter((c) => c.cca2), rng);
+      const opts = choices(country, countries.filter((c) => c.cca2 && !sameFlags(country.id).includes(c.id)), rng);
       if (!opts) return null;
       return { kind, country: country.id, flag: '', prompt: { nl: `Welke vlag hoort bij ${country.name.nl}?`, en: `Which flag belongs to ${country.name.en}?` },
         options: opts.map((c) => ({ nl: c.cca2.toLowerCase(), en: c.cca2.toLowerCase() })), correct: opts.indexOf(country) };
@@ -338,7 +352,7 @@ function extraQuestion(kind: Exclude<MatchMode, 'mixed'>, country: Country, coun
       const home = CONTINENT_NAMES[country.continent];
       if (!home) return null;
       const inside = pick(countries.filter((c) => c.continent === country.continent && c.id !== country.id), 2, rng);
-      const outside = pick(countries.filter((c) => c.continent !== country.continent), 1, rng)[0];
+      const outside = pick(countries.filter((c) => c.continent !== country.continent && !asked.has(c.id)), 1, rng)[0];
       if (inside.length < 2 || !outside) return null;
       const opts = shuffle([country, ...inside, outside], rng);
       return named(opts, outside, { nl: `Welk land ligt níet in ${home.nl}?`, en: `Which country is not in ${home.en}?` });
@@ -350,7 +364,7 @@ function extraQuestion(kind: Exclude<MatchMode, 'mixed'>, country: Country, coun
     }
     case 'highest': {
       const seen = new Set<number>();
-      const four = shuffle(countries.filter((c) => c.highest && c.highest.elevation > 0 && c.id !== country.id), rng)
+      const four = shuffle(countries.filter((c) => c.highest && c.highest.elevation > 0 && c.id !== country.id && !asked.has(c.id)), rng)
         .filter((c) => !seen.has(c.highest!.elevation) && !!seen.add(c.highest!.elevation)).slice(0, 3);
       if (!country.highest || seen.has(country.highest.elevation) || four.length < 3) return null;
       const opts = shuffle([country, ...four], rng);

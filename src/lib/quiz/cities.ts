@@ -12,7 +12,7 @@ import { hashString, pick, shuffle, weightedPick } from '@/lib/random';
 import { normalize } from '@/lib/fuzzy';
 import type { Difficulty } from '@/lib/xp';
 import type { EstimateSpec } from '@/lib/estimate';
-import type { GenContext } from './engine';
+import { newCountries, type GenContext } from './engine';
 import type { EstimateQ, Question, TypeQ } from './types';
 
 type Topic = 'city-guess' | 'city-country' | 'city-numbers' | 'city-distance';
@@ -33,7 +33,10 @@ function choose<E extends Entry>(ctx: GenContext, pool: Country[], list: E[]): E
   const ids = new Set(pool.map((c) => c.id));
   const conts = new Set(pool.map((c) => c.continent));
   const near = (e: E) => conts.has(atlas.byId.get(e.city.c)!.continent);
-  const known = list.filter((e) => atlas.byId.has(e.city.c) && !used.has(e.key));
+  const all = list.filter((e) => atlas.byId.has(e.city.c) && !used.has(e.key));
+  const close = all.filter((e) => near(e) && e.city.fame <= maxFame + 1);
+  const other = newCountries(ctx, close, (e) => e.city.c);
+  const known = other.length < close.length ? other : all;
   for (const tier of [
     known.filter((e) => ids.has(e.city.c) && e.city.fame <= maxFame),
     known.filter((e) => ids.has(e.city.c)),
@@ -122,8 +125,8 @@ export function cityQuestion(ctx: GenContext, pool: Country[], id: string): Ques
       const e = choose(ctx, pool, CITY_FACTS.map((city) => ({ key: `cd:${city.id}`, city })));
       if (!e) return null;
       const from = e.city;
-      const far = CITY_FACTS.filter((x) => atlas.byId.has(x.c) && x.fame <= (hard ? 2 : 1) && !used.has(`cd:${x.id}`)
-        && distanceKm([from.lng, from.lat], [x.lng, x.lat]) >= 500);
+      const far = newCountries(ctx, CITY_FACTS.filter((x) => atlas.byId.has(x.c) && x.fame <= (hard ? 2 : 1) && !used.has(`cd:${x.id}`)
+        && distanceKm([from.lng, from.lat], [x.lng, x.lat]) >= 500 && x.c !== from.c), (x) => x.c);
       if (!far.length) return null;
       const to = pick(far, rng);
       used.add(`cd:${to.id}`);

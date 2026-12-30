@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { forgetHad } from '@/lib/quiz/repeats';
 import { loadTestAtlas, loadPhysGeoms } from './fixtures';
 import { makeT } from '@/i18n';
 import { levelQuestions, nextQuestion, priorLevelSubjects, quizPool, orderScore, neighborScore, mysteryScore, routeScore, optionCount, regionPool, type GenContext } from '@/lib/quiz/engine';
@@ -294,7 +295,7 @@ describe('level question sets', () => {
         const before = new Set(ctx.used);
         const qs = levelQuestions(ctx, cfg.count, seeded('o'));
         expect(qs.length).toBe(cfg.count);
-        for (const k of ctx.used) if (!before.has(k)) { if (seen.has(k)) repeats++; seen.set(k, def.n); }
+        for (const k of forgetHad(ctx.used)) if (!before.has(k)) { if (seen.has(k)) repeats++; seen.set(k, def.n); }
       }
       expect(repeats, mode).toBe(0);
     }

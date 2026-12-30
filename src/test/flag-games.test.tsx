@@ -68,7 +68,8 @@ describe('Vlag typen', () => {
 
 describe('Vlaggen koppelen', () => {
   it('never puts two flags that look the same in one row', () => {
-    for (const d of ['beginner', 'expert'] as const) for (const q of questions(cfgOf('flag-match', { difficulty: d }), 60) as MatchQ[]) {
+    // the round ends when there are not enough flags left for a full row
+    for (const d of ['beginner', 'expert'] as const) for (const q of questions(cfgOf('flag-match', { difficulty: d }), 60).filter(Boolean) as MatchQ[]) {
       const ids = q.pairs.map((p) => p.id);
       expect(ids).toHaveLength(d === 'beginner' ? 5 : 6);
       expect(new Set(ids).size).toBe(ids.length);
