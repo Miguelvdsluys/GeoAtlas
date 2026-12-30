@@ -11,13 +11,14 @@ import { CountryInput } from '@/components/ui';
 import { WikiImage } from './WikiImage';
 import { HotColdQuestion } from './HotColdQuestion';
 import { HopQuestion } from './HopQuestion';
+import { EstimateQuestion } from './EstimateQuestion';
 import { bestMatch, isAccepted } from '@/lib/fuzzy';
 import { distanceKm, nearestPointToGeometry } from '@/lib/geo';
 import { pinScore } from '@/lib/dagprik';
 import { pinpointScore, type Difficulty } from '@/lib/xp';
 import { fmtMetric, mysteryScore, neighborScore, orderScore, routeScore } from '@/lib/quiz/engine';
 import type {
-  AnswerResult, BorderQ, ChoiceQ, HopQ, HotColdQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, OrderQ, Prompt, Question, TypeQ,
+  AnswerResult, BorderQ, ChoiceQ, EstimateQ, HopQ, HotColdQ, MapClickQ, MapPointQ, MatchQ, MysteryQ, NeighborsQ, OrderQ, Prompt, Question, TypeQ,
 } from '@/lib/quiz/types';
 
 export interface QProps<Q extends Question> {
@@ -31,6 +32,8 @@ export interface QProps<Q extends Question> {
   onSkip: () => void;
   /** Goes up each time the player asks to see the answer on the map (0 = not asked). */
   showTarget?: number;
+  /** The answer that was given, once there is one. */
+  given?: AnswerResult | null;
 }
 
 const countrySpell = (c: Country) => [c.name.nl, c.name.en, c.official.nl, c.official.en, ...c.alt];
@@ -603,6 +606,7 @@ export function QuestionView(props: QProps<Question>) {
   switch (q.kind) {
     case 'hot-cold': return <HotColdQuestion key={q.id} {...(props as QProps<HotColdQ>)} />;
     case 'hop': return <HopQuestion key={q.id} {...(props as QProps<HopQ>)} />;
+    case 'estimate': return <EstimateQuestion key={q.id} {...(props as QProps<EstimateQ>)} />;
     case 'choice': return <ChoiceQuestion {...(props as QProps<ChoiceQ>)} />;
     case 'type': return <TypeQuestion {...(props as QProps<TypeQ>)} />;
     case 'map-click': return <MapClickQuestion {...(props as QProps<MapClickQ>)} />;

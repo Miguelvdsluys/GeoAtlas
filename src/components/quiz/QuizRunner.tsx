@@ -387,7 +387,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
               <p className="mt-0.5 text-sm text-muted">{current.dagprik.clue}</p>
             </div>
           ) : <h2 className="h-display mb-5 text-center text-2xl leading-tight sm:text-3xl">{current.title}</h2>}
-          <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} showTarget={showTarget} />
+          <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} showTarget={showTarget} given={answer} />
         </motion.div>
       </AnimatePresence>
 

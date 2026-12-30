@@ -1,6 +1,7 @@
 import type { Continent } from '@/data/types';
 import type { Difficulty } from '@/lib/xp';
 import type { Skill } from '@/lib/srs';
+import type { EstimateSpec } from '@/lib/estimate';
 
 export type QuizModeId =
   | 'hot-cold' | 'hop' | 'find-country' | 'name-country' | 'capitals' | 'flags' | 'silhouettes' | 'neighbors' | 'pinpoint' | 'higher-lower'
@@ -98,8 +99,10 @@ export interface BorderQ extends Base { kind: 'border'; from: string; to: string
 export interface MysteryQ extends Base { kind: 'mystery'; country: string; clues: { label: string; value: string }[] }
 export interface OrderQ extends Base { kind: 'order'; ids: string[]; correct: string[]; metric: string; values: Record<string, number>; unit: string; asc: boolean }
 export interface MatchQ extends Base { kind: 'match'; pairs: { left: string; right: string; id: string }[] }
+/** Schat het maar: a number to estimate with a slider or by typing; all numbers are in EstimateSpec (lib/estimate). */
+export interface EstimateQ extends Base, EstimateSpec { kind: 'estimate'; prompt?: Prompt }
 
-export type Question = ChoiceQ | TypeQ | MapClickQ | MapPointQ | NeighborsQ | BorderQ | MysteryQ | OrderQ | MatchQ | HotColdQ | HopQ;
+export type Question = ChoiceQ | TypeQ | MapClickQ | MapPointQ | NeighborsQ | BorderQ | MysteryQ | OrderQ | MatchQ | HotColdQ | HopQ | EstimateQ;
 
 export interface AnswerResult {
   countries?: { guesses: string[]; target: string };
