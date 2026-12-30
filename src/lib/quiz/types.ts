@@ -37,6 +37,8 @@ export interface QuizConfig {
   ghost?: string;
   /** Only the N best-known countries of the region (used by levels to grow from easy to hard). */
   poolSize?: number;
+  /** Countries not to ask about: flags you had in earlier rounds (lib/flagRecent). Part of a challenge, so a friend gets the same questions. */
+  avoid?: string[];
   /** preset item ids for "practise these" flows */
   focusIds?: string[];
 }

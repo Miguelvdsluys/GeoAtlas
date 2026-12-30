@@ -6,6 +6,8 @@ import { pick, randomRng, sample, seeded, shuffle, weightedPick, type RNG } from
 import { shortestBorderPath, mainClimateGroup, distanceKm, distanceToGeometry } from '@/lib/geo';
 import { dueKeys, reviewTarget } from './review';
 import { dailyTheme } from './daily';
+import { isFlagMode } from '@/lib/flagRecent';
+import { dealFlags, flagFits, flagsPerQuestion, isDealtMode, matchPairs } from './flagPlan';
 import { FILL_SHADES, flagFills, sameFlags, wrongFills } from '@/lib/flagGames';
 import { isClassicLevel, levelConfig, levelsFor, type LevelDef } from '@/lib/levels';
 import { PINS, dagprikQuestion, hasDagprik } from '@/lib/dagprik';
@@ -83,6 +85,28 @@ export function regionPool(atlas: AtlasData, cfg: Pick<QuizConfig, 'region' | 'c
 
 /** Countries eligible for this quiz after region + difficulty filtering. */
 export function quizPool(atlas: AtlasData, cfg: QuizConfig, items: Record<string, ItemStat>, mistakes: { key: string }[] = []): Country[] {
+  const pool = fullPool(atlas, cfg, items, mistakes);
+  if (!cfg.avoid?.length) return pool;
+  const skip = new Set(cfg.avoid);
+  const left = pool.filter((c) => !skip.has(c.id));
+  return left.length ? left : pool;
+}
+/**
+ * The flags a round of free play leaves out: those you had lately in any flag game, the most recent first, as many as
+ * the pool can miss. Not when you chose the countries yourself or practise your own weak spots.
+ */
+export function flagsToAvoid(atlas: AtlasData, cfg: QuizConfig, recent: string[]): string[] {
+  if (!isFlagMode(cfg.mode) || cfg.level || cfg.daily || cfg.journey || cfg.event || cfg.boss || cfg.conquest || cfg.challenge || cfg.seed || cfg.focusIds?.length
+    || cfg.region === 'custom' || cfg.region === 'weak' || ['mistakes', 'review'].includes(cfg.gameMode)) return [];
+  const pool = fullPool(atlas, cfg, {}).filter((c) => flagFits(cfg.mode, c, cfg.difficulty));
+  const questions = ['time-attack', 'survival', 'marathon'].includes(cfg.gameMode) ? 45 : cfg.count;
+  // some to spare, so a small region does not always bring the very same rest
+  const spare = Math.floor(pool.length - questions * flagsPerQuestion(cfg.mode, cfg.difficulty) * 1.2);
+  if (spare <= 0) return [];
+  const ids = new Set(pool.map((c) => c.id));
+  return recent.filter((id) => ids.has(id)).slice(0, Math.min(spare, 100));
+}
+function fullPool(atlas: AtlasData, cfg: QuizConfig, items: Record<string, ItemStat>, mistakes: { key: string }[] = []): Country[] {
   let pool = regionPool(atlas, cfg, items);
   if (cfg.focusIds?.length) {
     const s = new Set(cfg.focusIds);
@@ -262,6 +286,31 @@ const flags: Gen = (ctx, pool) => {
   }, c);
 };
 
+/** How much two flags look alike: the share of colours they have in common, and a little for the same part of the world. */
+export function flagLikeness(a: Country, b: Country): number {
+  const all = new Set([...a.flagColors, ...b.flagColors]).size;
+  const both = a.flagColors.filter((k) => b.flagColors.includes(k)).length;
+  return (all ? both / all : 0) + (a.continent === b.continent ? 0.2 : 0);
+}
+/**
+ * Wrong flags that look like the right one, more so on the hard levels. Flags this round already showed stay away as
+ * long as there are others, and so do the ones it still has to ask (known for a level, see levelPrior).
+ */
+function lookAlikes(ctx: GenContext, correct: Country, n: number): Country[] {
+  const { atlas, cfg, rng, used, prior } = ctx;
+  const near = { beginner: 40, medium: 24, advanced: 14, expert: 10, adaptive: 24 }[cfg.difficulty];
+  const seen = (c: Country) => used.has(`shown:${c.id}`) || (prior?.size ? !prior.has(`flag:${c.id}`) : used.has(`flag:${c.id}`));
+  const all = atlas.playable.filter((c) => c.cca2 && c.id !== correct.id && !sameFlags(correct.id).includes(c.id));
+  const rank = (list: Country[]) => list.sort((a, b) => flagLikeness(correct, b) - flagLikeness(correct, a));
+  const out: Country[] = [];
+  for (const c of [...shuffle(rank(all.filter((c) => !seen(c))).slice(0, near), rng), ...rank(all.filter(seen))]) {
+    if (out.length === n) break;
+    if (!out.some((x) => sameFlags(x.id).includes(c.id))) out.push(c);
+  }
+  for (const c of [correct, ...out]) used.add(`shown:${c.id}`);
+  return out;
+}
+
 /** Vlag typen: always typed, also on the easy levels. */
 const flagType: Gen = (ctx, pool) => {
   const q = flags({ ...ctx, cfg: { ...ctx.cfg, variant: 'flag-to-country', input: 'type' } }, pool);
@@ -272,15 +321,16 @@ const flagType: Gen = (ctx, pool) => {
   return { ...q, alsoRight: also, explain: `${q.explain} ${tx.t('q.explain.sameFlag', { country: tx.name(atlas.byId.get(also[0])) })}` };
 };
 
-/** Vlaggen koppelen: on the hard levels all flags come from one part of the world, so they look more alike. */
+/** Vlaggen koppelen: from medium on the flags in a row look alike. */
 const flagMatch: Gen = (ctx, pool) => {
   const { tx, cfg } = ctx;
-  const n = { beginner: 4, medium: 5, advanced: 6, expert: 6, adaptive: 5 }[cfg.difficulty];
+  const n = matchPairs(cfg.difficulty);
   const cs: Country[] = [];
   const fits = (c: Country) => !!c.cca2 && !cs.includes(c) && !cs.some((x) => sameFlags(x.id).includes(c.id));
-  const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
   while (cs.length < n) {
-    const near = hard && cs.length ? pool.filter((c) => c.continent === cs[0].continent && fits(c) && !ctx.used.has(`flag:${c.id}`)) : [];
+    // next to the first flag come flags that look like it, except for beginners
+    const free = cfg.difficulty !== 'beginner' && cs.length ? pool.filter((c) => fits(c) && !ctx.used.has(`flag:${c.id}`)) : [];
+    const near = free.sort((a, b) => flagLikeness(cs[0], b) - flagLikeness(cs[0], a)).slice(0, cfg.difficulty === 'medium' ? 12 : 8);
     const c = chooseCountry(ctx, near.length ? near : pool, 'flag', fits);
     if (!c) break;
     cs.push(c);
@@ -295,7 +345,7 @@ const flagMatch: Gen = (ctx, pool) => {
 /** Kleur de vlag: one colour is left out of the flag. */
 const flagColor: Gen = (ctx, pool) => {
   const { tx, cfg, rng } = ctx;
-  const c = chooseCountry(ctx, pool, 'flag', (x) => flagFills(x.id).length > 0);
+  const c = chooseCountry(ctx, pool, 'flag', (x) => flagFits('flag-color', x, cfg.difficulty));
   if (!c) return null;
   const right = pick(flagFills(c.id), rng);
   const label = (name: string) => { const s = tx.t(`color.${name}` as never); return s[0].toUpperCase() + s.slice(1); };
@@ -310,9 +360,9 @@ const flagColor: Gen = (ctx, pool) => {
 /** Vorm en vlag: the outline of a country, and which flag belongs to it. The name only comes with the answer. */
 const flagMap: Gen = (ctx, pool) => {
   const { tx, cfg, rng } = ctx;
-  const c = chooseCountry(ctx, pool, 'flag', (x) => !!x.cca2 && ((x.area ?? 0) > 300 || cfg.difficulty === 'expert'));
+  const c = chooseCountry(ctx, pool, 'flag', (x) => flagFits('flag-map', x, cfg.difficulty));
   if (!c) return null;
-  const ds = distractors(ctx, c, optionCount(cfg) - 1, (x) => !sameFlags(c.id).includes(x.id));
+  const ds = lookAlikes(ctx, c, optionCount(cfg) - 1);
   return {
     id: nid('flagmap'), kind: 'choice', skill: 'flag', items: [itemKey('flag', c.id)], prompt: { type: 'silhouette', id: c.id, rotate: 0 }, title: tx.t('q.flagMap'),
     options: shuffle([c, ...ds], rng).map((x) => countryOption(tx, x)), answer: c.id, optionStyle: 'flag',
@@ -1042,6 +1092,14 @@ const estimate: Gen = (ctx, pool) => {
   return ask('population');
 };
 
+/** Eén minuut vlaggen: the flag at a country or the country at a flag, with look-alikes as wrong answers. */
+const flagMinute: Gen = (ctx, pool) => {
+  const q = flags({ ...ctx, cfg: { ...ctx.cfg, variant: 'mixed', input: 'choice' } }, pool);
+  if (q?.kind !== 'choice') return q;
+  const right = ctx.atlas.byId.get(q.answer)!;
+  return { ...q, options: shuffle([right, ...lookAlikes(ctx, right, optionCount(ctx.cfg) - 1)], ctx.rng).map((x) => countryOption(ctx.tx, x)) };
+};
+
 export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
   hop,
   'hot-cold': (ctx, pool) => {
@@ -1055,7 +1113,7 @@ export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
   landscape, physical, border, mystery, ranking, trivia, culture, skylines, estimate, 'photo-pin': photoPin,
   cities: (ctx, pool) => cityQuestion(ctx, pool, nid('city')),
   'flag-type': flagType, 'flag-match': flagMatch, 'flag-color': flagColor, 'flag-map': flagMap,
-  'flag-minute': (ctx, pool) => flags({ ...ctx, cfg: { ...ctx.cfg, variant: 'mixed', input: 'choice' } }, pool),
+  'flag-minute': flagMinute,
 };
 
 /**
@@ -1203,6 +1261,25 @@ const ladderCache = new WeakMap<AtlasData, Map<string, Map<string, PlayedLevel>>
  * the same. A newer level avoids the levels before it, as far back as it can, and the original level that comes next.
  */
 export function levelPrior(base: GenContext, def: LevelDef): Set<string> {
+  if (isDealtMode(def.mode)) {
+    const mine = new Set(flagDeal(base).get(def.id));
+    return new Set(base.atlas.playable.filter((c) => !mine.has(c.id)).map((c) => `flag:${c.id}`));
+  }
+  return new Set(playedLevel(base, def).prior);
+}
+const deals = new WeakMap<AtlasData, Map<string, string[]>>();
+/** The flags of every level of the flag games (the same for everyone, so friends compare the same questions). */
+export function flagDeal(base: GenContext): Map<string, string[]> {
+  let deal = deals.get(base.atlas);
+  if (!deal) {
+    const quiz = levelsFor('flags');
+    deal = dealFlags((d) => quizPool(base.atlas, levelConfig(d), {}), (n) => new Set([...playedLevel(base, quiz[n - 1]).own].filter((k) => k.startsWith('flag:')).map((k) => k.slice(5))));
+    deals.set(base.atlas, deal);
+  }
+  return deal;
+}
+/** What a level of the other quizzes avoids (`prior`) and asks (`own`). */
+function playedLevel(base: GenContext, def: LevelDef): PlayedLevel {
   const defs = levelsFor(def.mode);
   const classics = defs.filter((d) => isClassicLevel(d.id));
   let byMode = ladderCache.get(base.atlas);
@@ -1245,7 +1322,7 @@ export function levelPrior(base: GenContext, def: LevelDef): Set<string> {
     return p!;
   };
   const played = (d: LevelDef) => (isClassicLevel(d.id) ? classic(d) : newer(d));
-  return new Set(played(def).prior);
+  return played(def);
 }
 
 /** Score for the drag-and-drop ranking: share of correctly ordered pairs (Kendall). */

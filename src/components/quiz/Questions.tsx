@@ -203,7 +203,7 @@ export function TypeQuestion({ q, onAnswer, answered, practice, onSkip }: QProps
       <PromptView prompt={q.prompt} onSkip={onSkip} />
       <div className="mx-auto w-full max-w-md space-y-2">
         {q.suggestFrom === 'countries' ? (
-          <CountryInput onPick={(c, raw) => submitText(raw.length > 2 && bestMatch(raw, atlas.playable, countrySpell)?.item.id === c.id ? raw : c.name.nl)} autoFocus disabled={answered} placeholder={t('quiz.typeAnswer')} hideFlags={q.prompt.type === 'flag'} />
+          <CountryInput onPick={(c, raw) => submitText(raw.length > 2 && bestMatch(raw, atlas.playable, countrySpell)?.item.id === c.id ? raw : c.name.nl)} autoFocus disabled={answered} placeholder={t('quiz.typeAnswer')} hideFlags={q.prompt.type === 'flag'} minChars={q.prompt.type === 'flag' ? 3 : 1} />
         ) : q.suggestFrom === 'cities' ? (
           <SuggestInput key={q.id} items={cityNames(atlas, tx)} spell={(c) => c.spell} render={(c) => <span className="font-medium">{c.label}</span>} onPick={(c) => submitText(c.label)} onRaw={submitText}
             autoFocus disabled={answered} placeholder={t('quiz.typeCity')} button={t('quiz.check')} />

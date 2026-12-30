@@ -5,6 +5,7 @@ import { resultText, shareText } from '@/lib/share';
 import { resultGrade, runAccuracy } from '@/lib/quiz/grade';
 import { PINS, dagprikLine, dagprikPoints, pinPoints } from '@/lib/dagprik';
 import { hotColdCounters } from '@/lib/quiz/hotcold';
+import { isFlagMode, recentFlags, rememberFlags } from '@/lib/flagRecent';
 import { flagGameCounters } from '@/lib/flagGames';
 import { estimateCounters } from '@/lib/quiz/estimateCounters';
 import { challengeable, challengeQuiz, newSeed } from '@/lib/challenge';
@@ -16,7 +17,7 @@ import { useT } from '@/i18n';
 import { RegionTag } from './RegionTag';
 import { useProgress } from '@/state/progress';
 import { useReducedMotion } from '@/state/settings';
-import { levelQuestions, nextQuestion, levelPrior, quizPool, type GenContext } from '@/lib/quiz/engine';
+import { levelQuestions, nextQuestion, levelPrior, flagsToAvoid, quizPool, type GenContext } from '@/lib/quiz/engine';
 import { MODE_META, type AnswerResult, type Question, type QuizConfig } from '@/lib/quiz/types';
 import { randomRng, seeded, dayKey, mulberry32 } from '@/lib/random';
 import { clearResume, loadResume, resumeKey, saveResume, type ResumeSnapshot } from '@/lib/quiz/resume';
@@ -56,8 +57,13 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
   const rKey = useMemo(() => resumeKey(given), [given]);
   const [saved] = useState<ResumeSnapshot | null>(() => loadResume(rKey));
   // a quiz that a friend could replay gets its own seed, so the same questions can be sent as a challenge
-  const cfg = useMemo(() => (saved ? saved.cfg : given.seed || !challengeable(given) ? given : { ...given, seed: newSeed() }), [given, saved]);
   const atlas = useAtlas();
+  const cfg = useMemo(() => {
+    if (saved) return saved.cfg;
+    const avoid = flagsToAvoid(atlas, given, recentFlags());
+    const c = avoid.length ? { ...given, avoid } : given;
+    return c.seed || !challengeable(c) ? c : { ...c, seed: newSeed() };
+  }, [given, saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const tx = useT();
   const { t } = tx;
   const reduced = useReducedMotion();
@@ -263,6 +269,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
     const st = useProgress.getState();
     for (const key of current.items) st.recordAnswer(key, { score: r.score, ms, hints: r.hints });
     if (r.itemScores) for (const [k, v] of Object.entries(r.itemScores)) if (!current.items.includes(k)) st.recordAnswer(k, { score: v, ms, hints: 0 });
+    if (isFlagMode(cfg.mode)) rememberFlags(current.items.filter((k) => k.startsWith('flag:')).map((k) => k.slice(5)));
     const mixup = detectMixup(atlas, current, r);
     if (mixup) st.addMixup(atlas, mixup.key, mixup.skill);
     const newStreak = r.correct ? streak + 1 : 0;
@@ -357,7 +364,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
   }
   // playing again gets new questions: drop the seed that was only made for challenges. A friend's challenge is answered
   // once, so playing on is an ordinary quiz.
-  const restart = onRestart && ((c: QuizConfig) => onRestart({ ...c, challenge: undefined, seed: c.seed?.startsWith('c:') ? undefined : c.seed }));
+  const restart = onRestart && ((c: QuizConfig) => onRestart({ ...c, challenge: undefined, avoid: undefined, seed: c.seed?.startsWith('c:') ? undefined : c.seed }));
   if (finished && summary) return <Results cfg={cfg} done={done} summary={summary} bestStreak={bestStreak} onExit={onExit} onRestart={restart} embedded={embedded} ghost={ghost} outcome={outcome} />;
   if (!current) return <div className="grid min-h-[50vh] place-items-center"><Spinner /></div>;
 
@@ -447,7 +454,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
 }
 
 /** An easy practice round must not defeat a boss, pass a journey stage, answer a challenge or earn an event stamp. */
-const PLAIN_QUIZ: Partial<QuizConfig> = { level: undefined, boss: undefined, journey: undefined, event: undefined, challenge: undefined, ghost: undefined, seed: undefined };
+const PLAIN_QUIZ: Partial<QuizConfig> = { level: undefined, boss: undefined, journey: undefined, event: undefined, challenge: undefined, ghost: undefined, seed: undefined, avoid: undefined };
 
 interface Summary { xp: number; bonus: number; newRecord: boolean; prev: number | null; unlocked: string[]; level?: LevelOutcome; boss?: BossResult }
 

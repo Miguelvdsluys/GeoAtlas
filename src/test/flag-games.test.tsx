@@ -70,7 +70,7 @@ describe('Vlaggen koppelen', () => {
   it('never puts two flags that look the same in one row', () => {
     for (const d of ['beginner', 'expert'] as const) for (const q of questions(cfgOf('flag-match', { difficulty: d }), 60) as MatchQ[]) {
       const ids = q.pairs.map((p) => p.id);
-      expect(ids).toHaveLength(d === 'beginner' ? 4 : 6);
+      expect(ids).toHaveLength(d === 'beginner' ? 5 : 6);
       expect(new Set(ids).size).toBe(ids.length);
       for (const id of ids) for (const s of sameFlags(id)) expect(ids).not.toContain(s);
     }
