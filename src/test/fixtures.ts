@@ -6,7 +6,7 @@ import type { Geometry } from 'geojson';
 import { buildAtlas } from '@/data/atlas';
 import type { AtlasData } from '@/data/types';
 
-const dir = path.resolve(__dirname, '../../public/data');
+const dir = path.resolve(process.cwd(), 'public/data');
 const read = (f: string) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
 
 let cached: AtlasData | null = null;

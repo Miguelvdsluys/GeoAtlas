@@ -11,6 +11,7 @@
     "test": "vitest run",
     "data": "node scripts/build-data.mjs && node scripts/build-lo-topo.mjs",
     "data:places": "node scripts/build-places.mjs",
+    "daily:plan": "node scripts/build-daily-plan.mjs",
     "typecheck": "tsc --noEmit",
     "build:app": "tsc --noEmit && vite build --mode app",
     "app:sync": "npm run build:app && cap sync",

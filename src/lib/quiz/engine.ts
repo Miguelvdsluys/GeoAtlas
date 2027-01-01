@@ -7,6 +7,7 @@ import { shortestBorderPath, mainClimateGroup, distanceKm, distanceToGeometry } 
 import { dueKeys, reviewTarget } from './review';
 import { landQuestion } from './land';
 import { dailyTheme } from './daily';
+import { parsePlanItem, type PlanItem } from './planItem';
 import { isFlagMode } from '@/lib/flagRecent';
 import { dealFlags, flagFits, flagsPerQuestion, isDealtMode, matchPairs } from './flagPlan';
 import { FILL_SHADES, flagFills, sameFlags, wrongFills } from '@/lib/flagGames';
@@ -42,8 +43,8 @@ export interface GenContext {
   prior?: Set<string>;
   /** The first draw repeated a country: only take facts and photos of countries this quiz did not have, if there are any. */
   again?: boolean;
-  /** A photo could not be loaded: no more photo questions in this run (daily challenge). */
-  noPhotos?: boolean;
+  /** The question was laid down beforehand (daily challenge, see dailyPlan): nothing is drawn. */
+  fixed?: PlanItem;
 }
 
 // ------------------------------------------------------------------------------------ pools
@@ -166,6 +167,7 @@ function chooseCountry(ctx: GenContext, pool: Country[], skill: string, filter?:
  */
 export function distractors(ctx: GenContext, correct: Country, n: number, filter?: (c: Country) => boolean, labelOf?: (c: Country) => string, clashes?: (c: Country, shown: Country[]) => boolean): Country[] {
   const { atlas, cfg, rng } = ctx;
+  if (ctx.fixed) return ctx.fixed.options.filter((id) => id !== correct.id).map((id) => atlas.byId.get(id)!);
   const base = atlas.playable.filter((c) => c.id !== correct.id && (!filter || filter(c)));
   const hard = cfg.difficulty === 'advanced' || cfg.difficulty === 'expert';
   const sameCont = base.filter((c) => c.continent === correct.continent);
@@ -522,16 +524,18 @@ const higherLower: Gen = (ctx, pool) => {
   const m = METRICS[metric];
   const valid = pool.filter((c) => m.get(c) != null);
   for (let tries = 0; tries < 30; tries++) {
-    const [a, b] = sample(valid, 2, rng);
+    const [a, b] = ctx.fixed ? valid : sample(valid, 2, rng);
     if (!a || !b) return null;
     const va = m.get(a)!, vb = m.get(b)!;
     if (va === vb) continue;
-    const ratio = Math.max(va, vb) / Math.max(1e-9, Math.min(va, vb));
-    const minRatio = { beginner: 2, medium: 1.4, advanced: 1.15, expert: 1.03, adaptive: 1.3 }[cfg.difficulty];
-    if (metric !== 'borders' && ratio < minRatio) continue;
-    const key = [a.id, b.id].sort().join('-') + metric;
-    if (ctx.used.has(key)) continue;
-    ctx.used.add(key);
+    if (!ctx.fixed) {
+      const ratio = Math.max(va, vb) / Math.max(1e-9, Math.min(va, vb));
+      const minRatio = { beginner: 2, medium: 1.4, advanced: 1.15, expert: 1.03, adaptive: 1.3 }[cfg.difficulty];
+      if (metric !== 'borders' && ratio < minRatio) continue;
+      const key = [a.id, b.id].sort().join('-') + metric;
+      if (ctx.used.has(key)) continue;
+      ctx.used.add(key);
+    }
     const winner = va > vb ? a : b;
     const q: ChoiceQ = {
       id: nid('hl'), kind: 'choice', skill: 'fact', items: [itemKey('fact', a.id), itemKey('fact', b.id)], prompt: { type: 'text' },
@@ -560,7 +564,7 @@ const landscape: Gen = (ctx, pool) => {
   const ids = new Set(pool.map((c) => c.id));
   // the original levels take photos from the whole world, newer ones keep to their best-known countries
   const wide = ctx.cfg.region === 'world' && !(ctx.cfg.level && !isClassicLevel(ctx.cfg.level));
-  const lms = newCountries(ctx, atlas.playable.flatMap((c) => c.landmarks.map((l) => ({ c, l }))).filter(({ c, l }) => (wide || ids.has(c.id)) && !ctx.used.has(`lm:${l.wiki}`) && hasPhoto(l.wiki)), ({ c }) => c.id);
+  const lms = newCountries(ctx, atlas.playable.flatMap((c) => c.landmarks.map((l) => ({ c, l }))).filter(({ c, l }) => (wide || ids.has(c.id)) && !ctx.used.has(`lm:${l.wiki}`) && hasPhoto(l.wiki) && (!ctx.fixed || l.wiki === ctx.fixed.variant)), ({ c }) => c.id);
   if (!lms.length) return null;
   const { c, l } = pick(lms, rng);
   ctx.used.add(`lm:${l.wiki}`);
@@ -585,7 +589,7 @@ const physical: Gen = (ctx, pool) => {
     const c = chooseCountry(ctx, pool, 'fact-climate', (x) => x.climate.length > 0);
     if (!c) return null;
     const g = mainClimateGroup(c)!;
-    const groups = shuffle(['A', 'B', 'C', 'D', 'E'].filter((x) => x !== g), rng).slice(0, Math.min(3, optionCount(cfg) - 1));
+    const groups = ctx.fixed ? ctx.fixed.options.filter((x) => x !== g) : shuffle(['A', 'B', 'C', 'D', 'E'].filter((x) => x !== g), rng).slice(0, Math.min(3, optionCount(cfg) - 1));
     const q: ChoiceQ = {
       id: nid('clim'), kind: 'choice', skill: 'fact', items: [itemKey('fact', c.id)], prompt: { type: 'map', countryId: c.id },
       title: tx.t('q.climate', { country: tx.name(c) }), answer: g, optionStyle: 'text',
@@ -607,7 +611,8 @@ const physical: Gen = (ctx, pool) => {
     return q;
   }
   const ids = new Set(pool.map((c) => c.id));
-  const feats = featureTargets(ctx, pool, PHYS_KINDS[topic] ?? ['river'], hard ? 6 : topic === 'rivers' ? 3 : 4)
+  const planned = ctx.fixed && atlas.featureById.get(ctx.fixed.ids[0]);
+  const feats = planned ? [planned] : featureTargets(ctx, pool, PHYS_KINDS[topic] ?? ['river'], hard ? 6 : topic === 'rivers' ? 3 : 4)
     .filter((f) => f.countries.length > 0 && !ctx.used.has(`phys:${f.id}`) && (FAMOUS_FEATURES.has(f.id) || f.kind !== 'peak' || (f.elevation ?? 0) > 3500)
       && (FAMOUS_FEATURES.has(f.id) || f.kind !== 'lake' || (f.areaKm2 ?? 0) > (hard ? 300 : 1000)));
   if (!feats.length) return null;
@@ -618,7 +623,7 @@ const physical: Gen = (ctx, pool) => {
   const explain = tx.t('q.explain.feature', { name: fn, kind: tx.kind(featureKindLabel(f)), countries: cs.map((c) => tx.name(c)).join(', ') || '—' });
   const clickable = !f.point && f.kind !== 'peak' && ctx.physGeoms?.has(f.id);
   // Half the time (when possible) answer on the map
-  if (clickable && rng() < 0.5) {
+  if (ctx.fixed ? topic === 'click' : clickable && rng() < 0.5) {
     const q: MapPointQ = {
       id: nid('physclick'), kind: 'map-point', skill: 'phys', items: [`phys:${f.id}`], title: tx.t('q.physClick', { thing: featureName(tx, f) }),
       target: { lng: f.lng, lat: f.lat, featureId: f.id, name: fn }, tolerance: f.kind === 'river' ? 120 : f.kind === 'strait' ? 150 : 80, pointScore: false, explain,
@@ -631,7 +636,7 @@ const physical: Gen = (ctx, pool) => {
   const sure = f.kind === 'river' ? cs : nearFeature(atlas, cs, f);
   if (!sure.length) return null;
   const local = sure.filter((c) => ids.has(c.id) || cfg.region === 'world');
-  const correct = pick(local.length ? local : sure, rng);
+  const correct = ctx.fixed ? atlas.byId.get(ctx.fixed.ids[1])! : pick(local.length ? local : sure, rng);
   const ds = distractors(ctx, correct, optionCount(cfg) - 1, (x) => !f.countries.includes(x.id));
   const titleKey = f.kind === 'river' ? 'q.physRiver' : ['sea', 'gulf', 'bay', 'ocean', 'strait'].includes(f.kind) ? 'q.physSea' : 'q.physIn';
   const q: ChoiceQ = {
@@ -648,7 +653,7 @@ const border: Gen = (ctx, pool) => {
   const [minLen, maxLen] = { beginner: [3, 4], medium: [3, 5], advanced: [4, 6], expert: [5, 8], adaptive: [3, 6] }[cfg.difficulty];
   const cands = pool.filter((c) => c.borders.length > 0);
   for (let i = 0; i < 80; i++) {
-    const a = pick(cands, rng), b = pick(cands, rng);
+    const [a, b] = ctx.fixed ? ctx.fixed.ids.map((id) => atlas.byId.get(id)!) : [pick(cands, rng), pick(cands, rng)];
     if (!a || !b || a.id === b.id || ctx.used.has(`border:${a.id}-${b.id}`)) continue;
     const path = shortestBorderPath(a.id, b.id, bf);
     if (!path || path.length < minLen || path.length > maxLen) continue;
@@ -1158,6 +1163,7 @@ export const GENERATORS: Partial<Record<QuizModeId, Gen>> = {
 /** Generate the next question for a quiz; returns null when nothing more can be produced. */
 export function nextQuestion(ctx: GenContext): Question | null {
   if (ctx.cfg.dagprik) return ctx.index < PINS ? dagprikQuestion(ctx.cfg.dagprik, ctx.index, ctx.atlas, ctx.tx) : null;
+  if (ctx.cfg.plan) return ctx.index < ctx.cfg.plan.length ? plannedQuestion(ctx, ctx.cfg.plan[ctx.index]) : null;
   const pool = quizPool(ctx.atlas, ctx.cfg, ctx.items, ctx.mistakes);
   if (!pool.length) return null;
   if (ctx.cfg.conquest) return landQuestion(ctx);
@@ -1181,6 +1187,16 @@ export function nextQuestion(ctx: GenContext): Question | null {
   if (ctx.prior && best.prior) refill(ctx.prior, best.prior);
   for (const s of questionSubjects(best.q, ctx.atlas)) markHad(ctx.used, s);
   return best.q;
+}
+/** A question that was laid down beforehand, in the player's language: same subject, same answers, same order. */
+export function plannedQuestion(ctx: GenContext, line: string): Question | null {
+  const item = parsePlanItem(line);
+  const pool = item.ids.map((id) => ctx.atlas.byId.get(id)).filter((c): c is Country => !!c);
+  const q = GENERATORS[item.mode]?.({ ...ctx, cfg: { ...ctx.cfg, mode: item.mode, variant: item.variant }, used: new Set(), prior: undefined, fixed: item }, pool) ?? null;
+  const at = <X,>(list: X[], id: (x: X) => string) => list.slice().sort((a, b) => item.options.indexOf(id(a)) - item.options.indexOf(id(b)));
+  if (q?.kind === 'choice') return { ...q, options: at(q.options, (o) => o.id) };
+  if (q?.kind === 'order') return { ...q, items: item.ids.map((id) => itemKey('fact', id)), ids: at(q.ids, (id) => id) };
+  return q;
 }
 /** How often a question that repeats something is drawn again. */
 const REDRAWS = 16;
@@ -1220,7 +1236,7 @@ function drawQuestion(ctx: GenContext, pool: Country[]): Question | null {
   for (let attempt = 0; attempt < 6; attempt++) {
     if (ctx.cfg.daily) {
       const modes = dailyTheme(ctx.cfg.daily).modes;
-      mode = attempt === 0 && !(ctx.noPhotos && modes[ctx.index % modes.length] === 'landscape') ? modes[ctx.index % modes.length] : pick(['flags', 'capitals', 'find-country'] as QuizModeId[], ctx.rng);
+      mode = attempt === 0 ? modes[ctx.index % modes.length] : pick(['flags', 'capitals', 'find-country'] as QuizModeId[], ctx.rng);
       cfg = { ...ctx.cfg, mode, variant: 'mixed' };
     } else if (ctx.cfg.mode === 'blitz') {
       mode = pick(BLITZ_MIX, ctx.rng);

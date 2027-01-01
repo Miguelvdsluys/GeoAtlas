@@ -83,3 +83,21 @@ describe('leaving a quiz halfway', () => {
     expect([...part1.titles, ...part2.titles]).toEqual(straight.titles);
   });
 });
+
+describe('the daily challenge without a working connection', () => {
+  it('keeps asking the same photo question instead of another one', async () => {
+    const wiki = 'Salar de Uyuni';
+    const cfg: QuizConfig = { mode: 'master', variant: 'mixed', region: 'world', difficulty: 'medium', gameMode: 'normal', count: 1, timeLimit: 0, input: 'choice', seed: 'x', daily: '2027-01-05', plan: [`landscape|${wiki}|BOL|BOL,URY,CHL,SUR`] };
+    await play(cfg, 0);
+    const photo = () => waitFor(() => { const i = document.querySelector<HTMLImageElement>('.quiz-prompt-image img'); expect(i).toBeTruthy(); return i!; });
+    const options = () => [...document.querySelectorAll('.quiz-option')].map((b) => b.textContent);
+    const src = (await photo()).src, before = options();
+    expect(before).toHaveLength(4);
+    for (let i = 0; i < 5; i++) {
+      fireEvent.error(await photo());
+      fireEvent.click(await screen.findByRole('button', { name: 'Opnieuw proberen' }));
+      expect((await photo()).src).toBe(src);
+      expect(options()).toEqual(before);
+    }
+  });
+});

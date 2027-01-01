@@ -337,6 +337,7 @@ export const en: Dict = {
   'quiz.typeNext': 'Next country in your route…', 'quiz.undo': 'Undo', 'quiz.giveUp': 'Give up', 'quiz.cluesUsed': '{n} clues needed', 'quiz.guessCountry': 'Guess the country…', 'quiz.nextClue': 'Next clue',
   'quiz.moveUp': 'Move up', 'quiz.moveDown': 'Move down', 'quiz.mistakesN': '{n} mistakes', 'quiz.matchHelp': 'Click a country first, then its capital.',
   'quiz.loadingData': 'Loading geographic data…', 'quiz.emptyTitle': 'No questions available', 'quiz.emptyText': 'There are no suitable questions for this region and difficulty. Choose a wider region.',
+  'quiz.photoRetry': 'Try again', 'quiz.photoRetryText': 'The photo for this question could not be loaded. Check your internet connection and try again, so you get the same question as everyone else.',
   'quiz.offlineTitle': 'Photos could not be loaded', 'quiz.offlineText': 'Landscape photos are loaded live from Wikipedia/Wikimedia Commons. Check your internet connection and try again later.',
   'quiz.leaveTitle': 'Leave the quiz?', 'quiz.leaveText': 'You answered {n} of {total} questions. Your progress is kept: open this quiz again later to continue where you left off.', 'quiz.leaveLater': 'Continue later', 'quiz.leaveFinish': 'Finish now with this score', 'quiz.resumed': 'Continuing at question {n}',
   'quiz.stop': 'Stop quiz', 'quiz.progress': 'Quiz progress', 'quiz.lives': '{n} lives left', 'quiz.streak': 'Correct-answer streak',

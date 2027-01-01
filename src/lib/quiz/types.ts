@@ -23,6 +23,8 @@ export interface QuizConfig {
   input: InputMode;
   seed?: string;
   daily?: string; // day key when this is a daily challenge
+  /** The questions, laid down beforehand so they are the same in every version of the app (daily challenge, see dailyPlan). */
+  plan?: string[];
   dagprik?: string; // day key when this is the Dagprik (lib/dagprik)
   journey?: string; // learning journey stage id
   level?: string; // level id, see lib/levels

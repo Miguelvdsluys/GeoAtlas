@@ -6,7 +6,8 @@ import { useT } from '@/i18n';
 import { useProgress, liveStreak } from '@/state/progress';
 import { addDays } from '@/lib/random';
 import { useToday } from '@/hooks/useToday';
-import { dailyConfig, dailyTheme } from '@/lib/quiz/daily';
+import { dailyTheme } from '@/lib/quiz/daily';
+import { plannedDaily } from '@/lib/quiz/dailyPlan';
 import { resumeInfo } from '@/lib/quiz/resume';
 import { QuizRunner } from '@/components/quiz/QuizRunner';
 import { PageHeader } from '@/components/ui';
@@ -28,13 +29,13 @@ export default function Daily() {
   const today = useToday();
   // the day of the run on screen: a run that goes on past midnight stays the challenge it started as
   const [playing, setPlaying] = useState<string | null>(null);
-  const playCfg = useMemo(() => (playing ? dailyConfig(playing) : null), [playing]);
+  const playCfg = useMemo(() => (playing ? plannedDaily(playing) : null), [playing]);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [picked, setPicked] = useState<string | null>(null);
   const [shared, setShared] = useState<string | null>(null);
   const theme = dailyTheme(today);
   const result = daily[today];
-  const cfg = useMemo(() => dailyConfig(today), [today]);
+  const cfg = useMemo(() => plannedDaily(today), [today]);
   const cur = liveStreak(streak);
   const resume = playing || result ? null : resumeInfo(cfg);
   const toFreeze = daysToFreeze(streak, today);
