@@ -94,6 +94,7 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
   const answerLock = useRef(false);
   const [empty, setEmpty] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
   // time already spent before the quiz was left counts on
   const [startTs] = useState(() => Date.now() - (saved?.elapsedMs ?? 0));
   const [leaving, setLeaving] = useState(false);
@@ -324,10 +325,10 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
   const skip = useCallback(() => {
     if (answerLock.current) return;
     // question cannot be shown (e.g. image failed to load): replace it without penalty
+    // the daily challenge has the same questions for everyone: never another one in its place, only the same one again
+    if (cfg.daily) { setPhotoFailed(true); return; }
     skips.current += 1;
     if (skips.current > 3) { setOffline(true); return; }
-    // the daily challenge has a fixed place for every question: replace this one, don't move on to the next
-    if (cfg.daily && ctxRef.current) { ctxRef.current.index -= 1; ctxRef.current.noPhotos = true; }
     const q = generate();
     if (!q) { finish(done); return; }
     answerLock.current = false;
@@ -411,7 +412,12 @@ export function QuizRunner({ cfg: given, onExit, onRestart, onFinished, embedded
               <p className="mt-0.5 text-sm text-muted">{current.dagprik.clue}</p>
             </div>
           ) : <h2 className="h-display mb-5 text-center text-2xl leading-tight sm:text-3xl">{current.title}</h2>}
-          <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} showTarget={showTarget} given={answer} />
+          {photoFailed ? (
+            <div className="card mx-auto max-w-md p-6 text-center" role="alert">
+              <p className="text-sm text-muted">{t('quiz.photoRetryText')}</p>
+              <button className="btn-primary mt-4" onClick={() => { qStart.current = Date.now(); setPhotoFailed(false); }}>{t('quiz.photoRetry')}</button>
+            </div>
+          ) : <QuestionView q={current} onAnswer={onAnswer} answered={!!answer} practice={practice} difficulty={cfg.difficulty} regionFocus={regionFocus} physGeoms={physGeoms} onSkip={skip} showTarget={showTarget} given={answer} />}
           {answer && current.story && <StoryCard story={current.story} />}
         </motion.div>
       </AnimatePresence>

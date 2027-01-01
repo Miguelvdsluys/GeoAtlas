@@ -35,7 +35,8 @@ const ENDLESS = new Set(['survival', 'marathon', 'time-attack']);
 /** Key that identifies "the same quiz", or null when a quiz is not continued later (endless and timed runs). */
 export function resumeKey(cfg: QuizConfig): string | null {
   if (ENDLESS.has(cfg.gameMode) || cfg.mode === 'all-countries' || isMinuteMode(cfg.mode)) return null;
-  if (cfg.daily) return `daily:${cfg.daily}`;
+  // a run from before the questions were laid down had other questions: that one is not continued
+  if (cfg.daily) return `daily:${cfg.daily}${cfg.plan ? ':plan' : ''}`;
   if (cfg.dagprik) return `dagprik:${cfg.dagprik}`;
   if (cfg.challenge) return `challenge:${cfg.challenge}`;
   if (cfg.level) return `level:${cfg.level}`;

@@ -339,6 +339,7 @@ export const nl = {
   'quiz.typeNext': 'Volgend land in je route…', 'quiz.undo': 'Ongedaan maken', 'quiz.giveUp': 'Opgeven', 'quiz.cluesUsed': '{n} aanwijzingen nodig', 'quiz.guessCountry': 'Raad het land…', 'quiz.nextClue': 'Volgende aanwijzing',
   'quiz.moveUp': 'Omhoog', 'quiz.moveDown': 'Omlaag', 'quiz.mistakesN': '{n} fouten', 'quiz.matchHelp': 'Klik eerst een land en daarna de bijbehorende hoofdstad.',
   'quiz.loadingData': 'Geografische gegevens laden…', 'quiz.emptyTitle': 'Geen vragen beschikbaar', 'quiz.emptyText': 'Voor deze combinatie van regio en moeilijkheid zijn geen geschikte vragen. Kies een bredere regio.',
+  'quiz.photoRetry': 'Opnieuw proberen', 'quiz.photoRetryText': 'De foto bij deze vraag kon niet laden. Controleer je internet en probeer het opnieuw, dan krijg je dezelfde vraag als iedereen.',
   'quiz.offlineTitle': 'Foto’s konden niet worden geladen', 'quiz.offlineText': 'De landschapsfoto’s komen live van Wikipedia/Wikimedia Commons. Controleer je internetverbinding en probeer het later opnieuw.',
   'quiz.leaveTitle': 'Quiz verlaten?', 'quiz.leaveText': 'Je hebt {n} van de {total} vragen beantwoord. Je voortgang blijft bewaard: open deze quiz later opnieuw en je gaat verder waar je was.', 'quiz.leaveLater': 'Later verder', 'quiz.leaveFinish': 'Nu afronden met deze score', 'quiz.resumed': 'Je gaat verder bij vraag {n}',
   'quiz.stop': 'Quiz stoppen', 'quiz.progress': 'Voortgang van de quiz', 'quiz.lives': '{n} levens over', 'quiz.streak': 'Reeks goede antwoorden',
