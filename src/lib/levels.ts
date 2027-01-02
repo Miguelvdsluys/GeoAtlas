@@ -291,6 +291,17 @@ export function levelUnlocked(levels: Record<string, LevelResult>, def: LevelDef
   return def.n === 1 || !!levels[def.id] || levelsFor(def.mode).slice(def.n - 2).some((d) => (levels[d.id]?.stars ?? 0) > 0);
 }
 
+/**
+ * Where you are in a ladder: the first level without a star in the highest difficulty you passed a level of, or else
+ * after it (or anywhere, once you are at the end). Undefined when every level has a star.
+ */
+export function currentLevel(levels: Record<string, LevelResult>, mode: LevelMode): LevelDef | undefined {
+  const defs = levelsFor(mode);
+  const reached = [...defs].reverse().find((d) => levels[d.id]?.stars)?.tier ?? defs[0].tier;
+  const from = defs.findIndex((d) => d.tier === reached);
+  return defs.find((d, i) => i >= from && !levels[d.id]?.stars) ?? defs.find((d) => !levels[d.id]?.stars);
+}
+
 /** The variant of a level when it differs from the way this quiz normally asks, to show with the level. */
 export const levelTheme = (def: LevelDef): string | null => (def.variant === MODE_META[def.mode].variants[0] ? null : def.variant);
 

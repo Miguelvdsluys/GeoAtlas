@@ -163,6 +163,22 @@ export const nl = {
   'panel.partial': 'Dit land wordt niet door alle VN-lidstaten erkend. GeoAtlas neemt het mee in quizzen.',
   'panel.observer': 'Dit land is waarnemer bij de Verenigde Naties (geen lidstaat).',
 
+  // suggestions ("Voor jou")
+  'tips.title': 'Voor jou', 'tips.more': 'Andere tips', 'tips.showAll': 'Alles wat nog open staat ({n})', 'tips.hide': 'Niet nu: {title}', 'tips.nextUp': 'Hierna leuk', 'tips.continue': 'Ga verder',
+  'tips.kind.resume': 'Afmaken', 'tips.kind.almost': 'Bijna gehaald', 'tips.kind.next': 'Volgende level', 'tips.kind.star': 'Extra ster', 'tips.kind.comeback': 'Lang niet gespeeld', 'tips.kind.mixup': 'Haal ze uit elkaar',
+  'tips.kind.boss': 'Eindbaas', 'tips.kind.badge': 'Bijna een badge', 'tips.kind.journey': 'Leerroute', 'tips.kind.new': 'Nieuw voor jou', 'tips.kind.record': 'Verbeter je record', 'tips.kind.travel': 'Jouw reizen', 'tips.kind.weak': 'Goed om te oefenen',
+  'tips.resume': 'Je bent bij vraag {n} van {total}.', 'tips.resumeDone': 'Alle vragen zijn beantwoord. Bekijk je uitslag.', 'tips.resumeBoss': 'De baas heeft nog {hp} van de {max} levens.',
+  'tips.lastDay': 'Morgen vervalt hij.', 'tips.daysLeft': 'Nog {n} dagen bewaard.', 'tips.case': 'Je bent bij stop {n} van {total}. Zondag sluit de zaak.',
+  'tips.almostOne': 'Je had er {n} van de {total} goed. Met 1 goed antwoord meer haal je het level.', 'tips.almostTwo': 'Je had er {n} van de {total} goed. Met 2 goede antwoorden meer haal je het level.',
+  'tips.again': 'Je had er {n} van de {total} goed en hebt er {need} nodig. Nog een poging?',
+  'tips.starTwo': 'Je had er {n} van de {total} goed. Met 1 meer krijg je de tweede ster.', 'tips.starThree': 'Je had er {n} van de {total} goed. Met 1 meer krijg je de derde ster.',
+  'tips.next': '{place}. Je hebt {done} van de {total} levels gehaald.', 'tips.comeback': 'Al {n} weken niet gespeeld. Je was bij dit level: {place}.',
+  'tips.mixup': 'Je hebt ze {n} keer verwisseld. Oefen het verschil in 8 vragen.', 'tips.mixupOnce': 'Je hebt ze verwisseld, en dat overkomt veel mensen. Oefen het verschil in 8 vragen.',
+  'tips.boss': 'Wacht op je in {region}. Versla hem met drie levens.', 'tips.badge': 'Je bent er bijna: {what}',
+  'tips.journeyTitle': 'Leerroute {region}', 'tips.journey': 'Stap {n} van {total}: {stage}.', 'tips.minute': 'Je record is {n} vlaggen in één minuut. Kom je er vandaag overheen?',
+  'tips.travelTitle': 'Waar jij bent geweest', 'tips.travel.capitals': 'Je was in {n} landen. Ken je de hoofdsteden nog?', 'tips.travel.flags': 'Je was in {n} landen. Herken je de vlaggen?', 'tips.travel.silhouettes': 'Je was in {n} landen. Herken je ze aan hun vorm?',
+  'tips.new': '{what} Nog nooit gespeeld.', 'tips.newLike': '{what} Past bij {quiz}, die je vaak speelt.',
+
   // dashboard
   'dash.title': 'Jouw wereld in één oogopslag', 'dash.subtitle': 'Je hebt al {n} van de {total} landen geoefend. Ga verder waar je gebleven was.',
   'dash.subtitleNew': 'Welkom bij GeoAtlas. Start met een korte quiz en zie je kenniskaart kleuren.', 'dash.recommendedCta': 'Aanbevolen quiz', 'dash.continueLearning': 'Leersessie hervatten',
@@ -174,7 +190,7 @@ export const nl = {
   'reminder.title': 'Dagelijkse uitdaging 🌍', 'reminder.body1': 'Je uitdaging van vandaag staat klaar. Houd je streak vast!', 'reminder.body2': 'Een paar vragen, extra XP: doe je dagelijkse quiz.', 'reminder.body3': 'Hoe goed ken jij de wereld vandaag? Je dagelijkse quiz wacht.', 'reminder.channel': 'Dagelijkse uitdaging',
   'settings.reminder': 'Dagelijkse herinnering', 'settings.reminderText': 'Een melding om 14:00 als je de dagelijkse uitdaging nog niet hebt gedaan.', 'settings.reminderBlocked': 'Meldingen staan uit voor GeoAtlas. Zet ze aan in de Android-instellingen van de app.',
   'dash.dailyDone': 'Voltooid met {pct}% – morgen een nieuwe uitdaging.', 'dash.dailyTodo': '{n} vragen wachten op je. Extra XP voor je streak!',
-  'dash.recommended': 'Aanbevolen voor jou', 'dash.week': 'Deze week', 'dash.continents': 'Voortgang per continent', 'dash.cod': 'Land van de dag', 'dash.codFallback': 'Het hoogste punt van {country} is {highest}.',
+  'dash.week': 'Deze week', 'dash.continents': 'Voortgang per continent', 'dash.cod': 'Land van de dag', 'dash.codFallback': 'Het hoogste punt van {country} is {highest}.',
   'dash.fact': 'Weetje van de dag', 'dash.showOnMap': 'Toon op de kaart', 'dash.recent': 'Recent gespeeld', 'dash.allHistory': 'Alles bekijken', 'dash.noQuizzes': 'Nog geen quizzen gespeeld',
   'dash.noQuizzesText': 'Je resultaten verschijnen hier zodra je je eerste quiz afrondt.', 'dash.records': 'Persoonlijke records', 'dash.avgSpeed': 'Gemiddelde antwoordtijd',
   'records.answerStreak': 'Langste reeks goede antwoorden', 'records.dayStreak': 'Langste dagstreak', 'records.allCountries': 'Meeste landen genoemd', 'records.bestDaily': 'Beste dagelijkse uitdaging',

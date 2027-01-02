@@ -38,6 +38,7 @@ import { GhostBar, GhostOutcome, useGhost } from './Ghost';
 import { encodeTrail } from '@/lib/ghost';
 import { detectMixup } from '@/lib/mixups';
 import { MixupHint } from './MixupHint';
+import { NextUp } from '@/components/ForYou';
 import { useBackHandler } from '@/hooks/useBackHandler';
 
 /** `at`: time since the start of the quiz when the answer was given (for the ghost trail of a level). */
@@ -567,6 +568,9 @@ function Results({ cfg, done, summary, bestStreak, onExit, onRestart, embedded, 
           )}
         </div>
       </div>
+
+      {/* not inside a game or lesson that goes on by itself */}
+      {(!embedded || cfg.daily || cfg.dagprik) && <NextUp mode={cfg.mode} replace={!embedded} />}
 
       <div className="mt-6">
         <h3 className="h-display mb-3 text-xl">{t('quiz.review')}</h3>

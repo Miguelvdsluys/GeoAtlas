@@ -1,4 +1,5 @@
 import type { QuizConfig, RegionId } from './quiz/types';
+import { quizUrl } from './quiz/url';
 
 export interface JourneyStage { id: string; type: 'lesson' | 'locate' | 'capitals' | 'flags' | 'shapes' | 'challenge'; pass: number; config: Partial<QuizConfig> }
 export interface JourneyChapter { region: RegionId; stages: JourneyStage[] }
@@ -25,3 +26,7 @@ export function stageUnlocked(journey: Record<string, { done: boolean }>, chapte
   }
   return !!journey[JOURNEY[chapterIdx].stages[stageIdx - 1].id]?.done;
 }
+
+/** Where a stage is played. */
+export const stageUrl = (ch: JourneyChapter, s: JourneyStage): string =>
+  s.type === 'lesson' ? `/learn?tab=cards&region=${ch.region}&journey=${encodeURIComponent(s.id)}` : quizUrl({ ...s.config, mode: s.config.mode!, region: ch.region, difficulty: 'medium', journey: s.id });

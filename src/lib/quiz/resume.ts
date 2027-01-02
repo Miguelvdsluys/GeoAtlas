@@ -6,7 +6,9 @@ import type { AnswerResult, Question, QuizConfig } from './types';
  * so opening the same quiz again continues at the same question instead of counting a half score.
  */
 export const RESUME_STORE = 'geoatlas-quiz-resume';
-const MAX_AGE = 7 * 86400000;
+/** How long a quiz that was left halfway is kept. */
+export const RESUME_DAYS = 7;
+const MAX_AGE = RESUME_DAYS * 86400000;
 
 export interface ResumeSnapshot {
   key: string;
@@ -66,6 +68,11 @@ export function loadResume(key: string | null, now = Date.now()): ResumeSnapshot
   if (!key) return null;
   const s = readAll()[key];
   return s && now - s.ts < MAX_AGE && Array.isArray(s.done) ? s : null;
+}
+
+/** Every quiz that can still be continued, the most recent first. */
+export function listResumes(now = Date.now()): ResumeSnapshot[] {
+  return Object.values(readAll()).filter((s) => s && now - s.ts < MAX_AGE && Array.isArray(s.done) && !!s.cfg).sort((a, b) => b.ts - a.ts);
 }
 
 export function saveResume(s: ResumeSnapshot) {
