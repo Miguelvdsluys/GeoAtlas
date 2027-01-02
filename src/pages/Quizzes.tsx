@@ -22,7 +22,7 @@ export { quizUrl };
 import type { Difficulty } from '@/lib/xp';
 import { levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds, levelTheme } from '@/lib/levels';
 import { BossList } from '@/components/quiz/Boss';
-import { FlagDrawCard, GamesRow } from '@/components/GamesRow';
+import { FlagDrawCard, GamesRow, RegionsCard } from '@/components/GamesRow';
 import { FriendsAllCountries } from '@/components/FriendsBoard';
 
 export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania', 'weak', 'custom'];
@@ -123,6 +123,7 @@ export default function Quizzes() {
           );
         })}
         {g.id === 'flags' && <FlagDrawCard />}
+        {g.id === 'map' && <RegionsCard />}
       </div>
       </section>
       ))}

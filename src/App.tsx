@@ -44,6 +44,7 @@ const Clock = lazy(() => import('@/pages/Clock'));
 const Antipode = lazy(() => import('@/pages/Antipode'));
 const Conquest = lazy(() => import('@/pages/Conquest'));
 const Mixups = lazy(() => import('@/pages/Mixups'));
+const Regions = lazy(() => import('@/pages/Regions'));
 const Wrapped = lazy(() => import('@/pages/Wrapped'));
 
 function useThemeSync() {
@@ -187,6 +188,7 @@ export default function App() {
               <Route path="/antipode" element={<Antipode />} />
               <Route path="/conquest" element={<Conquest />} />
               <Route path="/mixups" element={<Mixups />} />
+              <Route path="/regions" element={<Regions />} />
               <Route path="/wrapped" element={<Wrapped />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
