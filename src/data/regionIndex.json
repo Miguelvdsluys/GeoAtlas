@@ -1,0 +1,116 @@
+[
+ {
+  "id": "NLD",
+  "kind": "province",
+  "n": 12,
+  "caps": 10
+ },
+ {
+  "id": "BEL",
+  "kind": "province",
+  "n": 11,
+  "caps": 7
+ },
+ {
+  "id": "DEU",
+  "kind": "land",
+  "n": 16,
+  "caps": 13
+ },
+ {
+  "id": "FRA",
+  "kind": "region",
+  "n": 13,
+  "caps": 13
+ },
+ {
+  "id": "ESP",
+  "kind": "autonomous",
+  "n": 17,
+  "caps": 14
+ },
+ {
+  "id": "ITA",
+  "kind": "region",
+  "n": 20,
+  "caps": 20
+ },
+ {
+  "id": "GBR",
+  "kind": "part",
+  "n": 12,
+  "caps": 3
+ },
+ {
+  "id": "AUT",
+  "kind": "land",
+  "n": 9,
+  "caps": 7
+ },
+ {
+  "id": "CHE",
+  "kind": "canton",
+  "n": 26,
+  "caps": 14
+ },
+ {
+  "id": "POL",
+  "kind": "voivodeship",
+  "n": 16,
+  "caps": 13
+ },
+ {
+  "id": "SWE",
+  "kind": "county",
+  "n": 21,
+  "caps": 16
+ },
+ {
+  "id": "USA",
+  "kind": "state",
+  "n": 50,
+  "caps": 50
+ },
+ {
+  "id": "CAN",
+  "kind": "provinceTerritory",
+  "n": 13,
+  "caps": 12
+ },
+ {
+  "id": "MEX",
+  "kind": "state",
+  "n": 32,
+  "caps": 19
+ },
+ {
+  "id": "BRA",
+  "kind": "state",
+  "n": 27,
+  "caps": 25
+ },
+ {
+  "id": "ARG",
+  "kind": "province",
+  "n": 24,
+  "caps": 10
+ },
+ {
+  "id": "AUS",
+  "kind": "stateTerritory",
+  "n": 8,
+  "caps": 7
+ },
+ {
+  "id": "ZAF",
+  "kind": "province",
+  "n": 9,
+  "caps": 9
+ },
+ {
+  "id": "JPN",
+  "kind": "prefecture",
+  "n": 47,
+  "caps": 17
+ }
+]

@@ -138,10 +138,13 @@ const GAMES: { to: string; icon: string; title: string; text: string; played: (p
   { to: '/puzzle', icon: 'Puzzle', title: 'puzzle.title', text: 'games.puzzle', played: (p) => !!p.counters['puzzle:done'] },
   { to: '/lines', icon: 'Route', title: 'lines.title', text: 'games.lines', played: (p) => !!p.counters['lines:done'] },
   { to: '/flag-draw', icon: 'Palette', title: 'flagdraw.title', text: 'games.flag', played: (p) => !!p.counters['flagdraw:rounds'] },
+  { to: '/regions', icon: 'MapPinned', title: 'regions.title', text: 'regions.card', played: (p) => !!p.counters['regions:rounds'] },
+  { to: '/draw-country', icon: 'PencilLine', title: 'draw.title', text: 'games.draw', played: (p) => !!p.counters['draw:rounds'] },
+  { to: '/time-travel', icon: 'Hourglass', title: 'history.title', text: 'games.history', played: (p) => !!p.counters['history:rounds'] },
 ];
 /** Where you can work on a badge; the others open the list of badges. */
 const BADGE_PAGE: Partial<Record<AchCategory, string>> = {
-  levels: '/quizzes', bosses: '/quizzes', quiz: '/quizzes', puzzle: '/puzzle', detective: '/detective', dagprik: '/dagprik', mixups: '/mixups', trip: '/world-trip', travel: '/travels', party: '/party',
+  levels: '/quizzes', bosses: '/quizzes', quiz: '/quizzes', puzzle: '/puzzle', detective: '/detective', dagprik: '/dagprik', mixups: '/mixups', trip: '/world-trip', travel: '/travels', party: '/party', regions: '/regions', draw: '/draw-country', history: '/time-travel',
 };
 const COMEBACK_DAYS = 14;
 /** At most this many suggestions of one kind, so the other kinds get their turn. */

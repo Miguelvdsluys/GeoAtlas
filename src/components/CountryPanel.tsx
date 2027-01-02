@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, X, Play, Plane, Heart, Users, Maximize, Mountain, Clock, Languages, MapPin, Landmark, Sparkles, Compass, Flag as FlagIcon, Info, Thermometer, Navigation, Camera } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MapPinned, X, Play, Plane, Heart, Users, Maximize, Mountain, Clock, Languages, MapPin, Landmark, Sparkles, Compass, Flag as FlagIcon, Info, Thermometer, Navigation, Camera } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import type { Country, PhysFeature } from '@/data/types';
 import { useT } from '@/i18n';
@@ -16,6 +16,7 @@ import { Ring } from './ui';
 import { quizUrl } from '@/lib/quiz/url';
 import { MASTERY_COLORS } from '@/lib/mapUtil';
 import { travelState } from '@/lib/travel';
+import { regionCountry } from '@/lib/regions';
 
 export interface PanelActions {
   onSelectCountry: (id: string) => void;
@@ -71,6 +72,7 @@ export function CountryPanel({ id, actions, onScrollTop, compact = false }: { id
   const fchips = (ids: string[]) => ids.map(feat).filter(Boolean).map((f) => (
     <Chip key={f!.id} onClick={() => actions.onFeature(f!)} title={tx.kind(f!.kind)}>{tx.fname(f)}</Chip>
   ));
+  const regions = regionCountry(c.id);
   const photo = countryPhoto(c);
   const hero = (
     <div className="topo-bg relative h-full w-full">
@@ -116,6 +118,7 @@ export function CountryPanel({ id, actions, onScrollTop, compact = false }: { id
           </div>
           <Link to={quizUrl({ mode: 'master', focusIds: [c.id, ...c.borders], region: 'world', count: 8, difficulty: 'medium' })} className="btn-primary shrink-0 px-3.5"><Play className="h-4 w-4" />{t('panel.quiz')}</Link>
         </div>
+        {regions && <Link to={`/regions?c=${c.id}`} className="mx-5 mb-3 flex items-center gap-2 rounded-xl bg-accent/10 p-3 text-sm font-semibold text-accent hover:bg-accent/15" data-testid="panel-regions"><MapPinned className="h-4 w-4 shrink-0" /><span className="flex-1">{t('regions.panel', { n: regions.n, kind: t(`regions.kind.${regions.kind}` as never) })}</span><ChevronRight className="h-4 w-4" /></Link>}
         {atlas.playable.includes(c) && <TravelButtons id={c.id} />}
         {sovereignNote && <div className="mx-5 mb-3 flex gap-2 rounded-xl bg-raised p-3 text-xs text-muted"><Info className="h-4 w-4 shrink-0" />{sovereignNote}</div>}
 

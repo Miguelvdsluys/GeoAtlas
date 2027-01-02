@@ -421,3 +421,7 @@ html.native input, html.native textarea { -webkit-user-select: text; user-select
   .photo-pin-answered .photo-pin-photo, .photo-pin-answered .photo-pin-map { height: calc(100dvh - 180px); }
   .photo-pin-rule { display: none; }
 }
+/* Teken het land: the real shape appears under your drawing */
+.draw-reveal { animation: draw-reveal 0.9s ease-out both; }
+@keyframes draw-reveal { from { opacity: 0; } }
+[data-motion='reduce'] .draw-reveal { animation: none; }

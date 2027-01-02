@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownUp, ArrowLeftRight, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, MapPin, PartyPopper, Plane, Puzzle, Route, Search, Swords, Trophy, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ArrowLeftRight, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, Hourglass, MapPin, MapPinned, PartyPopper, PencilLine, Plane, Puzzle, Route, Search, Swords, Trophy, type LucideIcon } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT, type TKey } from '@/i18n';
 import { useProgress } from '@/state/progress';
@@ -11,6 +11,7 @@ import { useConquestList } from '@/state/conquestList';
 import { DAGPRIK_MAX, dagprikRuns, sum } from '@/lib/dagprik';
 import { travelIds } from '@/lib/travel';
 import { useMixups } from '@/components/quiz/MixupHint';
+import { REGION_COUNTRIES, countryRegionStars } from '@/lib/regions';
 import { TRIP_BEST } from '@/lib/worldTrip';
 
 /** This week's detective case: how far you got. */
@@ -80,22 +81,52 @@ export function GamesRow() {
   );
 }
 
-/** Vlag tekenen among the flag quizzes on the Quizzen page: looks like a quiz there, but has a page of its own. */
+/** A game with a page of its own that stands among the quizzes on the Quizzen page and looks like one of them. */
+function PageCard({ to, icon: I, title, text, best, foot, testId }: { to: string; icon: LucideIcon; title: string; text: string; best?: string; foot: string; testId: string }) {
+  return (
+    <Link to={to} data-testid={testId} className="card group flex min-h-[124px] flex-col p-3 text-left transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift sm:p-4">
+      <span className="flex items-start justify-between gap-2">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-sand transition group-hover:bg-accent group-hover:text-white"><I size={18} /></span>
+        {best && <span className="flex items-center gap-0.5 text-[11px] font-bold text-sand"><Trophy className="h-3 w-3" />{best}</span>}
+      </span>
+      <span className="mt-2.5 block hyphens-auto break-words font-display text-[15px] font-semibold leading-tight">{title}</span>
+      <span className="mt-0.5 line-clamp-1 text-xs text-muted">{text}</span>
+      <span className="mt-auto block pt-2.5 text-[11px] font-semibold text-faint">{foot}</span>
+    </Link>
+  );
+}
+
+/** Vlag tekenen, among the flag quizzes. */
 export function FlagDrawCard() {
   const { t } = useT();
   const best = useProgress((s) => s.records['flagdraw:best']?.value);
   const rounds = useProgress((s) => s.counters['flagdraw:rounds'] || 0);
-  return (
-    <Link to="/flag-draw" data-testid="flag-draw-card" className="card group flex min-h-[124px] flex-col p-3 text-left transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift sm:p-4">
-      <span className="flex items-start justify-between gap-2">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-sand transition group-hover:bg-accent group-hover:text-white"><Brush size={18} /></span>
-        {best !== undefined && <span className="flex items-center gap-0.5 text-[11px] font-bold text-sand"><Trophy className="h-3 w-3" />{best}%</span>}
-      </span>
-      <span className="mt-2.5 block font-display text-[15px] font-semibold leading-tight">{t('flagdraw.title')}</span>
-      <span className="mt-0.5 line-clamp-1 text-xs text-muted">{t('games.flag')}</span>
-      <span className="mt-auto block pt-2.5 text-[11px] font-semibold text-faint">{t('quizzes.played', { n: rounds })}</span>
-    </Link>
-  );
+  return <PageCard to="/flag-draw" testId="flag-draw-card" icon={Brush} title={t('flagdraw.title')} text={t('games.flag')} best={best !== undefined ? `${best}%` : undefined} foot={t('quizzes.played', { n: rounds })} />;
+}
+
+/** Teken het land, among the quizzes about shapes and borders. */
+export function DrawCountryCard() {
+  const { t } = useT();
+  const best = useProgress((s) => s.records['draw:top']?.value);
+  const rounds = useProgress((s) => s.counters['draw:rounds'] || 0);
+  return <PageCard to="/draw-country" testId="draw-country-card" icon={PencilLine} title={t('draw.title')} text={t('games.draw')} best={best !== undefined ? `${best}%` : undefined} foot={t('quizzes.played', { n: rounds })} />;
+}
+
+/** Tijdreis, among the quizzes about facts. */
+export function TimeTravelCard() {
+  const { t } = useT();
+  const best = useProgress((s) => s.records['history:best:mix']?.value);
+  const rounds = useProgress((s) => s.counters['history:rounds'] || 0);
+  return <PageCard to="/time-travel" testId="time-travel-card" icon={Hourglass} title={t('history.title')} text={t('games.history')} best={best !== undefined ? `${best}%` : undefined} foot={t('quizzes.played', { n: rounds })} />;
+}
+
+/** Provincies en staten, among the map quizzes. */
+export function RegionsCard() {
+  const { t } = useT();
+  const records = useProgress((s) => s.records);
+  const rounds = useProgress((s) => s.counters['regions:rounds'] || 0);
+  const stars = REGION_COUNTRIES.reduce((n, c) => n + countryRegionStars(records, c).stars, 0);
+  return <PageCard to="/regions" testId="regions-card" icon={MapPinned} title={t('regions.title')} text={t('regions.card')} best={stars ? t('regions.stars', { n: stars }) : undefined} foot={t('quizzes.played', { n: rounds })} />;
 }
 
 /** Card on the daily page that leads to this week's detective case. */

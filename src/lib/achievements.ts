@@ -13,12 +13,15 @@ import { PHOTO_CORRECT } from './photoPin';
 import { isRealMixup, isSolved } from './mixups';
 import { TRIP_BEST, TRIP_DAYS } from './worldTrip';
 import { conquestWins } from './conquest';
+import { REGION_COUNTRIES, REGION_GAMES, hasGame, perfectRegions, regionCountry, regionKey } from './regions';
+import { statesSolved } from './history';
+import { LOST_STATES } from '@/data/history';
 import { flagMinuteBest } from './flagGames';
 
 /** Badge tiers from easy to nearly impossible; 'mythic' badges are the rarest and shine. */
 export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'mythic';
 /** Which part of the app a badge belongs to (filter on the achievements page). */
-export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'cities' | 'photos' | 'estimate' | 'flags' | 'collector';
+export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'cities' | 'photos' | 'estimate' | 'flags' | 'regions' | 'draw' | 'history' | 'collector';
 export interface Achievement {
   id: string;
   icon: string;
@@ -67,6 +70,11 @@ const diamondWeek = (p: ProgressData) => {
 };
 /** Different photos of "Waar is deze foto?" you placed correctly at least once. */
 const photosPlaced = (n: number) => (p: ProgressData) => ratio(Object.entries(p.items).filter(([k, s]) => k.startsWith('pin:photo:') && s.hist.some((x) => x >= PHOTO_CORRECT)).length, n);
+/** How many games of a country in "Provincies en staten" went without a mistake, out of the games it has. */
+const regionGames = (id: string, games = REGION_GAMES) => (p: ProgressData) => {
+  const list = games.filter((g) => hasGame(regionCountry(id)!, g));
+  return ratio(list.filter((g) => (p.records[regionKey(id, g)]?.value ?? 0) >= 100).length, list.length);
+};
 /** Points per pin of every Dagprik you played. */
 const dagpriks = (p: ProgressData) => Object.values(dagprikRuns(p));
 const bestDagprik = (p: ProgressData) => Math.max(0, ...dagpriks(p).map(sum));
@@ -273,6 +281,24 @@ const MORE: Achievement[] = [
     { id: 'flag-type-500', icon: 'Keyboard', tier: 'platinum', check: counter('flagtype:correct', 500) },
     { id: 'flag-type-master', icon: 'Flag', tier: 'mythic', check: (p) => ratio(p.levels?.['flag-type:10']?.stars ?? 0, 3) },
     { id: 'flag-minute-30', icon: 'Timer', tier: 'mythic', check: (p) => ratio(flagMinuteBest(p), 30) },
+  ]),
+  ...group('regions', [
+    { id: 'regions-home', icon: 'Map', tier: 'silver', check: regionGames('NLD') },
+    { id: 'regions-find-5', icon: 'MapPinned', tier: 'gold', check: (p) => ratio(perfectRegions(p.records, 'find'), 5) },
+    { id: 'regions-usa', icon: 'MapPinned', tier: 'platinum', check: regionGames('USA', ['name']) },
+    { id: 'regions-find-all', icon: 'Map', tier: 'mythic', check: (p) => ratio(perfectRegions(p.records, 'find'), REGION_COUNTRIES.length) },
+  ]),
+  ...group('draw', [
+    { id: 'draw-great-10', icon: 'PencilLine', tier: 'silver', check: counter('draw:great', 10) },
+    { id: 'draw-medium-80', icon: 'PencilLine', tier: 'gold', check: record('draw:best:medium', 80) },
+    { id: 'draw-great-100', icon: 'PencilLine', tier: 'platinum', check: counter('draw:great', 100) },
+    { id: 'draw-hard-85', icon: 'PencilLine', tier: 'mythic', check: record('draw:best:hard', 85) },
+  ]),
+  ...group('history', [
+    { id: 'history-names-50', icon: 'Hourglass', tier: 'silver', check: counter('history:names', 50) },
+    { id: 'history-states-12', icon: 'Hourglass', tier: 'gold', check: (p) => ratio(statesSolved(p.records), 12) },
+    { id: 'history-flawless-5', icon: 'Hourglass', tier: 'platinum', check: counter('history:flawless', 5) },
+    { id: 'history-states-all', icon: 'Hourglass', tier: 'mythic', check: (p) => ratio(statesSolved(p.records), LOST_STATES.length) },
   ]),
   ...group('photos', [
     { id: 'photo-bullseye-25', icon: 'Camera', tier: 'silver', check: counter('photo:bullseye', 25) },
