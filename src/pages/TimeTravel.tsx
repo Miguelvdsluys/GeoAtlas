@@ -10,7 +10,9 @@ import { useGoBack } from '@/hooks/useGoBack';
 import { BackButton, Confetti, CountryInput, Modal, PageHeader, ProgressBar } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { WorldMap, type CountryMark } from '@/components/map/WorldMap';
-import { HISTORY_GAMES, historyRound, historyView, historyXp, recentHistory, rememberHistory, stateKey, stateScore, statesSolved, subject, type HistoryGame, type HistoryQuestion } from '@/lib/history';
+import { HISTORY_GAMES, historyRound, historyView, historyXp, levelRound, recentHistory, rememberHistory, stateKey, stateScore, statesSolved, subject, type HistoryGame, type HistoryQuestion } from '@/lib/history';
+import { GameLevelResult, LevelsOrFree, saveGameLevel, useLevelRun } from '@/components/GameLevels';
+import type { GameLevel, GameOutcome } from '@/lib/gameLevels';
 import { randomRng } from '@/lib/random';
 import { scoreGrid, shareText } from '@/lib/share';
 import { sfx } from '@/lib/sound';
@@ -24,13 +26,15 @@ export default function TimeTravelPage() {
   const [run, setRun] = useState<{ game: HistoryGame; n: number } | null>(null);
   const [album, setAlbum] = useState(false);
   useBackHandler((run || album) && (() => { setRun(null); setAlbum(false); }));
+  const level = useLevelRun<'history'>();
   const records = useProgress((s) => s.records);
+  if (level.run) return <HistoryGameScreen key={`l${level.run.n}`} game="mix" level={{ def: level.run.def, onPlay: level.play, onLevels: level.stop }} />;
   if (run) return <HistoryGameScreen key={run.n} game={run.game} onRestart={() => setRun({ game: run.game, n: run.n + 1 })} />;
   if (album) return <Album />;
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader eyebrow={t('nav.quizzes')} title={t('history.title')} subtitle={t('history.subtitle')} icon={<Hourglass className="h-6 w-6" />} />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <LevelsOrFree game="history" onPlay={level.play} place={() => t('history.game.mix')} count={(d) => t('levels.questions', { n: d.count })}><div className="grid gap-3 sm:grid-cols-3">
         {HISTORY_GAMES.map((g) => {
           const I = ICONS[g];
           const best = records[`history:best:${g}`]?.value;
@@ -42,7 +46,7 @@ export default function TimeTravelPage() {
             </button>
           );
         })}
-      </div>
+      </div></LevelsOrFree>
       <button type="button" onClick={() => setAlbum(true)} data-testid="history-album" className="card mt-3 flex w-full items-center gap-3 p-4 text-left transition hover:border-accent/40 hover:shadow-lift">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sand/20 text-sand"><BookOpen className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1"><span className="block font-display text-base font-semibold">{t('history.album')}</span><span className="block text-xs text-muted">{t('history.albumText', { n: statesSolved(records), total: LOST_STATES.length })}</span></span>
@@ -98,10 +102,12 @@ function StateFacts({ s }: { s: LostState }) {
 
 interface Given { q: HistoryQuestion; score: number; text: string }
 
-function HistoryGameScreen({ game, onRestart }: { game: HistoryGame; onRestart: () => void }) {
+interface LevelProps { def: GameLevel<'history'>; onPlay: (d: GameLevel<'history'>) => void; onLevels: () => void }
+function HistoryGameScreen({ game, level, onRestart }: { game: HistoryGame; level?: LevelProps; onRestart?: () => void }) {
   const atlas = useAtlas();
   const { t, lang, name } = useT();
-  const round = useMemo(() => historyRound(game, randomRng(), recentHistory()), [game]);
+  const round = useMemo(() => (level ? levelRound(level.def.data.ask, randomRng()) : historyRound(game, randomRng(), recentHistory())), [game, level?.def]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [out, setOut] = useState<GameOutcome | null>(null);
   const [i, setI] = useState(0);
   const [given, setGiven] = useState<Given[]>([]);
   const [tapped, setTapped] = useState<string[]>([]);
@@ -120,12 +126,13 @@ function HistoryGameScreen({ game, onRestart }: { game: HistoryGame; onRestart: 
     const st = useProgress.getState();
     if (q.k === 'state') st.setRecord(stateKey(q.state.id), Math.round(score * 100));
     if (list.length < round.length) return;
-    rememberHistory(round.map(subject));
+    if (!level) rememberHistory(round.map(subject));
     const pct = Math.round((list.reduce((n, g) => n + g.score, 0) / list.length) * 100);
     st.addGameResult(list.reduce((n, g) => n + historyXp(g.score), 0), {
-      'history:rounds': 1, 'history:names': list.filter((g) => g.q.k === 'name' && g.score === 1).length, ...(game === 'mix' && list.every((g) => g.score >= 0.999) ? { 'history:flawless': 1 } : {}),
+      'history:rounds': 1, 'history:names': list.filter((g) => g.q.k === 'name' && g.score === 1).length, ...(game === 'mix' && !level && list.every((g) => g.score >= 0.999) ? { 'history:flawless': 1 } : {}),
     });
-    st.setRecord(`history:best:${game}`, pct);
+    if (level) setOut(saveGameLevel(level.def, list.reduce((n, g) => n + g.score, 0) / list.length));
+    else st.setRecord(`history:best:${game}`, pct);
     checkAchievements(atlas);
   };
   const next = () => { if (i + 1 >= round.length) sfx.finish(); setI((n) => n + 1); setTapped([]); };
@@ -134,7 +141,7 @@ function HistoryGameScreen({ game, onRestart }: { game: HistoryGame; onRestart: 
   if (done) {
     const right = given.filter((g) => g.score >= 0.999).length;
     const pct = Math.round((given.reduce((n, g) => n + g.score, 0) / given.length) * 100);
-    const share = async () => setShared(await shareText(`⏳ GeoAtlas · ${t('history.title')}\n${right}/${given.length} · ${pct}%\n${scoreGrid(given.map((g) => g.score))}`));
+    const share = async () => setShared(await shareText(`⏳ GeoAtlas · ${t('history.title')}${level ? ` · ${t('levels.level', { n: level.def.n })}` : ''}\n${right}/${given.length} · ${pct}%\n${scoreGrid(given.map((g) => g.score))}`));
     return (
       <div className="mx-auto max-w-3xl">
         <Confetti show={right === given.length} />
@@ -142,10 +149,11 @@ function HistoryGameScreen({ game, onRestart }: { game: HistoryGame; onRestart: 
         <div className="card p-5 sm:p-6" data-testid="history-result">
           <div className="flex items-end justify-between gap-3"><div><div className="stat-value">{pct}%</div><div className="text-sm text-muted">{t('history.right', { n: right, total: given.length })}</div></div><div className="font-display text-xl font-semibold text-accent">+{given.reduce((n, g) => n + historyXp(g.score), 0)} XP</div></div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button className="btn-primary" onClick={onRestart} data-testid="play-again"><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>
+            {!level && <button className="btn-primary" onClick={onRestart} data-testid="play-again"><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}
             <button className="btn-secondary" onClick={share}><Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}</button>
           </div>
         </div>
+        {level && out && <GameLevelResult def={level.def} out={out} onPlay={level.onPlay} onLevels={level.onLevels} />}
         <ul className="card mt-4 divide-y divide-line text-sm">
           {given.map((g, n) => (
             <li key={n} className="flex items-start gap-3 px-4 py-3">{g.score >= 0.999 ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-good" /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-bad" />}

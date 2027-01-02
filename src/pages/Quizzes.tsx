@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Play, Trophy, Search, Star, Lock } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { fmtDuration } from '@/components/quiz/LevelOutcome';
+import { TIER_STYLE } from '@/components/GameLevels';
 import { LevelIntro } from '@/components/quiz/LevelIntro';
 import { useT } from '@/i18n';
 import { useProgress, recordKey } from '@/state/progress';
@@ -249,8 +250,6 @@ function Field({ label, help, children }: { label: string; help?: string; childr
     </div>
   );
 }
-
-const TIER_STYLE: Record<string, string> = { beginner: 'bg-good', medium: 'bg-accent', advanced: 'bg-warn', expert: 'bg-bad' };
 
 /** The levels of a quiz type, grouped by difficulty: locked until the previous one is passed, with the stars earned so far. Picking one first shows its intro. */
 function LevelPicker({ mode, onStart, picked, onPick: setPicked }: { mode: LevelMode; onStart: (c: QuizConfig) => void; picked: string | null; onPick: (id: string | null) => void }) {

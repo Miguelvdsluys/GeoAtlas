@@ -98,7 +98,7 @@ describe('quiz levels', () => {
   });
 
   it('awards stars at 60, 80 and 95 percent and unlocks the next level after a pass', () => {
-    expect([0.59, 0.6, 0.8, 0.95].map(starsFor)).toEqual([0, 1, 2, 3]);
+    expect([0.59, 0.6, 0.8, 0.95].map((s) => starsFor(s))).toEqual([0, 1, 2, 3]);
     const [l1, l2] = levelsFor('flags');
     expect(levelUnlocked({}, l1)).toBe(true);
     expect(levelUnlocked({}, l2)).toBe(false);

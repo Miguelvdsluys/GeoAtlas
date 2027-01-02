@@ -34,7 +34,7 @@ export function useFriendResults() {
   return { state, me: { uid: user?.uid ?? 'me', name: social.profile?.name ?? user?.name ?? '' }, friends };
 }
 
-function Board({ title, rows, empty, stars, fmt = (n) => `${n}%` }: { title: string; rows: Row[]; empty: string; stars?: boolean; fmt?: (score: number) => string }) {
+function Board({ title, rows, empty, level, fmt = (n) => `${n}%` }: { title: string; rows: Row[]; empty: string; /** id of the level: shows its stars */ level?: string; fmt?: (score: number) => string }) {
   const { t } = useT();
   const played = rankRows(rows.filter((r) => r.score !== null));
   const waiting = rows.filter((r) => r.score === null);
@@ -51,7 +51,7 @@ function Board({ title, rows, empty, stars, fmt = (n) => `${n}%` }: { title: str
             <span className="w-5 text-center font-mono text-xs text-muted">{i + 1}</span>
             <Avatar look={r.look} size={26} />
             <span className="min-w-0 flex-1 truncate">{r.me ? t('friends.you') : r.name}</span>
-            {stars && <span className="flex text-warn" aria-label={t('levels.stars', { n: starsFor((r.score ?? 0) / 100) })}>{[1, 2, 3].map((s) => <Star key={s} className={`h-3.5 w-3.5 ${s <= starsFor((r.score ?? 0) / 100) ? 'fill-current' : 'opacity-25'}`} />)}</span>}
+            {level && <span className="flex text-warn" aria-label={t('levels.stars', { n: starsFor((r.score ?? 0) / 100, level) })}>{[1, 2, 3].map((s) => <Star key={s} className={`h-3.5 w-3.5 ${s <= starsFor((r.score ?? 0) / 100, level) ? 'fill-current' : 'opacity-25'}`} />)}</span>}
             <span className="flex flex-col items-end leading-tight">
               <span className="flex min-w-14 items-center justify-end gap-1 font-display text-base font-semibold tabular-nums">{crowned(r, i) && <Crown className="h-3.5 w-3.5 text-warn" />}{fmt(r.score ?? 0)}</span>
               {r.ms !== undefined && (
@@ -129,7 +129,7 @@ export function FriendsLevel({ id }: { id: string }) {
     { uid: me.uid, name: me.name, me: true, score: mine ? Math.round(mine.best * 100) : null, ms: mine ? levelMs(mine) : undefined, look: myLook },
     ...friends.map((f) => ({ uid: f.uid, name: f.profile?.name ?? '', me: false, look: f.look, score: typeof f.levels?.[id] === 'number' ? (f.levels[id] as number) : null, ms: validMs(f.levelTimes?.[id]) })),
   ];
-  return <Board title={t('friendsBoard.levelTitle')} rows={rows} empty={t('friendsBoard.noFriends')} stars />;
+  return <Board title={t('friendsBoard.levelTitle')} rows={rows} empty={t('friendsBoard.noFriends')} level={id} />;
 }
 
 /** "Alle landen": how many countries you and your friends named in this region and time, and how fast. */

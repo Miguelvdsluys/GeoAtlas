@@ -12,6 +12,9 @@ import { Flag } from '@/components/map/Silhouette';
 import {
   DRAW_LEVELS, countryOutline, decodeDrawing, drawPool, drawRound, drawScore, drawStars, drawXp, encodeDrawing, normalise, recentDrawn, rememberDrawn, type DrawLevel, type Outline, type Pt,
 } from '@/lib/drawCountry';
+import { GameLevelResult, LevelsOrFree, saveGameLevel, useLevelRun } from '@/components/GameLevels';
+import type { GameLevel, GameOutcome } from '@/lib/gameLevels';
+import { randomRng, shuffle } from '@/lib/random';
 import { APP_URL, shareText } from '@/lib/share';
 import { sfx } from '@/lib/sound';
 import { checkAchievements } from '@/components/quiz/rewards';
@@ -84,19 +87,21 @@ export default function DrawCountryPage() {
   const guess = useMemo(() => decodeDrawing(atlas, code), [atlas, code]);
   const [run, setRun] = useState<{ level: DrawLevel; seed: string } | null>(null);
   useBackHandler(!!run && (() => setRun(null)));
+  const lvl = useLevelRun<'draw'>();
+  if (lvl.run) return <DrawGame key={`l${lvl.run.n}`} level="easy" seed="" ladder={{ def: lvl.run.def, onPlay: lvl.play, onLevels: lvl.stop }} />;
   if (code && !run) return <GuessDrawing key={code} guess={guess} />;
   if (run) return <DrawGame key={run.seed} level={run.level} seed={run.seed} onRestart={() => setRun({ level: run.level, seed: String(Date.now()) })} />;
-  return <Start onStart={(level) => setRun({ level, seed: String(Date.now()) })} />;
+  return <Start onPlay={lvl.play} onStart={(level) => setRun({ level, seed: String(Date.now()) })} />;
 }
 
-function Start({ onStart }: { onStart: (l: DrawLevel) => void }) {
+function Start({ onPlay, onStart }: { onPlay: LadderProps['onPlay']; onStart: (l: DrawLevel) => void }) {
   const atlas = useAtlas();
   const { t } = useT();
   const records = useProgress((s) => s.records);
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader eyebrow={t('nav.quizzes')} title={t('draw.title')} subtitle={t('draw.subtitle')} icon={<PencilLine className="h-6 w-6" />} />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <LevelsOrFree game="draw" onPlay={onPlay} place={(d) => t(`region.${d.data.region}` as never)} count={(d) => t('gameLevels.drawings', { n: d.count })}><div className="grid gap-3 sm:grid-cols-3">
         {DRAW_LEVELS.map((l) => {
           const best = records[`draw:best:${l}`]?.value;
           return (
@@ -107,7 +112,7 @@ function Start({ onStart }: { onStart: (l: DrawLevel) => void }) {
             </button>
           );
         })}
-      </div>
+      </div></LevelsOrFree>
       <p className="mt-5 text-sm text-muted">{t('draw.how')}</p>
     </div>
   );
@@ -115,10 +120,12 @@ function Start({ onStart }: { onStart: (l: DrawLevel) => void }) {
 
 interface Drawn { id: string; drawing: Outline; score: number }
 
-function DrawGame({ level, seed, onRestart }: { level: DrawLevel; seed: string; onRestart: () => void }) {
+interface LadderProps { def: GameLevel<'draw'>; onPlay: (d: GameLevel<'draw'>) => void; onLevels: () => void }
+function DrawGame({ level, seed, ladder, onRestart }: { level: DrawLevel; seed: string; /** one of the fixed levels, instead of a drawn round */ ladder?: LadderProps; onRestart?: () => void }) {
   const atlas = useAtlas();
   const { t, name } = useT();
-  const round = useMemo(() => drawRound(atlas, seed, level, recentDrawn()), [atlas, seed, level]);
+  const round = useMemo(() => (ladder ? shuffle(ladder.def.data.ask, randomRng()) : drawRound(atlas, seed, level, recentDrawn())), [atlas, seed, level, ladder?.def]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [out, setOut] = useState<GameOutcome | null>(null);
   const [i, setI] = useState(0);
   const [strokes, setStrokes] = useState<Outline>([]);
   const [played, setPlayed] = useState<Drawn[]>([]);
@@ -142,7 +149,8 @@ function DrawGame({ level, seed, onRestart }: { level: DrawLevel; seed: string; 
     if (list.length === round.length) {
       const avg = list.reduce((n, p) => n + p.score, 0) / list.length;
       st.addGameResult(list.reduce((n, p) => n + drawXp(p.score), 0), { 'draw:rounds': 1 });
-      st.setRecord(`draw:best:${level}`, Math.round(avg * 100));
+      if (ladder) setOut(saveGameLevel(ladder.def, avg));
+      else st.setRecord(`draw:best:${level}`, Math.round(avg * 100));
     }
     checkAchievements(atlas);
   };
@@ -157,10 +165,11 @@ function DrawGame({ level, seed, onRestart }: { level: DrawLevel; seed: string; 
         <div className="card p-5 sm:p-6" data-testid="draw-result">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div><div className="label">{t('draw.average')}</div><div className="stat-value">{Math.round(avg * 100)}%</div></div>
-            <div className="flex flex-col items-end gap-1"><Stars n={drawStars(avg)} size="h-7 w-7" /><span className="font-display text-xl font-semibold text-accent">+{played.reduce((n, p) => n + drawXp(p.score), 0)} XP</span></div>
+            <div className="flex flex-col items-end gap-1">{!ladder && <Stars n={drawStars(avg)} size="h-7 w-7" />}<span className="font-display text-xl font-semibold text-accent">+{played.reduce((n, p) => n + drawXp(p.score), 0)} XP</span></div>
           </div>
-          <button className="btn-primary mt-4" onClick={onRestart} data-testid="play-again"><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>
+          {!ladder && <button className="btn-primary mt-4" onClick={onRestart} data-testid="play-again"><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}
         </div>
+        {ladder && out && <GameLevelResult def={ladder.def} out={out} onPlay={ladder.onPlay} onLevels={ladder.onLevels} />}
         <h2 className="h-display mb-2 mt-6 text-xl">{t('draw.yours')}</h2>
         <p className="mb-3 text-sm text-muted">{t('draw.shareText')}</p>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">

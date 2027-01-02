@@ -12,7 +12,8 @@ import { challengeQuiz, challengeUrl } from '@/lib/challenge';
 import { STOPS, caseFor, caseWeek, currentStop } from '@/lib/detective';
 import { flagMinuteBest } from '@/lib/flagGames';
 import { JOURNEY, stageUnlocked, stageUrl } from '@/lib/journey';
-import { LEVEL_MODES, currentLevel, levelById, levelConfig, levelNeeds, levelsFor, modeStars, type LevelDef, type LevelMode } from '@/lib/levels';
+import { LEVEL_MODES, currentLevel, levelById, levelConfig, levelNeeds, levelsFor, modeStars, starSteps, type LevelDef, type LevelMode } from '@/lib/levels';
+import { LEVEL_GAMES, currentGameLevel, gameLevelUrl, gameLevels, gameStars } from '@/lib/gameLevels';
 import { mixupList, mixupsFromHistory, pairOf } from '@/lib/mixups';
 import { QUIZ_GROUPS } from '@/lib/quiz/groups';
 import { RESUME_DAYS, listResumes, resumeKey, type ResumeSnapshot } from '@/lib/quiz/resume';
@@ -195,6 +196,19 @@ export function ideas(p: ProgressData, atlas: AtlasData, tx: T, now = Date.now()
     const { done, total } = modeStars(levels, mode);
     if (days >= COMEBACK_DAYS) level(54, 'comeback', d, t('tips.comeback', { n: Math.floor(days / 7), place: placeOf(tx, d) }));
     else level(72 + recent(last), 'next', d, t('tips.next', { done, total, place: placeOf(tx, d) }));
+  }
+
+  // the same for the games with levels of their own
+  for (const g of LEVEL_GAMES) {
+    const d = currentGameLevel(levels, g.game);
+    const last = Math.max(0, ...gameLevels(g.game).map((x) => levels[x.id]?.ts ?? 0));
+    if (!last || !d) continue;
+    const r = levels[d.id];
+    const { done, total } = gameStars(levels, g.game);
+    add((r ? 78 : 72) + recent(last), {
+      id: `${r ? 'almost' : 'next'}:${d.id}`, kind: r ? 'almost' : 'next', to: gameLevelUrl(d), icon: g.icon, title: `${t(g.title)} · ${t('levels.level', { n: d.n })}`, ts: r?.ts,
+      text: r ? t('tips.gameAgain', { pct: Math.round(r.best * 100), need: Math.round(starSteps(d.id)[0] * 100) }) : t('tips.gameNext', { done, total, tier: t(`diff.${d.tier}` as never).toLowerCase() }),
+    });
   }
 
   for (const m of mixupList(atlas, p.mixups ?? mixupsFromHistory(atlas, p.quizzes)).open.slice(0, PER_KIND)) {
