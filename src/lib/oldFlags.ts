@@ -52,6 +52,9 @@ export function oldFlagQuestion(line: string): OldFlagQuestion {
   const flag = get(OLD_FLAGS, id, line);
   return k === 'old' ? { k, flag, options: [flag, ...rest.map((x) => get(OLD_FLAGS, x, line))] } : { k: 'now', flag, options: wrong ? [flag.c, ...rest] : undefined };
 }
+/** A question of a round as a line of text and back, with the answers to choose from in the order on screen. */
+export const packOldFlag = (q: OldFlagQuestion): string => `${q.k}:${q.flag.id}${q.options ? `:${q.options.map((x) => (typeof x === 'string' ? x : x.id)).join('|')}` : ''}`;
+export function openOldFlag(line: string): OldFlagQuestion { const q = oldFlagQuestion(line); return q.options ? { ...q, options: q.options.slice(1) } as OldFlagQuestion : q; }
 /** The questions of a level: always the same ones, in another order each time. */
 export const oldFlagLevel = (ask: string[], rng: RNG): OldFlagQuestion[] =>
   shuffle(ask.map(oldFlagQuestion), rng).map((q) => (q.options ? { ...q, options: shuffle(q.options as unknown[], rng) } as OldFlagQuestion : q));

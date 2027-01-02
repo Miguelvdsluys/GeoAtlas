@@ -23,6 +23,7 @@ import { dayKey, pick, seeded } from '@/lib/random';
 import { DAY } from '@/lib/srs';
 import { recommendQuiz } from '@/lib/stats';
 import { travelQuizIds } from '@/lib/travel';
+import { listGames, openGame } from '@/lib/gameResume';
 import { TRIP_BEST, TRIP_DAYS, loadTrip, tripAt, tripUsed } from '@/lib/worldTrip';
 
 export type RecKind = 'resume' | 'almost' | 'next' | 'star' | 'comeback' | 'mixup' | 'boss' | 'badge' | 'journey' | 'new' | 'record' | 'travel' | 'weak';
@@ -114,6 +115,18 @@ export function unfinished(p: ProgressData, atlas: AtlasData, tx: T, now = Date.
       // a daily quiz ends today anyway
       text: days <= 2 && !s.cfg.daily && !s.cfg.dagprik ? `${text} ${days <= 1 ? t('tips.lastDay') : t('tips.daysLeft', { n: days })}` : text,
       progress: boss ? 1 - s.bossHp / boss.hp : Math.min(1, n / total),
+    });
+  }
+  for (const s of listGames(now)) {
+    const g = openGame(s.key);
+    if (!g) continue;
+    const n = s.given.length, total = s.round.length, text = t('tips.resume', { n: n + 1, total });
+    const days = Math.ceil((s.ts + RESUME_DAYS * DAY - now) / DAY);
+    // what you chose in free play: for Provincies en staten a country, for the others the kind of round
+    const what = g.level ? t('levels.level', { n: g.level.n }) : g.game.game === 'regions' ? tx.name(atlas.byId.get(g.free[0])) : t(`${({ draw: 'draw.level', history: 'history.game', 'old-flags': 'oldflags.game' } as const)[g.game.game]}.${g.free[0]}` as never);
+    out.push({
+      id: `resume:${s.key}`, kind: 'resume', to: g.to, ts: s.ts, icon: g.game.icon, title: `${t(g.game.title)} · ${what}`,
+      text: days <= 2 ? `${text} ${days <= 1 ? t('tips.lastDay') : t('tips.daysLeft', { n: days })}` : text, progress: n / total,
     });
   }
   const trip = loadTrip(atlas);
@@ -260,7 +273,11 @@ export function ideas(p: ProgressData, atlas: AtlasData, tx: T, now = Date.now()
     for (const g of GAMES) if (!g.played(p)) add(48, { id: `new:${g.to}`, kind: 'new', to: g.to, icon: g.icon, title: t(g.title as never), text: t('tips.new', { what: sentence(t(g.text as never)) }) });
   }
 
-  const taken = new Set(busy.map((r) => r.to));
+  // a game you are in the middle of is no new idea, nor is the level you left halfway
+  const taken = new Set(busy.flatMap((r) => {
+    const g = r.id.startsWith('resume:') ? openGame(r.id.slice(7)) : null;
+    return g ? [r.to, g.game.to, ...(g.level ? [gameLevelUrl(g.level)] : [])] : [r.to];
+  }));
   return deal(list.filter(visible(hidden)).filter((r) => !taken.has(r.to)));
 }
 

@@ -6,16 +6,17 @@ import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useBackHandler } from '@/hooks/useBackHandler';
-import { useGoBack } from '@/hooks/useGoBack';
-import { BackButton, Confetti, PageHeader, ProgressBar, Seg, Spinner, SuggestInput } from '@/components/ui';
+import { useGameRun, useGo } from '@/hooks/useGameRun';
+import { BackButton, Confetti, PageHeader, Seg, Spinner, SuggestInput } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { RegionMap, type RegionMapHandle, type RegionMark } from '@/components/regions/RegionMap';
 import {
   REGION_COUNTRIES, REGION_GAMES, SHORT_ROUND, askable, countryRegionStars, hasGame, regionCountry, regionKey, regionRound, regionStars, regionXp, spellings, useRegionMap,
   type Region, type RegionCountry, type RegionGame, type RegionMapData,
 } from '@/lib/regions';
-import { GameLevelResult, LevelsOrFree, saveGameLevel, useLevelRun } from '@/components/GameLevels';
+import { GameBar, GameLevelResult, Halfway, LevelsOrFree, saveGameLevel, useLevelRun } from '@/components/GameLevels';
 import type { GameLevel, GameOutcome } from '@/lib/gameLevels';
+import { clearGame, freeKey, loadGame } from '@/lib/gameResume';
 import { randomRng, shuffle } from '@/lib/random';
 import { scoreGrid, shareText } from '@/lib/share';
 import { sfx } from '@/lib/sound';
@@ -27,19 +28,19 @@ const Stars = ({ n, of = 3, size = 'h-3.5 w-3.5' }: { n: number; of?: number; si
 export default function RegionsPage() {
   const [params] = useSearchParams();
   const c = regionCountry(params.get('c'));
-  const level = useLevelRun<'regions'>();
+  const go = useGo();
+  const level = useLevelRun('regions', go);
   if (level.run) return <RegionLevel key={level.run.n} def={level.run.def} onPlay={level.play} onLevels={level.stop} />;
-  return c ? <CountryRegions key={c.id} c={c} /> : <Start onPlay={level.play} />;
+  return c ? <CountryRegions key={c.id} c={c} go={go} /> : <Start onPlay={level.play} />;
 }
 
 interface LevelProps { def: GameLevel<'regions'>; onPlay: (d: GameLevel<'regions'>) => void; onLevels: () => void }
 /** A level: always the same regions, in another order each time. */
 function RegionLevel(props: LevelProps) {
-  const { c: id, game, ask } = props.def.data;
+  const { c: id, game } = props.def.data;
   const { t } = useT();
   const { data, error, retry } = useRegionMap(id);
-  const run = useMemo<Run | null>(() => data && { game, full: false, n: 1, list: shuffle(ask, randomRng()).flatMap((x) => data.regions.find((r) => r.id === x) ?? []) }, [data, game, ask]);
-  if (run && data) return <RegionGameScreen c={regionCountry(id)!} data={data} run={run} level={props} onExit={props.onLevels} onRestart={() => props.onPlay(props.def)} />;
+  if (data) return <RegionGameScreen c={regionCountry(id)!} data={data} play={{ game, size: 'level', n: 1 }} level={props} onExit={props.onLevels} onRestart={() => props.onPlay(props.def)} />;
   return <div className="grid min-h-[50vh] place-items-center p-6 text-center">{error
     ? <div><p className="text-sm text-muted">{t('regions.error')}</p><div className="mt-3 flex justify-center gap-2"><button className="btn-secondary" onClick={props.onLevels}>{t('levels.back')}</button><button className="btn-primary" onClick={retry}><RefreshCw className="h-4 w-4" />{t('app.retry')}</button></div></div>
     : <Spinner />}</div>;
@@ -81,25 +82,31 @@ function CountryGrid() {
   );
 }
 
-interface Run { game: RegionGame; list: Region[]; full: boolean; n: number }
+/** A round: a level, all regions, a short round, or only the ones you missed (`only`). */
+interface Play { game: RegionGame; size: 'level' | 'all' | 'short' | 'missed'; only?: Region[]; n: number }
+const SIZES = ['all', 'short', 'missed'] as const;
+const roundKey = (c: RegionCountry, game: RegionGame, size: Play['size']) => freeKey('regions', `${c.id}:${game}:${size}`);
 
-function CountryRegions({ c }: { c: RegionCountry }) {
+function CountryRegions({ c, go }: { c: RegionCountry; go: string | null }) {
   const atlas = useAtlas();
   const { t, name } = useT();
   const { data, error, retry } = useRegionMap(c.id);
   const records = useProgress((s) => s.records);
   const [selected, setSelected] = useState<Region | null>(null);
   const [short, setShort] = useState(false);
-  const [run, setRun] = useState<Run | null>(null);
+  const [run, setRun] = useState<Play | null>(() => {
+    const [g, s] = (go ?? '').split(':');
+    const game = REGION_GAMES.find((x) => x === g), size = SIZES.find((x) => x === s);
+    return game && size && loadGame(roundKey(c, game, size)) ? { game, size, n: 1 } : null;
+  });
   useBackHandler(!!run && (() => setRun(null)));
   const country = atlas.byId.get(c.id);
   const kind = t(`regions.kind.${c.kind}` as never);
-  const start = (game: RegionGame, only?: Region[]) => {
-    if (!data) return;
-    const isShort = !only && short && askable(data.regions, game).length > SHORT_ROUND;
-    setRun({ game, list: only ?? regionRound(data.regions, game, isShort, randomRng()), full: !only && !isShort, n: (run?.n ?? 0) + 1 });
-  };
-  if (run && data) return <RegionGameScreen key={run.n} c={c} data={data} run={run} onExit={() => setRun(null)} onRestart={() => start(run.game)} onMissed={(l) => start(run.game, l)} />;
+  const sizeOf = (game: RegionGame): Play['size'] => (short && data && askable(data.regions, game).length > SHORT_ROUND ? 'short' : 'all');
+  const start = (game: RegionGame, size = sizeOf(game)) => setRun({ game, size, n: (run?.n ?? 0) + 1 });
+  /** Only what you missed: a new round, whatever you were still practising. */
+  const practise = (game: RegionGame, only: Region[]) => { clearGame(roundKey(c, game, 'missed')); setRun({ game, size: 'missed', only, n: (run?.n ?? 0) + 1 }); };
+  if (run && data) return <RegionGameScreen key={run.n} c={c} data={data} play={run} onExit={() => setRun(null)} onRestart={() => start(run.game, run.size === 'missed' ? undefined : run.size)} onMissed={(l) => practise(run.game, l)} />;
   return (
     <div>
       <PageHeader eyebrow={t('regions.title')} title={name(country)} subtitle={t('regions.explore', { n: c.n, kind })} icon={<Flag code={country?.cca2} className="h-6 w-9 rounded-sm" />} />
@@ -120,12 +127,18 @@ function CountryRegions({ c }: { c: RegionCountry }) {
               <span className="min-w-0 flex-1">
                 <span className="block font-display text-base font-semibold leading-tight">{t(`regions.game.${g}`)}</span>
                 <span className="mt-0.5 block text-xs text-muted">{t(`regions.game.${g}.text`)}</span>
+                <Halfway id={roundKey(c, g, sizeOf(g))} className="mt-1" />
                 <span className="mt-1.5 flex items-center gap-2 text-xs font-semibold text-muted"><Stars n={regionStars(best)} />{best !== undefined && `${best}%`}</span>
               </span>
             </button>
           );
         })}
       </div>
+      {REGION_GAMES.filter((g) => loadGame(roundKey(c, g, 'missed'))).map((g) => (
+        <button key={g} type="button" disabled={!data} onClick={() => start(g, 'missed')} data-testid={`region-missed-${g}`} className="card mt-3 flex w-full items-center gap-3 p-4 text-left transition hover:border-accent/40 hover:shadow-lift">
+          <RefreshCw className="h-5 w-5 shrink-0 text-accent" /><span className="min-w-0 flex-1"><span className="block font-semibold">{t('regions.practising')} · {t(`regions.game.${g}`)}</span><Halfway id={roundKey(c, g, 'missed')} /></span>
+        </button>
+      ))}
       <p className="mt-6 text-xs text-faint">{t('regions.source')}</p>
     </div>
   );
@@ -138,19 +151,21 @@ function RegionFact({ r }: { r: Region }) {
 
 interface Answer { r: Region; ok: boolean }
 
-function RegionGameScreen({ c, data, run, level, onExit, onRestart, onMissed }: { c: RegionCountry; data: RegionMapData; run: Run; level?: LevelProps; onExit: () => void; onRestart: () => void; onMissed?: (l: Region[]) => void }) {
+function RegionGameScreen({ c, data, play, level, onExit, onRestart, onMissed }: { c: RegionCountry; data: RegionMapData; play: Play; level?: LevelProps; onExit: () => void; onRestart: () => void; onMissed?: (l: Region[]) => void }) {
   const atlas = useAtlas();
   const { t, name, lang } = useT();
-  const { game, list, full } = run;
-  const [answers, setAnswers] = useState<Answer[]>([]);
+  const { game } = play, full = play.size === 'all';
+  const byId = (id: string) => { const r = data.regions.find((x) => x.id === id); if (!r) throw new Error(id); return r; };
+  const run = useGameRun<Region, Answer, null>(level ? level.def.id : roundKey(c, game, play.size), {
+    fresh: () => (level ? shuffle(level.def.data.ask, randomRng()).map(byId) : play.only ?? regionRound(data.regions, game, play.size === 'short', randomRng())), pack: (x) => x.id, open: byId,
+    save: (a) => a.ok, restore: (x, ok: boolean) => ({ r: x, ok }), draft: null,
+  });
+  const { round: list, given: answers, setGiven: setAnswers, i, done } = run;
   /** Asked now: `picked` is what you answered, undefined while you still have to. */
-  const [i, setI] = useState(0);
   const [picked, setPicked] = useState<{ r: Region | null } | undefined>();
-  const [saved, setSaved] = useState<{ xp: number; pct: number; record: boolean; level?: GameOutcome } | null>(null);
+  const [saved, setSaved] = useState<{ xp: number; pct: number; total: number; whole: boolean; record: boolean; level?: GameOutcome } | null>(null);
   const [shared, setShared] = useState<string | null>(null);
   const map = useRef<RegionMapHandle>(null);
-  const back = useGoBack();
-  const done = i >= list.length;
   const r = list[i];
   useGameScreen(!done);
   const ok = !!picked && picked.r?.id === r?.id;
@@ -161,7 +176,7 @@ function RegionGameScreen({ c, data, run, level, onExit, onRestart, onMissed }: 
 
   const next = () => {
     setPicked(undefined);
-    setI((n) => n + 1);
+    run.next();
     if (game !== 'name') map.current?.reset();
   };
   const nextRef = useRef(next);
@@ -180,14 +195,19 @@ function RegionGameScreen({ c, data, run, level, onExit, onRestart, onMissed }: 
     const all = [...answers, { r, ok: good }];
     setAnswers(all);
     if (good) sfx.correct(); else { sfx.wrong(); map.current?.show(r); }
-    if (all.length < list.length) return;
+    if (all.length === list.length) finish(all, false);
+  };
+  /** Counts the round. `early`: stopped before the last question; in a level the open questions then count as wrong. */
+  const finish = (all: Answer[], early: boolean) => {
+    run.finish(early);
+    const whole = full && !early, total = level ? list.length : all.length;
     const n = all.filter((a) => a.ok).length;
-    const pct = Math.floor((n / all.length) * 100);
-    const xp = regionXp(n, all.length, game, full);
+    const pct = Math.floor((n / total) * 100);
+    const xp = regionXp(n, all.length, game, whole);
     const st = useProgress.getState();
-    st.addGameResult(xp, { 'regions:rounds': 1, ...(full && n === all.length ? { 'regions:perfect': 1 } : {}) });
-    const record = full && st.setRecord(regionKey(c.id, game), pct);
-    setSaved({ xp, pct, record, level: level && saveGameLevel(level.def, n / all.length) });
+    st.addGameResult(xp, { 'regions:rounds': 1, ...(whole && n === all.length ? { 'regions:perfect': 1 } : {}) });
+    const record = whole && st.setRecord(regionKey(c.id, game), pct);
+    setSaved({ xp, pct, total, whole, record, level: level && saveGameLevel(level.def, n / total) });
     checkAchievements(atlas);
   };
   useEffect(() => { if (done) sfx.finish(); }, [done]);
@@ -206,15 +226,15 @@ function RegionGameScreen({ c, data, run, level, onExit, onRestart, onMissed }: 
   if (done && saved) {
     const missed = answers.filter((a) => !a.ok).map((a) => a.r);
     const stars = regionStars(saved.pct);
-    const share = async () => setShared(await shareText(`🗺️ GeoAtlas · ${country}: ${t(`regions.game.${game}`)}${level ? ` · ${t('levels.level', { n: level.def.n })}` : ''}\n${correct}/${answers.length} · ${saved.pct}%${answers.length <= 50 ? `\n${scoreGrid(answers.map((a) => (a.ok ? 1 : 0)))}` : ''}`));
+    const share = async () => setShared(await shareText(`🗺️ GeoAtlas · ${country}: ${t(`regions.game.${game}`)}${level ? ` · ${t('levels.level', { n: level.def.n })}` : ''}\n${correct}/${saved.total} · ${saved.pct}%${answers.length <= 50 ? `\n${scoreGrid(answers.map((a) => (a.ok ? 1 : 0)))}` : ''}`));
     return (
       <div className="mx-auto max-w-3xl">
-        <Confetti show={!missed.length && (full || !!level)} />
+        <Confetti show={correct === saved.total && (saved.whole || !!level)} />
         <PageHeader eyebrow={t('regions.title')} title={`${country} · ${t(`regions.game.${game}`)}`} icon={<MapPinned className="h-6 w-6" />} />
         <div className="card p-5 sm:p-6" data-testid="region-result">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><div className="stat-value">{correct}/{answers.length}</div><div className="text-sm text-muted">{missed.length ? `${saved.pct}%` : t('result.perfect')}{saved.record && ` · ${t('regions.record')}`}</div></div>
-            <div className="flex flex-col items-end gap-1">{full && <Stars n={stars} size="h-7 w-7" />}<span className="font-display text-xl font-semibold text-accent">+{saved.xp} XP</span></div>
+            <div><div className="stat-value">{correct}/{saved.total}</div><div className="text-sm text-muted">{correct < saved.total ? `${saved.pct}%` : t('result.perfect')}{saved.record && ` · ${t('regions.record')}`}</div></div>
+            <div className="flex flex-col items-end gap-1">{saved.whole && <Stars n={stars} size="h-7 w-7" />}<span className="font-display text-xl font-semibold text-accent">+{saved.xp} XP</span></div>
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
             {!level && <button className="btn-primary" onClick={onRestart} data-testid="play-again"><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}
@@ -236,11 +256,7 @@ function RegionGameScreen({ c, data, run, level, onExit, onRestart, onMissed }: 
   if (done) return null;
   return (
     <div className="mx-auto max-w-4xl" data-testid="region-play">
-      <div className="mb-3 flex items-center gap-3">
-        <button type="button" className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={back} aria-label={t('quiz.stop')} data-testid="region-stop"><X className="h-5 w-5" /></button>
-        <div className="flex-1"><ProgressBar value={answers.length / list.length} label={t('quiz.progress')} /></div>
-        <span className="chip tabular-nums">{Math.min(i + 1, list.length)}/{list.length}</span>
-      </div>
+      <GameBar answered={answers.length} total={list.length} at={Math.min(i + 1, list.length)} resumedAt={run.resumedAt} testId="region-stop" onExit={onExit} onFinish={() => finish(answers, true)} />
       <h1 className="h-display mb-3 text-xl sm:text-2xl" data-testid="region-question">
         {game === 'find' ? t('regions.q.find', { name: r[lang] }) : game === 'name' ? t('regions.q.name') : t('regions.q.capital', { name: r.cap?.[lang] ?? '' })}
       </h1>

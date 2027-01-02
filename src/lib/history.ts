@@ -43,6 +43,9 @@ export function levelQuestion(line: string): HistoryQuestion {
   const state = byId(LOST_STATES, (s) => s.id === id, line);
   return k === 'year' ? { k, state, options: years.split('|').map(Number) } : { k: 'state', state };
 }
+/** A question of a round as a line of text and back, with the answers to choose from in the order on screen. */
+export const packHistory = (q: HistoryQuestion): string => (q.k === 'name' ? `name:${q.name.c}` : q.k === 'city' ? `city:${[q.city, ...q.options].map((c) => c.old.en).join('|')}` : q.k === 'year' ? `year:${q.state.id}:${q.options.join('|')}` : `map:${q.state.id}`);
+export function openHistory(line: string): HistoryQuestion { const q = levelQuestion(line); return q.k === 'city' ? { ...q, options: q.options.slice(1) } : q; }
 /** The questions of a level: always the same ones, in another order each time. */
 export const levelRound = (ask: string[], rng: RNG): HistoryQuestion[] => shuffle(ask.map(levelQuestion), rng).map((q) => (q.k === 'city' ? { ...q, options: shuffle(q.options, rng) } : q));
 /** What a question is about, to leave it out next time. */
