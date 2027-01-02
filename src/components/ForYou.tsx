@@ -7,7 +7,7 @@ import { useProgress } from '@/state/progress';
 import { useToday } from '@/hooks/useToday';
 import { Icon } from '@/components/Icon';
 import { ProgressBar } from '@/components/ui';
-import { IDEAS_PAGE, hideTip, ideas, unfinished, type Rec, type RecKind } from '@/lib/recommend';
+import { hideTip, ideas, unfinished, type Rec, type RecKind } from '@/lib/recommend';
 import type { QuizModeId } from '@/lib/quiz/types';
 
 const TONE: Record<RecKind, string> = {
@@ -50,32 +50,31 @@ function TipCard({ tip, onHide, replace }: { tip: Rec; onHide?: () => void; repl
 }
 
 /**
- * "Voor jou" on the dashboard and, smaller, above the quizzes: first what you left halfway, then ideas that differ
- * from each other. "Andere tips" turns to the next ones.
+ * "Voor jou" on the dashboard and above the quizzes: first what you left halfway, then ideas that differ from each
+ * other. "Andere tips" turns to the next ones.
  */
-export function ForYou({ compact = false }: { compact?: boolean }) {
-  return <TipList tips={useTips()} compact={compact} />;
+export function ForYou({ className }: { className?: string }) {
+  return <TipList tips={useTips()} className={className} />;
 }
 
-export function TipList({ tips, compact = false }: { tips: ReturnType<typeof useTips>; compact?: boolean }) {
+export function TipList({ tips, className }: { tips: ReturnType<typeof useTips>; className?: string }) {
   const { t } = useT();
   const { open, more, hide } = tips;
   const [page, setPage] = useState(0);
   const [all, setAll] = useState(false);
-  const openMax = compact ? 2 : 3;
-  const shownOpen = all ? open : open.slice(0, openMax);
-  // on the quiz page the quizzes themselves should stay in sight: three cards together
-  const size = compact ? Math.max(1, IDEAS_PAGE - Math.min(open.length, openMax)) : IDEAS_PAGE;
+  // two cards together, so the rest of the page stays within reach: the last thing you left halfway and one idea
+  const shownOpen = all ? open : open.slice(0, 1);
+  const size = open.length ? 1 : 2;
   const pages = Math.max(1, Math.ceil(more.length / size));
   const at = (page % pages) * size;
   if (!open.length && !more.length) return null;
   return (
-    <section className={compact ? 'mb-6' : ''} aria-labelledby="for-you-title" data-testid="for-you">
+    <section className={className} aria-labelledby="for-you-title" data-testid="for-you">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 id="for-you-title" className="h-display flex items-center gap-2 text-xl"><Sparkles className="h-5 w-5 text-accent" />{t('tips.title')}</h2>
         {pages > 1 && <button type="button" className="btn-ghost text-sm" onClick={() => setPage((n) => n + 1)} data-testid="tips-more"><RefreshCw className="h-4 w-4" />{t('tips.more')}</button>}
       </div>
-      <div className="grid gap-2.5 sm:gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-2.5 sm:gap-3 md:grid-cols-2">
         {[...shownOpen, ...more.slice(at, at + size)].map((r) => <TipCard key={r.id} tip={r} onHide={() => hide(r)} />)}
       </div>
       {open.length > shownOpen.length && <button type="button" className="btn-ghost mt-2 text-sm" onClick={() => setAll(true)}>{t('tips.showAll', { n: open.length })}</button>}
