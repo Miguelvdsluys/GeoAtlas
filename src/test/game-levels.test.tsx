@@ -33,8 +33,8 @@ describe('levels of the games', () => {
     expect(Object.fromEntries(GAMES.map((g) => [g, hash(g)]))).toMatchInlineSnapshot(`
       {
         "draw": "e116457dea47",
-        "history": "43f2ecead40b",
-        "old-flags": "693689764e22",
+        "history": "70808c1a267e",
+        "old-flags": "54ff66964c23",
         "regions": "49997e748583",
       }
     `);
@@ -49,6 +49,17 @@ describe('levels of the games', () => {
       for (const d of defs) expect(new Set(d.data.ask).size, d.id).toBe(d.data.ask.length);
     }
     expect(TOTAL_GAME_LEVELS).toBe(GAMES.reduce((n, g) => n + gameLevels(g).length, 0));
+  });
+  it('never ask what an earlier level of the same game asked, the master level included', () => {
+    /** Old flags: a flag itself comes up once, however it is asked. */
+    const keys = [
+      ...gameLevels('regions').flatMap((d) => d.data.ask.map((x) => `${d.id} ${d.data.c}:${d.data.game}:${x}`)),
+      ...gameLevels('draw').flatMap((d) => d.data.ask.map((x) => `${d.id} draw:${x}`)),
+      ...gameLevels('history').flatMap((d) => d.data.ask.map((x) => `${d.id} ${x.split('|')[0].split(':').slice(0, 2).join(':')}`)),
+      ...gameLevels('old-flags').flatMap((d) => d.data.ask.map((x) => `${d.id} flag:${x.split(':')[1]}`)),
+    ];
+    const seen = new Map<string, string>();
+    for (const k of keys) { const [id, what] = [k.slice(0, k.indexOf(' ')), k.slice(k.indexOf(' ') + 1)]; expect(seen.get(what), `${id} ${what}`).toBeUndefined(); seen.set(what, id); }
   });
   it('Provincies: every region is on the map, and every capital can be asked', () => {
     for (const d of gameLevels('regions')) {
@@ -70,7 +81,6 @@ describe('levels of the games', () => {
     for (const d of gameLevels('draw')) if (d.data.region !== 'world') expect(d.data.ask.filter((id) => atlas.byId.get(id)!.continent !== d.data.region), d.id).toEqual([]);
   });
   it('Tijdreis: every question exists, with four different answers and the right one among them', () => {
-    const earlier = new Set<string>();
     for (const d of gameLevels('history')) {
       const round = levelRound(d.data.ask, seeded('x'));
       expect(new Set(round.map(subject)).size, d.id).toBe(d.count);
@@ -78,7 +88,6 @@ describe('levels of the games', () => {
         if (q.k === 'year') { expect(new Set(q.options).size).toBe(4); expect(q.options, d.id).toContain(q.state.to); }
         if (q.k === 'city') { expect(new Set(q.options.map((c) => c.now.nl)).size).toBe(4); expect(q.options).toContain(q.city); expect(new Set(q.options.map((c) => c.region)).size, d.id).toBe(1); }
       }
-      if (!d.master) for (const line of d.data.ask) { const key = line.split('|')[0]; expect(earlier.has(key), `${d.id} ${line}`).toBe(false); earlier.add(key); }
     }
     const ask = gameLevels('history')[0].data.ask;
     expect(levelRound(ask, seeded('b')).map(subject).sort()).toEqual(levelRound(ask, seeded('a')).map(subject).sort());

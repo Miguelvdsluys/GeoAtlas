@@ -1,22 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CalendarCheck, Info, ListChecks, Lock, Play, RotateCcw, Star } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarCheck, Info, ListChecks, Lock, Play, RotateCcw, Star, X } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { useBackHandler } from '@/hooks/useBackHandler';
-import { Modal, Seg } from '@/components/ui';
+import { Modal, ProgressBar, Seg } from '@/components/ui';
 import { FriendsLevel } from '@/components/FriendsBoard';
 import { currentGameLevel, gameLevelById, gameLevels, gameStars, outcomeOf, type GameLevel, type GameOutcome, type LevelGame } from '@/lib/gameLevels';
+import { loadGame } from '@/lib/gameResume';
 import { starSteps, unlockedIn } from '@/lib/levels';
 
 export const TIER_STYLE: Record<string, string> = { beginner: 'bg-good', medium: 'bg-accent', advanced: 'bg-warn', expert: 'bg-bad' };
 const Stars = ({ n, size }: { n: number; size: string }) => { const { t } = useT(); return <span className="flex gap-0.5 text-warn" role="img" aria-label={t('levels.stars', { n })}>{[1, 2, 3].map((s) => <Star key={s} className={`${size} ${s <= n ? 'fill-current' : 'opacity-25'}`} />)}</span>; };
 const pcts = (def: GameLevel) => starSteps(def.id).map((s) => Math.round(s * 100));
 
-/** The level being played. `n` counts the attempts, so that playing again starts afresh. */
-export function useLevelRun<G extends LevelGame>() {
+/** The level being played. `n` counts the attempts, so that playing again starts afresh. `go`: a level to continue. */
+export function useLevelRun<G extends LevelGame>(game: G, go: string | null) {
   const [, setParams] = useSearchParams();
-  const [run, setRun] = useState<{ def: GameLevel<G>; n: number } | null>(null);
+  const [run, setRun] = useState<{ def: GameLevel<G>; n: number } | null>(() => { const def = gameLevelById(game, go); return def && loadGame(def.id) ? { def, n: 1 } : null; });
   const stop = () => setRun(null);
   useBackHandler(!!run && stop);
   const play = (def: GameLevel<G>) => { setRun((r) => ({ def, n: (r?.n ?? 0) + 1 })); setParams((p) => { p.delete('level'); return p; }, { replace: true }); };
@@ -29,6 +30,36 @@ export function saveGameLevel(def: GameLevel, score: number): GameOutcome {
   const out = outcomeOf(def, score, st.levels?.[def.id]);
   st.setLevel(def.id, out.pct / 100);
   return out;
+}
+
+/** How far a round got that was left halfway, for the button that opens it. */
+export function Halfway({ id, className = '' }: { id: string; className?: string }) {
+  const { t } = useT();
+  const s = loadGame(id);
+  return s && <span className={`block text-xs font-semibold text-accent ${className}`} data-testid="halfway">{t('gameLevels.halfway', { n: s.given.length + 1, total: s.round.length })}</span>;
+}
+
+/** Above the question: the button to leave, how far you are, and that you continue where you were. */
+export function GameBar({ answered, total, at, resumedAt, testId, onExit, onFinish }: { answered: number; total: number; /** number of the question on screen */ at: number; resumedAt: number | null; testId: string; onExit: () => void; onFinish: () => void }) {
+  const { t } = useT();
+  const [leaving, setLeaving] = useState(false);
+  return (
+    <>
+      <div className="mb-3 flex items-center gap-3">
+        <button type="button" className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={() => (answered && answered < total ? setLeaving(true) : onExit())} aria-label={t('quiz.stop')} data-testid={testId}><X className="h-5 w-5" /></button>
+        <div className="flex-1"><ProgressBar value={answered / total} label={t('quiz.progress')} /></div>
+        <span className="chip tabular-nums">{at}/{total}</span>
+      </div>
+      {resumedAt !== null && <div className="mb-3 rounded-xl bg-accent/10 px-3 py-2 text-center text-sm font-semibold text-accent" role="status" data-testid="game-resumed">{t('quiz.resumed', { n: resumedAt })}</div>}
+      <Modal open={leaving} onClose={() => setLeaving(false)} title={t('quiz.leaveTitle')}>
+        <p className="text-sm text-muted">{t('quiz.leaveText', { n: answered, total })}</p>
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+          <button type="button" className="btn-primary" onClick={onExit} data-testid="leave-later">{t('quiz.leaveLater')}</button>
+          <button type="button" className="btn-secondary" onClick={() => { setLeaving(false); onFinish(); }} data-testid="leave-finish">{t('quiz.leaveFinish')}</button>
+        </div>
+      </Modal>
+    </>
+  );
 }
 
 interface Labels<G extends LevelGame> {
@@ -96,6 +127,7 @@ function Ladder<G extends LevelGame>({ game, onPlay, place, kind, count }: Label
                       <span className="text-xs font-semibold">{place(d)}{d.master && <span className="font-normal text-muted"> · {t('levels.master')}</span>}</span>
                       {kind && <span className="text-[11px] text-muted">{kind(d)}</span>}
                       <span className="text-[11px] text-muted">{count(d)}</span>
+                      {open && <Halfway id={d.id} className="!text-[11px]" />}
                       {res && <span className="text-[11px] font-semibold text-accent">{t('levels.best', { pct: Math.round(res.best * 100) })}</span>}
                     </button>
                   </li>
@@ -116,6 +148,7 @@ function Intro({ def, place, what, onBack, onStart }: { def: GameLevel; place: s
   const { t } = useT();
   const res = useProgress((s) => s.levels?.[def.id]);
   const [need, two, three] = pcts(def);
+  const half = loadGame(def.id);
   return (
     <div className="grid gap-5 sm:grid-cols-2" data-testid="game-level-intro">
       <div>
@@ -129,7 +162,7 @@ function Intro({ def, place, what, onBack, onStart }: { def: GameLevel; place: s
         <p className="mt-3 text-sm font-semibold">{res ? t('draw.best', { pct: Math.round(res.best * 100) }) : <span className="text-muted">{t('levels.notPlayed')}</span>}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="btn-secondary" onClick={onBack}><ArrowLeft className="h-4 w-4" />{t('levels.back')}</button>
-          <button type="button" className="btn-primary" onClick={onStart} data-testid="level-start"><Play className="h-4 w-4" />{t('levels.start')}</button>
+          <button type="button" className="btn-primary" onClick={onStart} data-testid="level-start"><Play className="h-4 w-4" />{half ? t('gameLevels.continue', { n: half.given.length + 1 }) : t('levels.start')}</button>
         </div>
       </div>
       <FriendsLevel id={def.id} />

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ArrowRight, BookOpen, Check, Flag as FlagIcon, Images, Keyboard, RotateCcw, Share2, Shuffle, X, type LucideIcon } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { ALL_OLD, LOST_FLAGS, OLD_FLAGS, type LostFlag, type OldFlag } from '@/data/oldFlags';
@@ -6,12 +6,13 @@ import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useBackHandler } from '@/hooks/useBackHandler';
-import { useGoBack } from '@/hooks/useGoBack';
-import { BackButton, Confetti, CountryInput, Modal, PageHeader, ProgressBar } from '@/components/ui';
-import { GameLevelResult, LevelsOrFree, saveGameLevel, useLevelRun } from '@/components/GameLevels';
+import { useGameRun, useGo } from '@/hooks/useGameRun';
+import { BackButton, Confetti, CountryInput, Modal, PageHeader } from '@/components/ui';
+import { GameBar, GameLevelResult, Halfway, LevelsOrFree, saveGameLevel, useLevelRun } from '@/components/GameLevels';
 import { Flag } from '@/components/map/Silhouette';
 import type { GameLevel, GameOutcome } from '@/lib/gameLevels';
-import { OLD_FLAG_GAMES, flagKey, knownOldFlags, oldFlagLevel, oldFlagRound, oldFlagSrc, oldFlagXp, recentOldFlags, rememberOldFlags, type OldFlagGame, type OldFlagQuestion } from '@/lib/oldFlags';
+import { OLD_FLAG_GAMES, flagKey, knownOldFlags, oldFlagLevel, oldFlagRound, oldFlagSrc, oldFlagXp, openOldFlag, packOldFlag, recentOldFlags, rememberOldFlags, type OldFlagGame, type OldFlagQuestion } from '@/lib/oldFlags';
+import { freeKey, loadGame } from '@/lib/gameResume';
 import { randomRng } from '@/lib/random';
 import { scoreGrid, shareText } from '@/lib/share';
 import { sfx } from '@/lib/sound';
@@ -27,13 +28,14 @@ function OldFlagImg({ id, className = '', alt }: { id: string; className?: strin
 
 export default function OldFlagsPage() {
   const { t } = useT();
-  const [run, setRun] = useState<{ game: OldFlagGame; n: number } | null>(null);
+  const go = useGo();
+  const [run, setRun] = useState<{ game: OldFlagGame; n: number } | null>(() => { const game = OLD_FLAG_GAMES.find((g) => g === go); return game && loadGame(freeKey('old-flags', game)) ? { game, n: 1 } : null; });
   const [album, setAlbum] = useState(false);
   useBackHandler((run || album) && (() => { setRun(null); setAlbum(false); }));
-  const level = useLevelRun<'old-flags'>();
+  const level = useLevelRun('old-flags', go);
   const records = useProgress((s) => s.records);
-  if (level.run) return <Game key={`l${level.run.n}`} game="mix" level={{ def: level.run.def, onPlay: level.play, onLevels: level.stop }} />;
-  if (run) return <Game key={run.n} game={run.game} onRestart={() => setRun({ game: run.game, n: run.n + 1 })} />;
+  if (level.run) return <Game key={`l${level.run.n}`} game="mix" level={{ def: level.run.def, onPlay: level.play, onLevels: level.stop }} onExit={level.stop} />;
+  if (run) return <Game key={run.n} game={run.game} onRestart={() => setRun({ game: run.game, n: run.n + 1 })} onExit={() => setRun(null)} />;
   if (album) return <Album />;
   return (
     <div className="mx-auto max-w-3xl">
@@ -52,6 +54,7 @@ export default function OldFlagsPage() {
               <button key={g} type="button" onClick={() => setRun({ game: g, n: 1 })} data-testid={`old-flags-${g}`} className="card flex items-center gap-3 p-4 text-left transition hover:border-accent/40 hover:shadow-lift sm:flex-col sm:items-start">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent"><I className="h-5 w-5" /></span>
                 <span className="min-w-0"><span className="block font-display text-base font-semibold leading-tight">{t(`oldflags.game.${g}`)}</span><span className="mt-0.5 block text-xs text-muted">{t(`oldflags.game.${g}.text`)}</span>
+                  <Halfway id={freeKey('old-flags', g)} className="mt-1" />
                   {best !== undefined && <span className="mt-1 block text-xs font-semibold text-faint">{t('draw.best', { pct: best })}</span>}</span>
               </button>
             );
@@ -112,16 +115,16 @@ function Album() {
 interface Given { q: OldFlagQuestion; ok: boolean; /** the wrong answer, in words */ said: string; key: string }
 interface LevelProps { def: GameLevel<'old-flags'>; onPlay: (d: GameLevel<'old-flags'>) => void; onLevels: () => void }
 
-function Game({ game, level, onRestart }: { game: OldFlagGame; level?: LevelProps; onRestart?: () => void }) {
+function Game({ game, level, onRestart, onExit }: { game: OldFlagGame; level?: LevelProps; onRestart?: () => void; onExit: () => void }) {
   const atlas = useAtlas();
   const { t, lang, name } = useT();
-  const round = useMemo(() => (level ? oldFlagLevel(level.def.data.ask, randomRng()) : oldFlagRound(atlas, game, randomRng(), recentOldFlags())), [atlas, game, level?.def]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [i, setI] = useState(0);
-  const [given, setGiven] = useState<Given[]>([]);
+  const run = useGameRun<OldFlagQuestion, Given, null>(level ? level.def.id : freeKey('old-flags', game), {
+    fresh: () => (level ? oldFlagLevel(level.def.data.ask, randomRng()) : oldFlagRound(atlas, game, randomRng(), recentOldFlags())), pack: packOldFlag, open: openOldFlag,
+    save: ({ ok, said, key }) => ({ ok, said, key }), restore: (q, a: Omit<Given, 'q'>) => ({ ...a, q }), draft: null,
+  });
+  const { round, given, setGiven, i, done } = run;
   const [out, setOut] = useState<GameOutcome | null>(null);
   const [shared, setShared] = useState<string | null>(null);
-  const back = useGoBack();
-  const done = i >= round.length;
   const q = round[i];
   const answer = given[i];
   useGameScreen(!done, i);
@@ -136,25 +139,32 @@ function Game({ game, level, onRestart }: { game: OldFlagGame; level?: LevelProp
     if (ok) sfx.correct(); else sfx.wrong();
     const st = useProgress.getState();
     if (ok) st.setRecord(flagKey(q.flag.id), 1);
-    if (list.length < round.length) return;
+    if (list.length === round.length) finish(list, false);
+  };
+  /** Counts the round. `early`: stopped before the last question; in a level the open questions then count as wrong. */
+  const finish = (list: Given[], early: boolean) => {
+    run.finish(early);
+    const st = useProgress.getState();
     const right = list.filter((g) => g.ok).length;
-    st.addGameResult(list.reduce((n, g) => n + (g.ok ? oldFlagXp(g.q) : 0), 0), { 'oldflags:rounds': 1, ...(game === 'type' && right === list.length ? { 'oldflags:flawless': 1 } : {}) });
-    if (level) setOut(saveGameLevel(level.def, right / list.length));
-    else { rememberOldFlags(round.map((x) => x.flag.id)); st.setRecord(`oldflags:best:${game}`, Math.round((right / list.length) * 100)); }
+    st.addGameResult(list.reduce((n, g) => n + (g.ok ? oldFlagXp(g.q) : 0), 0), { 'oldflags:rounds': 1, ...(game === 'type' && !early && right === list.length ? { 'oldflags:flawless': 1 } : {}) });
+    if (level) setOut(saveGameLevel(level.def, right / round.length));
+    else { rememberOldFlags(list.map((g) => g.q.flag.id)); if (!early) st.setRecord(`oldflags:best:${game}`, Math.round((right / list.length) * 100)); }
+    if (early) sfx.finish();
     checkAchievements(atlas);
   };
-  const next = () => { if (i + 1 >= round.length) sfx.finish(); setI((n) => n + 1); };
+  const next = () => { if (i + 1 >= round.length) sfx.finish(); run.next(); };
 
   if (done) {
     const right = given.filter((g) => g.ok).length;
-    const pct = Math.round((right / given.length) * 100);
-    const share = async () => setShared(await shareText(`🏳️ GeoAtlas · ${t('oldflags.title')}${level ? ` · ${t('levels.level', { n: level.def.n })}` : ''}\n${right}/${given.length} · ${pct}%\n${scoreGrid(given.map((g) => (g.ok ? 1 : 0)))}`));
+    const total = level ? round.length : given.length;
+    const pct = Math.round((right / total) * 100);
+    const share = async () => setShared(await shareText(`🏳️ GeoAtlas · ${t('oldflags.title')}${level ? ` · ${t('levels.level', { n: level.def.n })}` : ''}\n${right}/${total} · ${pct}%\n${scoreGrid(given.map((g) => (g.ok ? 1 : 0)))}`));
     return (
       <div className="mx-auto max-w-3xl">
-        <Confetti show={right === given.length} />
+        <Confetti show={right === total} />
         <PageHeader eyebrow={t('nav.quizzes')} title={t('oldflags.title')} icon={<FlagIcon className="h-6 w-6" />} />
         <div className="card p-5 sm:p-6" data-testid="old-flags-result">
-          <div className="flex items-end justify-between gap-3"><div><div className="stat-value">{pct}%</div><div className="text-sm text-muted">{t('levels.score', { n: right, total: given.length })}</div></div><div className="font-display text-xl font-semibold text-accent">+{xp} XP</div></div>
+          <div className="flex items-end justify-between gap-3"><div><div className="stat-value">{pct}%</div><div className="text-sm text-muted">{t('levels.score', { n: right, total })}</div></div><div className="font-display text-xl font-semibold text-accent">+{xp} XP</div></div>
           <div className="mt-4 flex flex-wrap gap-2">
             {!level && <button className="btn-primary" onClick={onRestart} data-testid="play-again"><RotateCcw className="h-4 w-4" />{t('quiz.playAgain')}</button>}
             <button className="btn-secondary" onClick={share}><Share2 className="h-4 w-4" />{shared === 'copied' ? t('share.copied') : t('share.button')}</button>
@@ -178,11 +188,7 @@ function Game({ game, level, onRestart }: { game: OldFlagGame; level?: LevelProp
   );
   return (
     <div className="mx-auto max-w-3xl" data-testid="old-flags-play" data-kind={q.k}>
-      <div className="mb-3 flex items-center gap-3">
-        <button type="button" className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={back} aria-label={t('quiz.stop')} data-testid="old-flags-stop"><X className="h-5 w-5" /></button>
-        <div className="flex-1"><ProgressBar value={given.length / round.length} label={t('quiz.progress')} /></div>
-        <span className="chip tabular-nums">{i + 1}/{round.length}</span>
-      </div>
+      <GameBar answered={given.length} total={round.length} at={Math.min(i + 1, round.length)} resumedAt={run.resumedAt} testId="old-flags-stop" onExit={onExit} onFinish={() => finish(given, true)} />
       <h1 className="h-display mb-4 text-xl sm:text-2xl">{q.k === 'old' ? t('oldflags.q.old', { name: country(q.flag.c) }) : t(`oldflags.q.${q.k}`)}</h1>
       {q.k === 'old'
         ? <div className="grid grid-cols-2 gap-3">{q.options.map((x, n) => (

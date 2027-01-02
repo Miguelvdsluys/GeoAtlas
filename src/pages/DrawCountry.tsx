@@ -1,19 +1,20 @@
 import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowRight, Check, PencilLine, RotateCcw, Share2, Star, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowRight, Check, PencilLine, RotateCcw, Share2, Star, Trash2, Undo2 } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress } from '@/state/progress';
 import { useGameScreen } from '@/hooks/useGameScreen';
 import { useBackHandler } from '@/hooks/useBackHandler';
-import { useGoBack } from '@/hooks/useGoBack';
-import { BackButton, Confetti, CountryInput, PageHeader, ProgressBar } from '@/components/ui';
+import { useGameRun, useGo } from '@/hooks/useGameRun';
+import { BackButton, Confetti, CountryInput, PageHeader } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import {
   DRAW_LEVELS, countryOutline, decodeDrawing, drawPool, drawRound, drawScore, drawStars, drawXp, encodeDrawing, normalise, recentDrawn, rememberDrawn, type DrawLevel, type Outline, type Pt,
 } from '@/lib/drawCountry';
-import { GameLevelResult, LevelsOrFree, saveGameLevel, useLevelRun } from '@/components/GameLevels';
+import { GameBar, GameLevelResult, Halfway, LevelsOrFree, saveGameLevel, useLevelRun } from '@/components/GameLevels';
 import type { GameLevel, GameOutcome } from '@/lib/gameLevels';
+import { freeKey, loadGame } from '@/lib/gameResume';
 import { randomRng, shuffle } from '@/lib/random';
 import { APP_URL, shareText } from '@/lib/share';
 import { sfx } from '@/lib/sound';
@@ -85,12 +86,13 @@ export default function DrawCountryPage() {
   const [params] = useSearchParams();
   const code = params.get('d');
   const guess = useMemo(() => decodeDrawing(atlas, code), [atlas, code]);
-  const [run, setRun] = useState<{ level: DrawLevel; seed: string } | null>(null);
+  const go = useGo();
+  const [run, setRun] = useState<{ level: DrawLevel; seed: string } | null>(() => { const level = DRAW_LEVELS.find((l) => l === go); return level && loadGame(freeKey('draw', level)) ? { level, seed: String(Date.now()) } : null; });
   useBackHandler(!!run && (() => setRun(null)));
-  const lvl = useLevelRun<'draw'>();
-  if (lvl.run) return <DrawGame key={`l${lvl.run.n}`} level="easy" seed="" ladder={{ def: lvl.run.def, onPlay: lvl.play, onLevels: lvl.stop }} />;
+  const lvl = useLevelRun('draw', go);
+  if (lvl.run) return <DrawGame key={`l${lvl.run.n}`} level="easy" seed="" ladder={{ def: lvl.run.def, onPlay: lvl.play, onLevels: lvl.stop }} onExit={lvl.stop} />;
   if (code && !run) return <GuessDrawing key={code} guess={guess} />;
-  if (run) return <DrawGame key={run.seed} level={run.level} seed={run.seed} onRestart={() => setRun({ level: run.level, seed: String(Date.now()) })} />;
+  if (run) return <DrawGame key={run.seed} level={run.level} seed={run.seed} onRestart={() => setRun({ level: run.level, seed: String(Date.now()) })} onExit={() => setRun(null)} />;
   return <Start onPlay={lvl.play} onStart={(level) => setRun({ level, seed: String(Date.now()) })} />;
 }
 
@@ -108,6 +110,7 @@ function Start({ onPlay, onStart }: { onPlay: LadderProps['onPlay']; onStart: (l
             <button key={l} type="button" onClick={() => onStart(l)} data-testid={`draw-${l}`} className="card p-4 text-left transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift">
               <span className="block font-display text-lg font-semibold">{t(`draw.level.${l}`)}</span>
               <span className="mt-0.5 block text-sm text-muted">{t(`draw.level.${l}.text`)}</span>
+              <Halfway id={freeKey('draw', l)} className="mt-2" />
               <span className="mt-2 block text-xs font-semibold text-faint">{best !== undefined ? t('draw.best', { pct: best }) : t('draw.pool', { n: drawPool(atlas, l).length })}</span>
             </button>
           );
@@ -121,16 +124,15 @@ function Start({ onPlay, onStart }: { onPlay: LadderProps['onPlay']; onStart: (l
 interface Drawn { id: string; drawing: Outline; score: number }
 
 interface LadderProps { def: GameLevel<'draw'>; onPlay: (d: GameLevel<'draw'>) => void; onLevels: () => void }
-function DrawGame({ level, seed, ladder, onRestart }: { level: DrawLevel; seed: string; /** one of the fixed levels, instead of a drawn round */ ladder?: LadderProps; onRestart?: () => void }) {
+function DrawGame({ level, seed, ladder, onRestart, onExit }: { level: DrawLevel; seed: string; /** one of the fixed levels, instead of a drawn round */ ladder?: LadderProps; onRestart?: () => void; onExit: () => void }) {
   const atlas = useAtlas();
   const { t, name } = useT();
-  const round = useMemo(() => (ladder ? shuffle(ladder.def.data.ask, randomRng()) : drawRound(atlas, seed, level, recentDrawn())), [atlas, seed, level, ladder?.def]); // eslint-disable-line react-hooks/exhaustive-deps
+  const run = useGameRun<string, Drawn, Outline>(ladder ? ladder.def.id : freeKey('draw', level), {
+    fresh: () => (ladder ? shuffle(ladder.def.data.ask, randomRng()) : drawRound(atlas, seed, level, recentDrawn())), pack: (x) => x, open: (x) => { if (!atlas.byId.has(x)) throw new Error(x); return x; },
+    save: ({ drawing, score }) => ({ drawing: drawing.map((r) => r.map(([x, y]) => [Math.round(x), Math.round(y)])), score }), restore: (id, a: Omit<Drawn, 'id'>) => ({ ...a, id }), draft: [],
+  });
+  const { round, given: played, setGiven: setPlayed, i, done, draft: strokes, setDraft: setStrokes } = run;
   const [out, setOut] = useState<GameOutcome | null>(null);
-  const [i, setI] = useState(0);
-  const [strokes, setStrokes] = useState<Outline>([]);
-  const [played, setPlayed] = useState<Drawn[]>([]);
-  const back = useGoBack();
-  const done = i >= round.length;
   const revealed = played.length > i;
   useGameScreen(!done, i);
   const id = round[i];
@@ -146,18 +148,24 @@ function DrawGame({ level, seed, ladder, onRestart }: { level: DrawLevel; seed: 
     const st = useProgress.getState();
     if (score >= 0.85) st.bumpCounter('draw:great');
     st.setRecord('draw:top', Math.round(score * 100));
-    if (list.length === round.length) {
-      const avg = list.reduce((n, p) => n + p.score, 0) / list.length;
-      st.addGameResult(list.reduce((n, p) => n + drawXp(p.score), 0), { 'draw:rounds': 1 });
-      if (ladder) setOut(saveGameLevel(ladder.def, avg));
-      else st.setRecord(`draw:best:${level}`, Math.round(avg * 100));
-    }
+    if (list.length === round.length) finish(list, false);
+    else checkAchievements(atlas);
+  };
+  /** Counts the round. `early`: stopped before the last drawing; in a level the others then count as 0%. */
+  const finish = (list: Drawn[], early: boolean) => {
+    run.finish(early);
+    const st = useProgress.getState();
+    const avg = list.reduce((n, p) => n + p.score, 0) / (ladder ? round.length : list.length);
+    st.addGameResult(list.reduce((n, p) => n + drawXp(p.score), 0), { 'draw:rounds': 1 });
+    if (ladder) setOut(saveGameLevel(ladder.def, avg));
+    else if (!early) st.setRecord(`draw:best:${level}`, Math.round(avg * 100));
+    if (early) sfx.finish();
     checkAchievements(atlas);
   };
-  const next = () => { if (i + 1 >= round.length) sfx.finish(); setI((n) => n + 1); setStrokes([]); };
+  const next = () => { if (i + 1 >= round.length) sfx.finish(); run.next(); };
 
   if (done) {
-    const avg = played.reduce((n, p) => n + p.score, 0) / played.length;
+    const avg = played.reduce((n, p) => n + p.score, 0) / (ladder ? round.length : played.length);
     return (
       <div className="mx-auto max-w-3xl">
         <Confetti show={avg >= 0.85} />
@@ -189,11 +197,7 @@ function DrawGame({ level, seed, ladder, onRestart }: { level: DrawLevel; seed: 
   const last = played[i];
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-3 flex items-center gap-3">
-        <button type="button" className="btn-ghost h-10 w-10 shrink-0 p-0" onClick={back} aria-label={t('quiz.stop')} data-testid="draw-stop"><X className="h-5 w-5" /></button>
-        <div className="flex-1"><ProgressBar value={played.length / round.length} label={t('quiz.progress')} /></div>
-        <span className="chip tabular-nums">{i + 1}/{round.length}</span>
-      </div>
+      <GameBar answered={played.length} total={round.length} at={Math.min(i + 1, round.length)} resumedAt={run.resumedAt} testId="draw-stop" onExit={onExit} onFinish={() => finish(played, true)} />
       <h1 className="h-display flex items-center gap-2.5 text-2xl sm:text-3xl" data-testid="draw-question" data-id={id}><Flag code={country?.cca2} className="h-6 w-9 shrink-0 rounded-sm" />{t('draw.question', { name: name(country) })}</h1>
       <div className="card mt-3 p-3 sm:p-5">
         {revealed && last
