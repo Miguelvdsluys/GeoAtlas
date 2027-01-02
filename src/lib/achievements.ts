@@ -8,7 +8,9 @@ import { leagueState, DIVISIONS } from './league';
 import { eventsDone } from './events';
 import { travelStats } from './travel';
 import { LEVEL_MODES, TOTAL_LEVELS, isMasterLevel, levelsFor } from './levels';
-import { TOTAL_GAME_LEVELS } from './gameLevels';
+import { ALL_OLD } from '@/data/oldFlags';
+import { knownOldFlags } from './oldFlags';
+import { TOTAL_GAME_LEVELS, gameLevels, gameStars } from './gameLevels';
 import { PIN_POINTS, dagprikRuns, sum } from './dagprik';
 import { PHOTO_CORRECT } from './photoPin';
 import { isRealMixup, isSolved } from './mixups';
@@ -282,6 +284,10 @@ const MORE: Achievement[] = [
     { id: 'flag-minute-20', icon: 'Timer', tier: 'platinum', check: (p) => ratio(flagMinuteBest(p), 20) },
     { id: 'flag-type-500', icon: 'Keyboard', tier: 'platinum', check: counter('flagtype:correct', 500) },
     { id: 'flag-type-master', icon: 'Flag', tier: 'mythic', check: (p) => ratio(p.levels?.['flag-type:10']?.stars ?? 0, 3) },
+    { id: 'old-flags-25', icon: 'History', tier: 'silver', check: (p) => ratio(knownOldFlags(p.records), 25) },
+    { id: 'old-flags-flawless', icon: 'History', tier: 'gold', check: counter('oldflags:flawless', 1) },
+    { id: 'old-flags-all', icon: 'History', tier: 'platinum', check: (p) => ratio(knownOldFlags(p.records), ALL_OLD.length) },
+    { id: 'old-flags-levels', icon: 'History', tier: 'mythic', check: (p) => ratio(gameStars(p.levels ?? {}, 'old-flags').stars, gameLevels('old-flags').length * 3) },
     { id: 'flag-minute-30', icon: 'Timer', tier: 'mythic', check: (p) => ratio(flagMinuteBest(p), 30) },
   ]),
   ...group('regions', [

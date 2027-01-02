@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowRight, BookOpen, Check, Hourglass, RotateCcw, Shuffle, Map as MapIcon, Share2, Type, X, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Flag as FlagIcon, Hourglass, RotateCcw, Shuffle, Map as MapIcon, Share2, Type, X, type LucideIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAtlas } from '@/data/atlas';
 import { LOST_STATES, OLD_NAMES, type LostState } from '@/data/history';
 import { useT } from '@/i18n';
@@ -52,6 +53,11 @@ export default function TimeTravelPage() {
         <span className="min-w-0 flex-1"><span className="block font-display text-base font-semibold">{t('history.album')}</span><span className="block text-xs text-muted">{t('history.albumText', { n: statesSolved(records), total: LOST_STATES.length })}</span></span>
         <ArrowRight className="h-5 w-5 shrink-0 text-muted" />
       </button>
+      <Link to="/old-flags" data-testid="history-old-flags" className="card mt-3 flex w-full items-center gap-3 p-4 text-left transition hover:border-accent/40 hover:shadow-lift">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent"><FlagIcon className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1"><span className="block font-display text-base font-semibold">{t('oldflags.title')}</span><span className="block text-xs text-muted">{t('games.oldflags')}</span></span>
+        <ArrowRight className="h-5 w-5 shrink-0 text-muted" />
+      </Link>
     </div>
   );
 }

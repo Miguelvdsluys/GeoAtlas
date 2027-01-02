@@ -139,6 +139,7 @@ const GAMES: { to: string; icon: string; title: string; text: string; played: (p
   { to: '/puzzle', icon: 'Puzzle', title: 'puzzle.title', text: 'games.puzzle', played: (p) => !!p.counters['puzzle:done'] },
   { to: '/lines', icon: 'Route', title: 'lines.title', text: 'games.lines', played: (p) => !!p.counters['lines:done'] },
   { to: '/flag-draw', icon: 'Palette', title: 'flagdraw.title', text: 'games.flag', played: (p) => !!p.counters['flagdraw:rounds'] },
+  { to: '/old-flags', icon: 'Flag', title: 'oldflags.title', text: 'games.oldflags', played: (p) => !!p.counters['oldflags:rounds'] },
   { to: '/regions', icon: 'MapPinned', title: 'regions.title', text: 'regions.card', played: (p) => !!p.counters['regions:rounds'] },
   { to: '/draw-country', icon: 'PencilLine', title: 'draw.title', text: 'games.draw', played: (p) => !!p.counters['draw:rounds'] },
   { to: '/time-travel', icon: 'Hourglass', title: 'history.title', text: 'games.history', played: (p) => !!p.counters['history:rounds'] },
