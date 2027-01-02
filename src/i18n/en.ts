@@ -152,7 +152,7 @@ export const en: Dict = {
 
   'panel.mastery': 'Your mastery', 'panel.quiz': 'Quiz', 'panel.flagOf': 'Flag of {country}', 'panel.capital': 'Capital', 'panel.population': 'Population', 'panel.area': 'Area',
   'panel.highest': 'Highest point', 'panel.general': 'General geography', 'panel.officialName': 'Official name', 'panel.continent': 'Continent', 'panel.region': 'Region', 'panel.density': 'Population density',
-  'panel.timezones': 'Time zones', 'panel.languages': 'Official languages', 'panel.currency': 'Currency', 'panel.neighbors': 'Neighbours', 'panel.noLandBorders': 'No land borders',
+  'panel.timezones': 'Time zones', 'panel.officialFigure': 'official figure', 'panel.languages': 'Official languages', 'panel.currency': 'Currency', 'panel.neighbors': 'Neighbours', 'panel.noLandBorders': 'No land borders',
   'panel.seas': 'Adjacent seas and oceans', 'panel.physical': 'Physical geography', 'panel.landlocked': 'Landlocked', 'panel.climate': 'Climate (Köppen, share of area)',
   'panel.peaks': 'Notable summits', 'panel.ranges': 'Mountain ranges', 'panel.rivers': 'Rivers', 'panel.lakes': 'Lakes', 'panel.landscapes': 'Landscapes and natural regions',
   'panel.islands': 'Islands', 'panel.landmarks': 'Famous landscapes', 'panel.extra': 'More information', 'panel.silhouette': 'Country silhouette', 'panel.flag': 'The flag',

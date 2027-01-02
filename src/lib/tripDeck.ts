@@ -98,22 +98,10 @@ export function lessons(atlas: AtlasData, c: Country, tx: T): Lesson[] {
 export type PracticalId = 'temp' | 'time' | 'money' | 'plug' | 'sos' | 'road' | 'language';
 export interface Practical { id: PracticalId; value: string; text: string }
 
-/**
- * Money where the atlas data is out of date, or belongs to the parent country. Kept here and not in countries.json,
- * because another currency there changes the questions of every trivia level, and with that friends' scores.
- */
-const MONEY: Record<string, { code: string; nl: string; en: string }> = {
-  BES: { code: 'USD', nl: 'Amerikaanse dollar', en: 'US dollar' },
-  BGR: { code: 'EUR', nl: 'euro', en: 'euro' }, // since 1 January 2026
-  CUB: { code: 'CUP', nl: 'Cubaanse peso', en: 'Cuban peso' }, // the convertible peso was withdrawn in 2021
-  // replaced the Netherlands Antillean guilder in 2025
-  CUW: { code: 'XCG', nl: 'Caribische gulden', en: 'Caribbean guilder' }, SXM: { code: 'XCG', nl: 'Caribische gulden', en: 'Caribbean guilder' },
-};
-function money(c: Country, tx: T): string[] {
-  const names = (() => { try { return new Intl.DisplayNames([tx.locale], { type: 'currency' }); } catch { return null; } })();
-  if (MONEY[c.id]) return [MONEY[c.id][tx.lang]];
-  return (c.currencies ?? []).map((x) => { const n = names?.of(x.code); return n && n !== x.code ? n : x.name; });
-}
+/** The Caribbean Netherlands pay with other money than the parent country. */
+const MONEY: Record<string, { code: string; name: string }> = { BES: { code: 'USD', name: 'US dollar' } };
+const moneyOf = (c: Country) => (MONEY[c.id] ? [MONEY[c.id]] : c.currencies ?? []);
+const money = (c: Country, tx: T) => moneyOf(c).map((x) => tx.currency(x.code, x.name));
 /** The place's own clock; parts of a country far away have none in the data. */
 const ZONES: Record<string, string> = { GUF: 'America/Cayenne', GLP: 'America/Guadeloupe', MTQ: 'America/Martinique', REU: 'Indian/Reunion', MYT: 'Indian/Mayotte', BES: 'America/Kralendijk' };
 const zoneOf = (c: Country) => ZONES[c.id] ?? c.capitalTz ?? (c.zones?.length === 1 ? c.zones[0] : null);
@@ -208,7 +196,7 @@ export function prepQuestions(atlas: AtlasData, c: Country, day: string, tx: T, 
     add({ id: l.id, kind: 'place', lesson: l.id, prompt: t(city ? 'prep.q.city' : 'prep.q.place', { country }), answer: l.title, explain: l.text }, city ? CITY_FACTS.filter(elsewhere).map((x) => x[lang]) : spots);
   }
   const cash = money(c, tx);
-  if (cash.length === 1) add({ id: 'money', kind: 'money', prompt: t('prep.q.money', { country }), answer: upper(cash[0]), explain: t('prep.a.money', { country, money: cash[0] }) }, others.filter((x) => x.currencies?.length && !x.currencies.some((y) => y.code === (MONEY[c.id]?.code ?? c.currencies[0]?.code))).map((x) => upper(money(x, tx)[0])));
+  if (cash.length === 1) add({ id: 'money', kind: 'money', prompt: t('prep.q.money', { country }), answer: upper(cash[0]), explain: t('prep.a.money', { country, money: cash[0] }) }, others.filter((x) => x.currencies?.length && !x.currencies.some((y) => y.code === moneyOf(c)[0].code)).map((x) => upper(money(x, tx)[0])));
   const info = travelInfo(c.id);
   // 112 and 911 often work too, so they are never the wrong answer
   if (info.sos) add({ id: 'sos', kind: 'sos', prompt: t('prep.q.sos', { country }), answer: info.sos[0], explain: info.sos.length === 1 ? t('prep.sosOne') : t('prep.sosMore', { police: info.sos[0], ambulance: info.sos[1], fire: info.sos[2] }) }, DIAL.filter((x) => !info.sos!.includes(x)));

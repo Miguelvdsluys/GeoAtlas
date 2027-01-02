@@ -27,6 +27,7 @@ import sharp from 'sharp';
 import { HIGHEST_POINTS } from './curated/highest-points.mjs';
 import { CAPITAL_NL, CAPITAL_ALT, RIVER_NL, RIVER_CANON, RIVER_LENGTHS } from './curated/names-nl.mjs';
 import { LANDMARKS } from './curated/landmarks.mjs';
+import { applyCountryFixes } from './curated/country-fixes.mjs';
 import { CITY_POPULATION, CITY_RENAMES, CITY_NL } from './curated/city-population.mjs';
 
 const require = createRequire(import.meta.url);
@@ -691,6 +692,8 @@ for (const c of countries) {
 }
 
 countries.sort((a, b) => (a.name.en < b.name.en ? -1 : 1));
+// after sorting: the order of the list decides which questions a level draws, also for a country with a new name
+applyCountryFixes(countries);
 const meta = {
   generated: new Date().toISOString().slice(0, 10),
   sources: {

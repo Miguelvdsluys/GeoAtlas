@@ -95,11 +95,7 @@ export function genericCurrency(full: string, lang: 'nl' | 'en'): string {
   if (lang === 'en' && words.length > 1) return words[words.length - 1].toLowerCase();
   return full;
 }
-const currencyName = (tx: T, code: string, fallback: string) => {
-  let full = fallback;
-  try { full = new Intl.DisplayNames([tx.locale], { type: 'currency' }).of(code) || fallback; } catch { /* fallback */ }
-  return genericCurrency(full, tx.lang);
-};
+const currencyName = (tx: T, code: string, fallback: string) => genericCurrency(tx.currency(code, fallback), tx.lang);
 
 /** The clue as a sentence in the current language. */
 export function clueText(tx: T, atlas: AtlasData, stop: CaseStop, clue: CaseClue): string {

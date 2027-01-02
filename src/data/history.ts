@@ -101,7 +101,7 @@ export const OLD_NAMES: OldName[] = [
   old('West-Samoa', 'Western Samoa', 'WSM', 1997, 'Het oostelijke deel van de eilanden hoort bij de Verenigde Staten.', 'The eastern part of the islands belongs to the United States.'),
   old('Kampuchea', 'Kampuchea', 'KHM', 1989, 'Die naam gebruikte ook het wrede bewind van de Rode Khmer.', 'The brutal Khmer Rouge regime used that name too.'),
   old('de Malagassische Republiek', 'the Malagasy Republic', 'MDG', 1975, 'De bewoners en hun taal heten nog steeds Malagassisch.', 'The people and their language are still called Malagasy.'),
-  old('Pleasant Island', 'Pleasant Island', 'NRU', 1888, 'Een Britse kapitein vond het eiland zo vriendelijk dat hij het zo noemde.', 'A British captain found the island so friendly that he gave it this name.'),
+  old('Nauru', 'Nauru', 'NRU', 2026, 'De nieuwe naam is die van de bewoners zelf. In de negentiende eeuw heette het nog Pleasant Island.', 'The new name is the islanders’ own. In the nineteenth century it was known as Pleasant Island.'),
 ];
 
 /** Cities that got another name. `region` keeps the wrong answers nearby. */
