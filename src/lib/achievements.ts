@@ -8,6 +8,7 @@ import { leagueState, DIVISIONS } from './league';
 import { eventsDone } from './events';
 import { travelStats } from './travel';
 import { LEVEL_MODES, TOTAL_LEVELS, isMasterLevel, levelsFor } from './levels';
+import { TOTAL_GAME_LEVELS } from './gameLevels';
 import { PIN_POINTS, dagprikRuns, sum } from './dagprik';
 import { PHOTO_CORRECT } from './photoPin';
 import { isRealMixup, isSolved } from './mixups';
@@ -83,7 +84,7 @@ const bestDagprik = (p: ProgressData) => Math.max(0, ...dagpriks(p).map(sum));
 const pairsSolved = (p: ProgressData) => Object.entries(p.mixups ?? {}).filter(([k, m]) => isRealMixup(k, m) && isSolved(m)).length;
 /** Home in at most this many days. */
 const tripWithin = (days: number) => record(TRIP_BEST, TRIP_DAYS - days);
-export const TOTAL_LEVEL_STARS = TOTAL_LEVELS * 3;
+export const TOTAL_LEVEL_STARS = (TOTAL_LEVELS + TOTAL_GAME_LEVELS) * 3;
 
 const BASE_CAT: Record<string, AchCategory> = {
   'arena-debut': 'social', 'duel-first': 'social', 'coop-10': 'social', 'duel-10': 'social', 'arena-250': 'social', 'duel-100': 'social', 'arena-50': 'social',

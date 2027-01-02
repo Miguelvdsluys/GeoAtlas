@@ -60,7 +60,7 @@ export const isClassicLevel = (id: string) => Number(id.split(':')[1]) <= CLASSI
  * Quizzes added after the levels document of friends (250 entries) was nearly full: all their levels share its one
  * packed entry, also the first ten (see socialLevels).
  */
-const PACKED_MODES = new Set(['flag-type', 'flag-match', 'flag-color', 'flag-map', 'estimate', 'cities', 'photo-pin']);
+const PACKED_MODES = new Set(['flag-type', 'flag-match', 'flag-color', 'flag-map', 'estimate', 'cities', 'photo-pin', 'regions', 'draw', 'history', 'old-flags']);
 export const isPackedLevel = (id: string) => !isClassicLevel(id) || PACKED_MODES.has(id.split(':')[0]);
 
 const TIERS: Tier[] = ['beginner', 'medium', 'advanced', 'expert'];
@@ -279,24 +279,29 @@ export function levelById(id: string | undefined): LevelDef | null {
   return levelsFor(mode).find((d) => d.id === id) ?? null;
 }
 
-export function starsFor(score: number): number {
-  return score >= 0.95 ? 3 : score >= 0.8 ? 2 : score >= PASS ? 1 : 0;
-}
+/**
+ * The score for one, two and three stars. A drawing from memory never comes near 95%, so the levels of Teken het land
+ * have their own steps (the same as the stars for one drawing).
+ */
+export const starSteps = (id?: string): [number, number, number] => (id?.startsWith('draw:') ? [0.4, 0.65, 0.85] : [PASS, 0.8, 0.95]);
+export const starsFor = (score: number, id?: string): number => starSteps(id).filter((s) => score >= s).length;
 
 /**
  * Level 1 is always open; every next level opens once the previous one has at least one star. A level you played
  * before, or that lies before one you passed, is open too: levels added in between never lock what you already had.
  */
-export function levelUnlocked(levels: Record<string, LevelResult>, def: LevelDef): boolean {
-  return def.n === 1 || !!levels[def.id] || levelsFor(def.mode).slice(def.n - 2).some((d) => (levels[d.id]?.stars ?? 0) > 0);
-}
+export const levelUnlocked = (levels: Record<string, LevelResult>, def: LevelDef): boolean => unlockedIn(levelsFor(def.mode), levels, def);
+interface Rung { id: string; n: number; tier: Tier }
+/** The same for any ladder (also those of the games in lib/gameLevels). */
+export const unlockedIn = (defs: Rung[], levels: Record<string, LevelResult>, def: Rung): boolean =>
+  def.n === 1 || !!levels[def.id] || defs.slice(def.n - 2).some((d) => (levels[d.id]?.stars ?? 0) > 0);
 
 /**
  * Where you are in a ladder: the first level without a star in the highest difficulty you passed a level of, or else
  * after it (or anywhere, once you are at the end). Undefined when every level has a star.
  */
-export function currentLevel(levels: Record<string, LevelResult>, mode: LevelMode): LevelDef | undefined {
-  const defs = levelsFor(mode);
+export const currentLevel = (levels: Record<string, LevelResult>, mode: LevelMode): LevelDef | undefined => currentIn(levelsFor(mode), levels);
+export function currentIn<D extends Rung>(defs: D[], levels: Record<string, LevelResult>): D | undefined {
   const reached = [...defs].reverse().find((d) => levels[d.id]?.stars)?.tier ?? defs[0].tier;
   const from = defs.findIndex((d) => d.tier === reached);
   return defs.find((d, i) => i >= from && !levels[d.id]?.stars) ?? defs.find((d) => !levels[d.id]?.stars);
@@ -319,8 +324,10 @@ export function levelConfig(def: LevelDef): QuizConfig {
 }
 
 export function modeStars(levels: Record<string, LevelResult>, mode: LevelMode): { stars: number; max: number; done: number; total: number } {
+  return ladderStars(levelsFor(mode), levels);
+}
+export function ladderStars(defs: Rung[], levels: Record<string, LevelResult>): { stars: number; max: number; done: number; total: number } {
   let stars = 0, done = 0;
-  const defs = levelsFor(mode);
   for (const d of defs) {
     const s = levels[d.id]?.stars ?? 0;
     stars += s;
@@ -330,9 +337,9 @@ export function modeStars(levels: Record<string, LevelResult>, mode: LevelMode):
 }
 
 /** Best result of a level after a new attempt. */
-export function nextLevelResult(cur: LevelResult | undefined, score: number, ts = Date.now(), ms?: number, trail?: string): LevelResult {
+export function nextLevelResult(cur: LevelResult | undefined, score: number, ts = Date.now(), ms?: number, trail?: string, id?: string): LevelResult {
   const best = Math.max(cur?.best ?? 0, score);
-  const r: LevelResult = { best, stars: Math.max(cur?.stars ?? 0, starsFor(score)), plays: (cur?.plays ?? 0) + 1, ts };
+  const r: LevelResult = { best, stars: Math.max(cur?.stars ?? 0, starsFor(score, id)), plays: (cur?.plays ?? 0) + 1, ts };
   const fastest = minMs(cur?.ms, ms && score >= PASS ? ms : undefined);
   if (fastest) r.ms = fastest;
   const bestMs = score > (cur?.best ?? -1) ? ms : score === cur?.best ? minMs(cur.bestMs, ms) : cur?.bestMs;

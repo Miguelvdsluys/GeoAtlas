@@ -216,7 +216,7 @@ export const useProgress = create<ProgressData & ProgressActions>()(
       removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id), goalsRemoved: [...(s.goalsRemoved ?? []), id].slice(-100), updatedAt: Date.now() })),
       completeGoal: (id, day) => set((s) => ({ goals: s.goals.map((g) => (g.id === id ? { ...g, completedDay: day } : g)), updatedAt: Date.now() })),
       setLevel: (id, score, ms, trail) => {
-        const result = nextLevelResult(get().levels?.[id], score, Date.now(), ms, trail);
+        const result = nextLevelResult(get().levels?.[id], score, Date.now(), ms, trail, id);
         set((s) => ({ levels: { ...(s.levels ?? {}), [id]: result }, updatedAt: Date.now() }));
         return result;
       },

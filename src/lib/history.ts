@@ -34,6 +34,17 @@ export function historyRound(game: HistoryGame, rng: RNG, avoid: string[] = []):
     ...names.map((name) => ({ k: 'name' as const, name })), ...cities.map((c) => cityQuestion(c, rng)),
   ], rng);
 }
+const byId = <T>(list: T[], is: (x: T) => boolean, line: string): T => { const x = list.find(is); if (!x) throw new Error(`level: ${line}`); return x; };
+/** A question as it is written in a level (data/gameLevels.ts). */
+export function levelQuestion(line: string): HistoryQuestion {
+  const [k, id, years] = line.split(':');
+  if (k === 'name') return { k, name: byId(OLD_NAMES, (n) => n.c === id, line) };
+  if (k === 'city') { const options = id.split('|').map((x) => byId(OLD_CITIES, (c) => c.old.en === x, line)); return { k, city: options[0], options }; }
+  const state = byId(LOST_STATES, (s) => s.id === id, line);
+  return k === 'year' ? { k, state, options: years.split('|').map(Number) } : { k: 'state', state };
+}
+/** The questions of a level: always the same ones, in another order each time. */
+export const levelRound = (ask: string[], rng: RNG): HistoryQuestion[] => shuffle(ask.map(levelQuestion), rng).map((q) => (q.k === 'city' ? { ...q, options: shuffle(q.options, rng) } : q));
 /** What a question is about, to leave it out next time. */
 export const subject = (q: HistoryQuestion) => (q.k === 'name' ? q.name.c : q.k === 'city' ? q.city.old.en : q.state.id);
 
