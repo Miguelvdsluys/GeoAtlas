@@ -132,7 +132,12 @@ jobs:
           assets="GeoAtlas.apk bundle.zip"
           [ -f GeoAtlas-play.aab ] && assets="$assets GeoAtlas-play.aab"
           if gh release view android-app >/dev/null 2>&1; then
-            gh release upload android-app $assets --clobber
+            # --clobber deletes the old files first: when GitHub fails halfway, the release is left without them, so try again
+            for i in 1 2 3 4 5; do
+              gh release upload android-app $assets --clobber && break
+              [ "$i" = 5 ] && exit 1
+              sleep $((i * 10))
+            done
             gh release edit android-app --title "GeoAtlas Android $APP_VERSION_NAME" --notes-file notes.md --latest
           else
             gh release create android-app $assets --target "$GITHUB_SHA" --latest \

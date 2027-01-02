@@ -50,22 +50,7 @@ jobs:
       - name: Mirror Android update files
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p dist/update
-          if ! gh release download android-app --repo "$GITHUB_REPOSITORY" -p bundle.zip -D dist/update; then
-            echo "::warning::No android-app release found; deploying without update files."
-            rm -rf dist/update
-            exit 0
-          fi
-          base=https://geoatlas-game.web.app/update
-          gh release view android-app --repo "$GITHUB_REPOSITORY" --json name,body \
-            | jq --arg base "$base" --arg repo "$GITHUB_REPOSITORY" '{name, body, assets: [{name: "bundle.zip", browser_download_url: "\($base)/bundle.zip"}, {name: "GeoAtlas.apk", browser_download_url: "https://github.com/\($repo)/releases/latest/download/GeoAtlas.apk"}]}' \
-            > dist/update/latest.json
-          cat dist/update/latest.json
-          # Never publish files that do not match the checksums in the feed.
-          body=$(jq -r .body dist/update/latest.json)
-          want_bundle=$(sed -n 's/^bundleChecksum: *//p' <<<"$body")
-          [ -z "$want_bundle" ] || [ "$(sha256sum dist/update/bundle.zip | cut -d' ' -f1)" = "$want_bundle" ]
+        run: bash scripts/mirror-update.sh dist/update
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
