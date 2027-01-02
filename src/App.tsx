@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Route, Routes, Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import { AtlasProvider } from '@/data/atlas';
+import { AtlasProvider, useAtlas } from '@/data/atlas';
 import { Shell } from '@/components/layout/Shell';
 import { AchievementWatcher } from '@/components/AchievementWatcher';
 import { Spinner, Toaster } from '@/components/ui';
@@ -13,7 +13,9 @@ import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { initNative, setStatusBar } from '@/lib/native';
 import { runBackHandlers } from '@/hooks/useBackHandler';
 import { usePreviousPage } from '@/hooks/useGoBack';
-import { onReminderTap, syncDailyReminders } from '@/lib/reminders';
+import { onReminderTap, syncDailyReminders, type ReminderTrip } from '@/lib/reminders';
+import { activeTrips } from '@/lib/trips';
+import { travelPlaceById } from '@/lib/overseas';
 import { useProgress } from '@/state/progress';
 import { dayKey } from '@/lib/random';
 
@@ -34,6 +36,7 @@ const Puzzle = lazy(() => import('@/pages/Puzzle'));
 const Party = lazy(() => import('@/pages/Party'));
 const Detective = lazy(() => import('@/pages/Detective'));
 const Travels = lazy(() => import('@/pages/Travels'));
+const TripPrep = lazy(() => import('@/pages/TripPrep'));
 const Dagprik = lazy(() => import('@/pages/Dagprik'));
 const Hop = lazy(() => import('@/pages/Hop'));
 const FlagDraw = lazy(() => import('@/pages/FlagDraw'));
@@ -90,6 +93,12 @@ function NativeBridge() {
     });
     void onReminderTap((route) => navRef.current(route));
   }, []);
+  return null;
+}
+
+/** Keeps the daily reminders up to date. Inside the atlas, because a reminder can name the country you are going to. */
+function ReminderSync() {
+  const atlas = useAtlas();
   // Daily-challenge reminder: re-plan on start, when the challenge is done, on settings changes and on resume.
   const reminder = useSettings((s) => s.dailyReminder);
   const lang = useSettings((s) => s.lang);
@@ -100,9 +109,12 @@ function NativeBridge() {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
+  const trips = useProgress((s) => s.trips);
+  // only the plans matter: reading a lesson must not plan everything again
+  const going = JSON.stringify(activeTrips(trips).map(([id, p]) => ({ id, day: p.day, name: travelPlaceById(atlas).get(id)?.name[lang] ?? '' })).filter((x) => x.name));
   useEffect(() => {
-    void syncDailyReminders({ enabled: reminder, doneToday, lang, ask: true });
-  }, [reminder, doneToday, lang, day]);
+    void syncDailyReminders({ enabled: reminder, doneToday, lang, ask: true, trips: JSON.parse(going) as ReminderTrip[] });
+  }, [reminder, doneToday, lang, day, going]);
   return null;
 }
 
@@ -158,6 +170,7 @@ export default function App() {
     <BrowserRouter>
       <NativeBridge />
       <AtlasProvider fallback={<Splash />} error={(e, retry) => <LoadError error={e} retry={retry} />}>
+        <ReminderSync />
         <AchievementWatcher />
         <Shell>
           <Suspense fallback={<div className="grid min-h-[50vh] place-items-center"><Spinner /></div>}>
@@ -180,6 +193,7 @@ export default function App() {
               <Route path="/party" element={<Party />} />
               <Route path="/detective" element={<Detective />} />
               <Route path="/travels" element={<Travels />} />
+              <Route path="/travels/prep" element={<TripPrep />} />
               <Route path="/dagprik" element={<Dagprik />} />
               <Route path="/hop" element={<Hop />} />
               <Route path="/flag-draw" element={<FlagDraw />} />

@@ -11,6 +11,7 @@ import { LeagueCard } from '@/components/League';
 import { EventBanner } from '@/components/EventBanner';
 import { TournamentCard } from '@/components/Tournament';
 import { ConquestCard } from '@/components/conquest/ConquestCard';
+import { NextTripCard } from '@/components/travel/TripCards';
 import { WrappedBanner } from '@/pages/Wrapped';
 import { useSettings } from '@/state/settings';
 import { computeStats, lastDays, countryOfDay, factOfDay } from '@/lib/stats';
@@ -75,6 +76,8 @@ export default function Dashboard() {
           </div>
         </section>
       )}
+
+      <NextTripCard />
 
       {/* hero */}
       <section className="card relative overflow-hidden bg-navy text-white">

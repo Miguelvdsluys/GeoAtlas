@@ -15,6 +15,7 @@ import { CitySearch } from '@/components/travel/CitySearch';
 import { TravelDetails, type TravelDetail } from '@/components/travel/TravelDetails';
 import { FriendsTravels } from '@/components/travel/FriendsTravels';
 import { TravelFactsCard } from '@/components/travel/TravelFactsCard';
+import { TripsSection } from '@/components/travel/TripCards';
 import { AntipodeTravelCard } from '@/pages/Antipode';
 import { Globe, type GlobeHandle } from '@/components/map/Globe';
 import { travelFacts } from '@/lib/travelFacts';
@@ -144,6 +145,7 @@ export default function Travels() {
       <PageHeader eyebrow={t('nav.progress')} title={t('travel.title')} subtitle={t('travel.subtitle')} icon={<Plane className="h-6 w-6" />}
         actions={<button className="btn-secondary" onClick={() => setImporting(true)} data-testid="timeline-import"><FileUp className="h-4 w-4" />{t('tl.button')}</button>} />
       <TimelineImport open={importing} onClose={() => setImporting(false)} />
+      <TripsSection />
       <TravelDetails kind={detail} onClose={() => setDetail(null)} onShow={(id) => show({ id })} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard onClick={() => setDetail('been')} testId="travel-tile-been" icon={<Plane className="h-5 w-5" />} label={t('travel.countries')} value={stats.been} sub={stats.places ? t('travel.ofWorldPlaces', { pct: Math.round(stats.share * 100), n: stats.places }) : t('travel.ofWorld', { pct: Math.round(stats.share * 100) })} />
