@@ -16,6 +16,9 @@ export interface DrawLevelData extends Base { region: RegionId; ask: string[] }
 /** `map:<state>`, `year:<state>:<the four years>`, `name:<country>` or `city:<old name in English>|<three others>`. */
 export interface HistoryLevelData extends Base { ask: string[] }
 
+/** `now:<flag>:<three other countries>` (without them you type the answer), `old:<flag>:<three other flags>` or `lost:<flag>:<three others>`. */
+export interface OldFlagLevelData extends Base { kind: 'known' | 'mixed' | 'typing'; ask: string[] }
+
 const r = (id: number, tier: Tier, c: string, game: RegionLevelData['game'], ask: string): RegionLevelData => ({ id, tier, c, game, ask: ask.split(', ').map((x) => (['USA', 'POL', 'SWE', 'JPN', 'MEX', 'CAN', 'BRA', 'ARG', 'AUS', 'ZAF'].includes(c) ? `${c === 'ARG' ? 'AR' : { USA: 'US', POL: 'PL', SWE: 'SE', JPN: 'JP', MEX: 'MX', CAN: 'CA', BRA: 'BR', AUS: 'AU', ZAF: 'ZA' }[c]}-${x}` : x)) });
 const NLD = 'Friesland, Drenthe, Overijssel, Flevoland, Gelderland, Noord-Holland, Zuid-Holland, Zeeland, Noord-Brabant, Limburg';
 const BEL = 'West-Vlaanderen, Oost-Vlaanderen, Limburg, Vlaams-Brabant, Waals-Brabant, Henegouwen, Luxemburg';
@@ -109,4 +112,20 @@ export const HISTORY_LEVELS: HistoryLevelData[] = [
   h(11, 'expert', 'map:central-america; map:german-east-africa; year:uar:1943|1952|1961|1970; name:LSO; name:BOL; name:DJI; city:Lourenço Marques|Salisbury|Bathurst|Fort-Lamy; city:Fort-Lamy|Léopoldville|Santa Isabel|Bathurst'),
   h(12, 'expert', 'map:french-west-africa; year:gran-colombia:1811|1831|1851|1871; year:ethiopia-eritrea:1975|1984|1993|2002; name:BWA; name:MWI; name:MLI; city:Santa Isabel|Bathurst|Léopoldville|Lourenço Marques; city:Bathurst|Fort-Lamy|Salisbury|Santa Isabel'),
   h(10, 'expert', 'map:french-equatorial-africa; map:austria-hungary; map:french-west-africa; year:poland-lithuania:1755|1775|1795|1815; year:central-america:1801|1821|1841|1861; year:senegambia:1971|1980|1989|1998; name:VUT; name:KIR; name:TUV; name:CAF; city:Fort-Lamy|Bathurst|Salisbury|Lourenço Marques; city:Frunze|Madras|Dacca|Rangoon'),
+];
+
+const o = (id: number, tier: Tier, kind: OldFlagLevelData['kind'], ask: string): OldFlagLevelData => ({ id, tier, kind, ask: ask.split('; ') });
+export const OLD_FLAG_LEVELS: OldFlagLevelData[] = [
+  o(1, 'beginner', 'known', 'now:CAN-1957:HTI|USA|VCT; now:USA-1912:VCT|CAN|GTM; now:ITA-1861:HUN|SWE|NOR; now:RUS-1954:PRT|ITA|HUN; now:BRA-1870:ECU|SUR|VEN; now:ESP-1931:HUN|BLR|DEU; old:ZAF-1928:BDI-1962|RWA-1961|EGY-1922; old:SUR-1959:BRA-1870|VEN-1954|ECU-1845; old:SYR-1980:THA-1855|GEO-1990|IRN-1964; lost:ussr:austria-hungary|great-britain|west-indies'),
+  o(2, 'beginner', 'known', 'now:ZAF-1928:MRT|COG|ETH; now:SYR-1980:IRN|IRQ|HKG; now:DEU-1867:RUS|ESP|ITA; now:NOR-1844:ROU|DEU|PRT; now:CHN-1889:BHR|MNG|LAO; now:VEN-1954:BRA|SUR|ECU; old:CAN-1957:USA-1777|GTM-1858|HTI-1964; old:BRA-1870:VEN-1954|SUR-1959|ECU-1845; old:THA-1855:IRQ-1991|BHR-1972|MMR-1974; lost:ddr:yugoslavia|west-indies|south-yemen'),
+  o(3, 'beginner', 'known', 'now:SUR-1959:BRA|VEN|ECU; now:SWE-1844:HUN|BIH|GRC; now:GRC-1822:ESP|SWE|NOR; now:THA-1855:CHN|IRQ|OMN; now:USA-1777:CAN|HTI|GTM; now:HKG-1959:IRN|LAO|MNG; old:ITA-1861:BLR-1991|BIH-1992|DEU-1867; old:CHN-1889:LAO-1952|OMN-1970|IRN-1964; old:LBY-1977:COD-1966|GAB-1959|GHA-1964; lost:yugoslavia:ussr|antilles|west-indies'),
+  o(4, 'medium', 'mixed', 'now:LBY-1977:MWI|SYC|COD; now:IRN-1964:THA|KGZ|HKG; now:PRT-1830:ROU|NOR|MKD; now:HUN-1949:GRC|PRT|SWE; now:GEO-1990:KGZ|MMR|MNG; now:MRT-1959:ERI|BDI|BEN; old:ESP-1931:ROU-1965|BIH-1992|PRT-1830; old:DEU-1867:ITA-1861|ALB-1946|BIH-1992; old:ALB-1946:NOR-1844|RUS-1954|ESP-1931; lost:great-britain:yugoslavia|austria-hungary|serbia-montenegro'),
+  o(5, 'medium', 'mixed', 'now:ETH-1897:EGY|ZAF|ERI; now:ROU-1965:ESP|MKD|NOR; now:ALB-1946:RUS|BIH|ITA; now:IRQ-1991:IRN|MMR|BHR; now:MNG-1945:GEO|IRQ|HKG; now:KGZ-1992:MMR|LAO|IRN; old:GEO-1990:IRQ-1959|KGZ-1992|OMN-1970; old:EGY-1922:BDI-1962|ETH-1897|COG-1970; old:MKD-1992:SWE-1844|PRT-1830|GRC-1822; lost:antilles:south-yemen|ussr|serbia-montenegro'),
+  o(6, 'medium', 'mixed', 'now:EGY-1922:COD|COG|ZAF; now:BIH-1992:DEU|PRT|ITA; now:MKD-1992:SWE|ESP|BIH; now:BLR-1991:MKD|RUS|BIH; now:RWA-1961:BDI|LBY|GHA; now:COD-1971:COG|GHA|BFA; old:IRN-1964:CHN-1889|GEO-1990|HKG-1959; old:ETH-1897:RWA-1961|CMR-1961|MLI-1959; old:MMR-1974:MNG-1945|OMN-1970|CHN-1912; lost:austria-hungary:ddr|ussr|yugoslavia'),
+  o(7, 'advanced', 'typing', 'now:CAN-1957; now:ITA-1861; now:IRN-1964; now:PRT-1830; now:CHN-1889; now:LBY-1977; now:VEN-1954; old:HUN-1949:ITA-1861|PRT-1830|BLR-1991; old:HTI-1964:GTM-1858|USA-1912|CAN-1957; lost:serbia-montenegro:ussr|south-yemen|austria-hungary'),
+  o(8, 'advanced', 'typing', 'now:MMR-1974; now:HTI-1964; now:MRT-1959; now:LAO-1952; now:BDI-1962; now:CMR-1961; now:BHR-1972; old:RWA-1961:LBY-1977|ETH-1897|EGY-1922; old:BIH-1992:ROU-1965|SWE-1844|PRT-1830; lost:south-yemen:antilles|ussr|ddr'),
+  o(9, 'advanced', 'typing', 'now:BFA-1959; now:GHA-1964; now:COD-1971; now:COD-1966; now:OMN-1970; now:SDN-1956; now:ERI-1952; old:GTM-1858:VCT-1979|USA-1912|CAN-1957; old:LAO-1952:IRQ-1959|MNG-1945|KGZ-1992; lost:yugoslavia:great-britain|south-yemen|ussr'),
+  o(11, 'expert', 'typing', 'now:CHN-1912; now:GAB-1959; now:IRQ-1959; now:VCT-1979; now:MWI-2010; now:GEO-1990; now:HKG-1959; old:ECU-1845:SUR-1959|BRA-1870|VEN-1954; old:BEN-1975:GAB-1959|GHA-1964|ETH-1897; lost:west-indies:austria-hungary|antilles|serbia-montenegro'),
+  o(12, 'expert', 'typing', 'now:BEN-1975; now:COG-1970; now:SYC-1977; now:MLI-1959; now:ECU-1845; now:GTM-1858; now:MNG-1945; old:GAB-1959:SDN-1956|BEN-1975|ERI-1952; old:CMR-1961:ERI-1952|SYC-1977|SDN-1956; lost:antilles:yugoslavia|west-indies|ussr'),
+  o(10, 'expert', 'typing', 'now:MLI-1959; now:GAB-1959; now:BDI-1962; now:ECU-1845; now:IRQ-1959; now:SYC-1977; now:MWI-2010; now:VCT-1979; now:BFA-1959; now:COG-1970; now:ROU-1965; old:SDN-1956:MWI-2010|GAB-1959|BEN-1975; old:ERI-1952:COG-1970|RWA-1961|ZAF-1928; old:CHN-1912:BHR-1972|THA-1855|GEO-1990; lost:austria-hungary:serbia-montenegro|ddr|west-indies'),
 ];

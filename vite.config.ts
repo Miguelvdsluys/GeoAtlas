@@ -39,6 +39,7 @@ export default defineConfig(({ mode }) => ({
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
           { urlPattern: /\/photos\/.*\.jpg$/, handler: 'CacheFirst', options: { cacheName: 'photos', expiration: { maxEntries: 900, maxAgeSeconds: 60 * 60 * 24 * 60 } } },
+          { urlPattern: /\/old-flags\/.*\.webp$/, handler: 'CacheFirst', options: { cacheName: 'old-flags', expiration: { maxEntries: 150 } } },
           { urlPattern: /\/data\/.*\.json$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'geo-data' } },
           { urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//, handler: 'CacheFirst', options: { cacheName: 'fonts', expiration: { maxEntries: 20 } } },
           { urlPattern: /^https:\/\/(en|nl)\.wikipedia\.org\/api\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'wiki-api', expiration: { maxEntries: 300 } } },

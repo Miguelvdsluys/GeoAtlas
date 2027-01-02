@@ -49,6 +49,7 @@ const Conquest = lazy(() => import('@/pages/Conquest'));
 const Mixups = lazy(() => import('@/pages/Mixups'));
 const Regions = lazy(() => import('@/pages/Regions'));
 const DrawCountry = lazy(() => import('@/pages/DrawCountry'));
+const OldFlags = lazy(() => import('@/pages/OldFlags'));
 const TimeTravel = lazy(() => import('@/pages/TimeTravel'));
 const Wrapped = lazy(() => import('@/pages/Wrapped'));
 
@@ -206,6 +207,7 @@ export default function App() {
               <Route path="/mixups" element={<Mixups />} />
               <Route path="/regions" element={<Regions />} />
               <Route path="/draw-country" element={<DrawCountry />} />
+              <Route path="/old-flags" element={<OldFlags />} />
               <Route path="/time-travel" element={<TimeTravel />} />
               <Route path="/wrapped" element={<Wrapped />} />
               <Route path="*" element={<NotFound />} />

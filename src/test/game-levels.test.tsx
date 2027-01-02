@@ -11,6 +11,8 @@ import { socialLevels, unpackLevels } from '@/lib/social';
 import { MIN_ASK, askCapital, regionCountry, type RegionMapData } from '@/lib/regions';
 import { DRAW_LEVELS, drawPool } from '@/lib/drawCountry';
 import { levelRound, subject } from '@/lib/history';
+import { ALL_OLD, LOOKALIKES } from '@/data/oldFlags';
+import { OLD_FLAG_GAMES, oldFlagLevel, oldFlagRound, type OldFlagQuestion } from '@/lib/oldFlags';
 import { seeded } from '@/lib/random';
 import { ideas } from '@/lib/recommend';
 import { nl } from '@/i18n/nl';
@@ -18,6 +20,7 @@ import { emptyProgress, useProgress } from '@/state/progress';
 import TimeTravel from '@/pages/TimeTravel';
 
 vi.mock('@/state/auth', () => ({ useAuth: (select: (s: unknown) => unknown) => select({ user: null }) }));
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 const atlas = loadTestAtlas();
 const GAMES = LEVEL_GAMES.map((g) => g.game);
 const map = (id: string) => JSON.parse(fs.readFileSync(`public/data/regions/${id}.json`, 'utf8')) as RegionMapData;
@@ -31,6 +34,7 @@ describe('levels of the games', () => {
       {
         "draw": "e116457dea47",
         "history": "43f2ecead40b",
+        "old-flags": "693689764e22",
         "regions": "49997e748583",
       }
     `);
@@ -78,6 +82,30 @@ describe('levels of the games', () => {
     }
     const ask = gameLevels('history')[0].data.ask;
     expect(levelRound(ask, seeded('b')).map(subject).sort()).toEqual(levelRound(ask, seeded('a')).map(subject).sort());
+  });
+  it('Oude vlaggen: every flag has its picture, and every question one right answer among four', () => {
+    for (const x of ALL_OLD) { expect(fs.existsSync(`public/old-flags/${x.id}.webp`), x.id).toBe(true); expect(x.to).toBeGreaterThan(x.from); expect(atlas.byId.has(x.c), x.id).toBe(true); }
+    expect(new Set(ALL_OLD.map((x) => x.id)).size).toBe(ALL_OLD.length);
+    expect(fs.readdirSync('public/old-flags')).toHaveLength(ALL_OLD.length);
+    const check = (q: OldFlagQuestion, at: string) => {
+      const alike = (id: string) => id !== q.flag.id && LOOKALIKES.some((l) => l.includes(id) && l.includes(q.flag.id));
+      if (q.k === 'now' && !q.options) return;
+      expect(new Set<unknown>(q.options).size, at).toBe(4);
+      if (q.k === 'now') expect(q.options, at).toContain(q.flag.c);
+      else { expect(q.options as unknown[], at).toContain(q.flag); expect(q.options.some((x) => alike(x.id)), at).toBe(false); }
+      if (q.k === 'old') expect(new Set(q.options.map((x) => x.c)).size, at).toBe(4);
+    };
+    for (const d of gameLevels('old-flags')) {
+      const round = oldFlagLevel(d.data.ask, seeded('x'));
+      expect(new Set(round.map((q) => q.flag.id)).size, d.id).toBe(d.count);
+      round.forEach((q) => check(q, d.id));
+    }
+    for (const g of OLD_FLAG_GAMES) for (let i = 0; i < 40; i++) {
+      const round = oldFlagRound(atlas, g, seeded(`${g}${i}`));
+      expect(round).toHaveLength(10);
+      expect(new Set(round.map((q) => q.flag.id)).size).toBe(10);
+      round.forEach((q) => check(q, `${g}${i}`));
+    }
   });
   it('drawings have their own steps for the stars; the other games the usual ones', () => {
     expect([0.39, 0.4, 0.65, 0.85].map((s) => starsFor(s, 'draw:1'))).toEqual([0, 1, 2, 3]);

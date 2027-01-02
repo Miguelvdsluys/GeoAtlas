@@ -25,7 +25,7 @@ export { QUIZ_GROUPS, quizUrl };
 import type { Difficulty } from '@/lib/xp';
 import { currentLevel, levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds, levelTheme } from '@/lib/levels';
 import { BossList } from '@/components/quiz/Boss';
-import { DrawCountryCard, FlagDrawCard, GamesRow, RegionsCard, TimeTravelCard } from '@/components/GamesRow';
+import { DrawCountryCard, FlagDrawCard, OldFlagsCard, GamesRow, RegionsCard, TimeTravelCard } from '@/components/GamesRow';
 import { FriendsAllCountries } from '@/components/FriendsBoard';
 
 export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania', 'weak', 'custom'];
@@ -111,7 +111,7 @@ export default function Quizzes() {
             </motion.button>
           );
         })}
-        {g.id === 'flags' && <FlagDrawCard />}
+        {g.id === 'flags' && <><FlagDrawCard /><OldFlagsCard /></>}
         {g.id === 'map' && <><RegionsCard /><DrawCountryCard /></>}
         {g.id === 'facts' && <TimeTravelCard />}
       </div>

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownUp, ArrowLeftRight, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, Hourglass, MapPin, MapPinned, PartyPopper, PencilLine, Plane, Puzzle, Route, Search, Swords, Trophy, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ArrowLeftRight, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, History, Hourglass, MapPin, MapPinned, PartyPopper, PencilLine, Plane, Puzzle, Route, Search, Swords, Trophy, type LucideIcon } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT, type TKey } from '@/i18n';
 import { useProgress } from '@/state/progress';
@@ -12,6 +12,7 @@ import { DAGPRIK_MAX, dagprikRuns, sum } from '@/lib/dagprik';
 import { travelIds } from '@/lib/travel';
 import { useMixups } from '@/components/quiz/MixupHint';
 import { REGION_COUNTRIES, countryRegionStars } from '@/lib/regions';
+import { knownOldFlags } from '@/lib/oldFlags';
 import { TRIP_BEST } from '@/lib/worldTrip';
 
 /** This week's detective case: how far you got. */
@@ -102,6 +103,14 @@ export function FlagDrawCard() {
   const best = useProgress((s) => s.records['flagdraw:best']?.value);
   const rounds = useProgress((s) => s.counters['flagdraw:rounds'] || 0);
   return <PageCard to="/flag-draw" testId="flag-draw-card" icon={Brush} title={t('flagdraw.title')} text={t('games.flag')} best={best !== undefined ? `${best}%` : undefined} foot={t('quizzes.played', { n: rounds })} />;
+}
+
+/** Oude vlaggen, among the flag quizzes. */
+export function OldFlagsCard() {
+  const { t } = useT();
+  const known = useProgress((s) => knownOldFlags(s.records));
+  const rounds = useProgress((s) => s.counters['oldflags:rounds'] || 0);
+  return <PageCard to="/old-flags" testId="old-flags-card" icon={History} title={t('oldflags.title')} text={t('games.oldflags')} best={known ? String(known) : undefined} foot={t('quizzes.played', { n: rounds })} />;
 }
 
 /** Teken het land, among the quizzes about shapes and borders. */
