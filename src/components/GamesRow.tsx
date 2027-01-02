@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownUp, ArrowLeftRight, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, MapPin, MapPinned, PartyPopper, Plane, Puzzle, Route, Search, Swords, Trophy, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ArrowLeftRight, ArrowRight, Brush, Clock3, Earth, Footprints, Ghost, Hourglass, MapPin, MapPinned, PartyPopper, PencilLine, Plane, Puzzle, Route, Search, Swords, Trophy, type LucideIcon } from 'lucide-react';
 import { useAtlas } from '@/data/atlas';
 import { useT, type TKey } from '@/i18n';
 import { useProgress } from '@/state/progress';
@@ -102,6 +102,22 @@ export function FlagDrawCard() {
   const best = useProgress((s) => s.records['flagdraw:best']?.value);
   const rounds = useProgress((s) => s.counters['flagdraw:rounds'] || 0);
   return <PageCard to="/flag-draw" testId="flag-draw-card" icon={Brush} title={t('flagdraw.title')} text={t('games.flag')} best={best !== undefined ? `${best}%` : undefined} foot={t('quizzes.played', { n: rounds })} />;
+}
+
+/** Teken het land, among the quizzes about shapes and borders. */
+export function DrawCountryCard() {
+  const { t } = useT();
+  const best = useProgress((s) => s.records['draw:top']?.value);
+  const rounds = useProgress((s) => s.counters['draw:rounds'] || 0);
+  return <PageCard to="/draw-country" testId="draw-country-card" icon={PencilLine} title={t('draw.title')} text={t('games.draw')} best={best !== undefined ? `${best}%` : undefined} foot={t('quizzes.played', { n: rounds })} />;
+}
+
+/** Tijdreis, among the quizzes about facts. */
+export function TimeTravelCard() {
+  const { t } = useT();
+  const best = useProgress((s) => s.records['history:best:mix']?.value);
+  const rounds = useProgress((s) => s.counters['history:rounds'] || 0);
+  return <PageCard to="/time-travel" testId="time-travel-card" icon={Hourglass} title={t('history.title')} text={t('games.history')} best={best !== undefined ? `${best}%` : undefined} foot={t('quizzes.played', { n: rounds })} />;
 }
 
 /** Provincies en staten, among the map quizzes. */

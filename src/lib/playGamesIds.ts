@@ -145,4 +145,6 @@ export const PLAY_GAMES_TODO: string[] = [
   'cities-guessed-50', 'cities-sharp-30', 'cities-guessed-400', 'cities-levels-3', 'photo-bullseye-25', 'photo-places-150', 'photo-bullseye-250', 'photo-places-450', 'estimate-close-50', 'estimate-exact-25', 'estimate-flawless-5', 'estimate-expert',
   'flag-match-50', 'flag-color-150', 'flag-map-250', 'flag-minute-20', 'flag-type-500', 'flag-type-master', 'flag-minute-30',
   'regions-home', 'regions-find-5', 'regions-usa', 'regions-find-all',
+  'draw-great-10', 'draw-medium-80', 'draw-great-100', 'draw-hard-85',
+  'history-names-50', 'history-states-12', 'history-flawless-5', 'history-states-all',
 ];

@@ -14,12 +14,14 @@ import { isRealMixup, isSolved } from './mixups';
 import { TRIP_BEST, TRIP_DAYS } from './worldTrip';
 import { conquestWins } from './conquest';
 import { REGION_COUNTRIES, REGION_GAMES, hasGame, perfectRegions, regionCountry, regionKey } from './regions';
+import { statesSolved } from './history';
+import { LOST_STATES } from '@/data/history';
 import { flagMinuteBest } from './flagGames';
 
 /** Badge tiers from easy to nearly impossible; 'mythic' badges are the rarest and shine. */
 export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'mythic';
 /** Which part of the app a badge belongs to (filter on the achievements page). */
-export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'cities' | 'photos' | 'estimate' | 'flags' | 'regions' | 'collector';
+export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'cities' | 'photos' | 'estimate' | 'flags' | 'regions' | 'draw' | 'history' | 'collector';
 export interface Achievement {
   id: string;
   icon: string;
@@ -285,6 +287,18 @@ const MORE: Achievement[] = [
     { id: 'regions-find-5', icon: 'MapPinned', tier: 'gold', check: (p) => ratio(perfectRegions(p.records, 'find'), 5) },
     { id: 'regions-usa', icon: 'MapPinned', tier: 'platinum', check: regionGames('USA', ['name']) },
     { id: 'regions-find-all', icon: 'Map', tier: 'mythic', check: (p) => ratio(perfectRegions(p.records, 'find'), REGION_COUNTRIES.length) },
+  ]),
+  ...group('draw', [
+    { id: 'draw-great-10', icon: 'PencilLine', tier: 'silver', check: counter('draw:great', 10) },
+    { id: 'draw-medium-80', icon: 'PencilLine', tier: 'gold', check: record('draw:best:medium', 80) },
+    { id: 'draw-great-100', icon: 'PencilLine', tier: 'platinum', check: counter('draw:great', 100) },
+    { id: 'draw-hard-85', icon: 'PencilLine', tier: 'mythic', check: record('draw:best:hard', 85) },
+  ]),
+  ...group('history', [
+    { id: 'history-names-50', icon: 'Hourglass', tier: 'silver', check: counter('history:names', 50) },
+    { id: 'history-states-12', icon: 'Hourglass', tier: 'gold', check: (p) => ratio(statesSolved(p.records), 12) },
+    { id: 'history-flawless-5', icon: 'Hourglass', tier: 'platinum', check: counter('history:flawless', 5) },
+    { id: 'history-states-all', icon: 'Hourglass', tier: 'mythic', check: (p) => ratio(statesSolved(p.records), LOST_STATES.length) },
   ]),
   ...group('photos', [
     { id: 'photo-bullseye-25', icon: 'Camera', tier: 'silver', check: counter('photo:bullseye', 25) },
