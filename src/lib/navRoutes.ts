@@ -3,7 +3,7 @@ export const MOBILE_MAIN = ['/', '/atlas', '/quizzes', '/learn'];
 /** Games you open from the Quizzen page: the Quizzen tab stays lit while you play them. */
 export const QUIZ_ROUTES = ['/puzzle', '/party', '/detective', '/hop', '/dagprik', '/flag-draw', '/lines', '/world-trip', '/ghost', '/clock', '/antipode', '/mixups', '/conquest', '/regions', '/draw-country', '/time-travel'];
 /** The nav entry a path belongs to (a game counts as Quizzen). */
-export const navOwner = (path: string) => (QUIZ_ROUTES.includes(path) ? '/quizzes' : path);
+export const navOwner = (path: string) => (QUIZ_ROUTES.includes(path) ? '/quizzes' : path.startsWith('/travels/') ? '/travels' : path);
 
 /** Where "back" leads when the app has no earlier page, such as after opening a shared link or a notification. */
 export function parentRoute(path: string, search = ''): string {

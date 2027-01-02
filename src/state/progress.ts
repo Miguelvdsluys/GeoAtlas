@@ -9,6 +9,7 @@ import type { Look } from '@/lib/cosmetics';
 import { applyImport, mergeCities, mergeTravel, setTravel as withTravel, stripTravelDetails, type Travel, type TravelCities, type TravelImport, type TravelState } from '@/lib/travel';
 import { addMixup, mergeMixups, mixupsFromHistory, type MixupSkill, type Mixups } from '@/lib/mixups';
 import type { AtlasData } from '@/data/types';
+import { answerDay, endTrip, mergeTrips, planTrip, seeLessons, type Trips } from '@/lib/trips';
 import { START_CLUES, mergeCases, type CaseProgress } from '@/lib/detective';
 
 export interface QuizMistake { key: string; prompt: string; given: string; expected: string }
@@ -79,6 +80,8 @@ export interface ProgressData {
   dagprik?: Record<string, DagprikResult>;
   /** Countries you mixed up, per pair (lib/mixups). Missing until the first one is counted: then the quiz history is used. */
   mixups?: Mixups;
+  /** Trips you are getting ready for (lib/trips). Private, never shared with friends. */
+  trips?: Trips;
   session: LearnSession | null;
   counters: Record<string, number>;
   updatedAt: number;
@@ -128,6 +131,13 @@ export interface ProgressActions {
   addMixup: (atlas: AtlasData, key: string, skill: MixupSkill) => void;
   /** You passed a practice round with this pair. */
   passMixup: (atlas: AtlasData, key: string) => void;
+  /** Plans a trip, or changes its departure day. */
+  planTrip: (id: string, day: string) => void;
+  /** Takes a trip off the list: cancelled, or you have been. */
+  endTrip: (id: string) => void;
+  seeLessons: (id: string, lessons: string[]) => void;
+  /** Answers the question of the day of a trip, once a day. */
+  answerTripDay: (id: string, right: boolean) => void;
   addMinutes: (minutes: number) => void;
   clearMistake: (key: string) => void;
   replace: (data: ProgressData) => void;
@@ -141,7 +151,7 @@ export const emptyProgress = (): ProgressData => ({
 
 /** Optional parts that `replace` and `reset` must clear too (zustand merges state, so a missing key would survive,
  * and the next account on the device would see the previous one's travels). */
-const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, travelShare: undefined, cityShare: undefined, cases: undefined, hops: undefined, dagprik: undefined, mixups: undefined, goalsRemoved: undefined };
+const OPTIONAL_CLEARED: Partial<ProgressData> = { look: undefined, matches: undefined, puzzles: undefined, travel: undefined, cities: undefined, travelShare: undefined, cityShare: undefined, cases: undefined, hops: undefined, dagprik: undefined, mixups: undefined, trips: undefined, goalsRemoved: undefined };
 
 const emptyDay = (): DayActivity => ({ xp: 0, answers: 0, correct: 0, ms: 0, quizzes: 0, minutes: 0 });
 
@@ -300,6 +310,15 @@ export const useProgress = create<ProgressData & ProgressActions>()(
         // practising a well-known trap you never fell for leaves nothing to tick off
         return all[key] ? { mixups: { ...all, [key]: { ...all[key], ok: Date.now() } }, updatedAt: Date.now() } : {};
       }),
+      planTrip: (id, day) => set((s) => ({ trips: planTrip(s.trips, id, day, dayKey()), updatedAt: Date.now() })),
+      endTrip: (id) => set((s) => ({ trips: endTrip(s.trips, id), updatedAt: Date.now() })),
+      seeLessons: (id, lessons) => set((s) => { const trips = seeLessons(s.trips, id, lessons); return trips ? { trips, updatedAt: Date.now() } : {}; }),
+      answerTripDay: (id, right) => {
+        const trips = answerDay(get().trips, id, dayKey(), right);
+        if (!trips) return;
+        set({ trips });
+        get().addGameResult(right ? 10 : 2, right ? { 'prep:right': 1 } : {});
+      },
       addMinutes: (minutes) => set((s) => {
         const today = dayKey();
         const d = { ...(s.activity[today] || emptyDay()) };
@@ -320,11 +339,11 @@ export const useProgress = create<ProgressData & ProgressActions>()(
 
 export function progressSnapshot(): ProgressData {
   const s = useProgress.getState();
-  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, goalsRemoved, journey, levels, look, matches, puzzles, travel, cities, travelShare, cityShare, cases, hops, dagprik, mixups, session, counters, updatedAt } = s;
+  const { version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, goalsRemoved, journey, levels, look, matches, puzzles, travel, cities, travelShare, cityShare, cases, hops, dagprik, mixups, trips, session, counters, updatedAt } = s;
   return {
     version, xp, items, quizzes, activity, streak, records, daily, achievements, mistakes, goals, journey, levels: levels ?? {}, ...(goalsRemoved?.length ? { goalsRemoved } : {}), ...(look ? { look } : {}),
     ...(matches?.length ? { matches } : {}), ...(puzzles && Object.keys(puzzles).length ? { puzzles } : {}),
-    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(travelShare ? { travelShare } : {}), ...(cityShare ? { cityShare } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), ...(hops && Object.keys(hops).length ? { hops } : {}), ...(dagprik && Object.keys(dagprik).length ? { dagprik } : {}), ...(mixups ? { mixups } : {}), session, counters, updatedAt,
+    ...(travel && Object.keys(travel).length ? { travel } : {}), ...(cities && Object.keys(cities).length ? { cities } : {}), ...(travelShare ? { travelShare } : {}), ...(cityShare ? { cityShare } : {}), ...(cases && Object.keys(cases).length ? { cases } : {}), ...(hops && Object.keys(hops).length ? { hops } : {}), ...(dagprik && Object.keys(dagprik).length ? { dagprik } : {}), ...(mixups ? { mixups } : {}), ...(trips && Object.keys(trips).length ? { trips } : {}), session, counters, updatedAt,
   };
 }
 
@@ -392,6 +411,7 @@ export function mergeProgress(a: ProgressData, b: ProgressData): ProgressData {
     ...(a.hops || b.hops ? { hops: mergePuzzles(a.hops ?? {}, b.hops ?? {}) } : {}),
     ...(a.dagprik || b.dagprik ? { dagprik: mergeFirst(a.dagprik ?? {}, b.dagprik ?? {}) } : {}),
     ...(a.mixups || b.mixups ? { mixups: mergeMixups(a.mixups, b.mixups) } : {}),
+    ...(a.trips || b.trips ? { trips: mergeTrips(a.trips, b.trips) } : {}),
     // the most recently used side knows whether a learning session is still open; otherwise a finished one came back
     session: (a.updatedAt >= b.updatedAt ? a : b).session,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),

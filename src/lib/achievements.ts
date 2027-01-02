@@ -14,6 +14,7 @@ import { isRealMixup, isSolved } from './mixups';
 import { TRIP_BEST, TRIP_DAYS } from './worldTrip';
 import { conquestWins } from './conquest';
 import { REGION_COUNTRIES, REGION_GAMES, hasGame, perfectRegions, regionCountry, regionKey } from './regions';
+import { preparedCountries } from './trips';
 import { statesSolved } from './history';
 import { LOST_STATES } from '@/data/history';
 import { flagMinuteBest } from './flagGames';
@@ -21,7 +22,7 @@ import { flagMinuteBest } from './flagGames';
 /** Badge tiers from easy to nearly impossible; 'mythic' badges are the rarest and shine. */
 export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'mythic';
 /** Which part of the app a badge belongs to (filter on the achievements page). */
-export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'cities' | 'photos' | 'estimate' | 'flags' | 'regions' | 'draw' | 'history' | 'collector';
+export type AchCategory = 'quiz' | 'streak' | 'knowledge' | 'levels' | 'bosses' | 'puzzle' | 'detective' | 'hotcold' | 'party' | 'social' | 'travel' | 'league' | 'events' | 'trip' | 'conquest' | 'dagprik' | 'mixups' | 'cities' | 'photos' | 'estimate' | 'flags' | 'regions' | 'draw' | 'history' | 'prep' | 'collector';
 export interface Achievement {
   id: string;
   icon: string;
@@ -293,6 +294,12 @@ const MORE: Achievement[] = [
     { id: 'draw-medium-80', icon: 'PencilLine', tier: 'gold', check: record('draw:best:medium', 80) },
     { id: 'draw-great-100', icon: 'PencilLine', tier: 'platinum', check: counter('draw:great', 100) },
     { id: 'draw-hard-85', icon: 'PencilLine', tier: 'mythic', check: record('draw:best:hard', 85) },
+  ]),
+  ...group('prep', [
+    { id: 'prep-right-30', icon: 'TentTree', tier: 'silver', check: counter('prep:right', 30) },
+    { id: 'prep-flawless-5', icon: 'TentTree', tier: 'gold', check: (p) => ratio(preparedCountries(p.records, 100), 5) },
+    { id: 'prep-pass-20', icon: 'TentTree', tier: 'platinum', check: (p) => ratio(preparedCountries(p.records), 20) },
+    { id: 'prep-flawless-50', icon: 'TentTree', tier: 'mythic', check: (p) => ratio(preparedCountries(p.records, 100), 50) },
   ]),
   ...group('history', [
     { id: 'history-names-50', icon: 'Hourglass', tier: 'silver', check: counter('history:names', 50) },

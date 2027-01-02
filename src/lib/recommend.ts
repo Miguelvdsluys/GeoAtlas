@@ -144,7 +144,7 @@ const GAMES: { to: string; icon: string; title: string; text: string; played: (p
 ];
 /** Where you can work on a badge; the others open the list of badges. */
 const BADGE_PAGE: Partial<Record<AchCategory, string>> = {
-  levels: '/quizzes', bosses: '/quizzes', quiz: '/quizzes', puzzle: '/puzzle', detective: '/detective', dagprik: '/dagprik', mixups: '/mixups', trip: '/world-trip', travel: '/travels', party: '/party', regions: '/regions', draw: '/draw-country', history: '/time-travel',
+  levels: '/quizzes', bosses: '/quizzes', quiz: '/quizzes', puzzle: '/puzzle', detective: '/detective', dagprik: '/dagprik', mixups: '/mixups', trip: '/world-trip', travel: '/travels', party: '/party', regions: '/regions', draw: '/draw-country', history: '/time-travel', prep: '/travels',
 };
 const COMEBACK_DAYS = 14;
 /** At most this many suggestions of one kind, so the other kinds get their turn. */

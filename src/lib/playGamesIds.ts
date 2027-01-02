@@ -147,4 +147,5 @@ export const PLAY_GAMES_TODO: string[] = [
   'regions-home', 'regions-find-5', 'regions-usa', 'regions-find-all',
   'draw-great-10', 'draw-medium-80', 'draw-great-100', 'draw-hard-85',
   'history-names-50', 'history-states-12', 'history-flawless-5', 'history-states-all',
+  'prep-right-30', 'prep-flawless-5', 'prep-pass-20', 'prep-flawless-50',
 ];
