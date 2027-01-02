@@ -38,7 +38,7 @@ export const EU_JOIN: Record<string, number> = {
 /** Year euro coins and banknotes came into use in a country. */
 export const EURO_CASH: Record<string, number> = {
   AUT: 2002, BEL: 2002, FIN: 2002, FRA: 2002, DEU: 2002, GRC: 2002, IRL: 2002, ITA: 2002, LUX: 2002, NLD: 2002, PRT: 2002, ESP: 2002,
-  SVN: 2007, CYP: 2008, MLT: 2008, SVK: 2009, EST: 2011, LVA: 2014, LTU: 2015, HRV: 2023,
+  SVN: 2007, CYP: 2008, MLT: 2008, SVK: 2009, EST: 2011, LVA: 2014, LTU: 2015, HRV: 2023, BGR: 2026,
 };
 
 /** Countries whose largest city is not the capital (city name as in the atlas data, plus a Dutch spelling where it differs). */

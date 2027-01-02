@@ -139,15 +139,15 @@ export function CountryPanel({ id, actions, onScrollTop, compact = false }: { id
         <Section title={t('panel.general')} icon={<Compass className="h-3.5 w-3.5" />}>
           <dl>
             <Row k={t('panel.officialName')} v={c.official[lang]} />
-            <Row k={t('panel.capital')} v={<span className="flex flex-wrap justify-end gap-1">{c.capitals.map((cap) => <Chip key={cap.en} onClick={() => actions.onPoint(cap.lng, cap.lat, tx.capital(cap))}>{tx.capital(cap)}</Chip>)}</span>} />
+            <Row k={t('panel.capital')} v={c.capitals.length ? <span className="flex flex-wrap justify-end gap-1">{c.capitals.map((cap) => <Chip key={cap.en} onClick={() => actions.onPoint(cap.lng, cap.lat, tx.capital(cap))}>{tx.capital(cap)}</Chip>)}</span> : '—'} />
             <Row k={t('panel.continent')} v={tx.continent(c.continent)} />
             <Row k={t('panel.region')} v={c.subregion ? t(`sub.${c.subregion}` as never) : '—'} />
             <Row k={t('panel.area')} v={tx.km2(c.area)} />
-            <Row k={t('panel.population')} v={c.population ? <span>{tx.people(c.population.value)} <span className="text-[10px] font-normal text-faint">({c.population.source === 'wb' ? 'World Bank' : 'Natural Earth'}, {c.population.year})</span></span> : '—'} />
+            <Row k={t('panel.population')} v={c.population ? <span>{tx.people(c.population.value)} <span className="text-[10px] font-normal text-faint">({c.population.source === 'wb' ? 'World Bank' : c.population.source === 'ne' ? 'Natural Earth' : t('panel.officialFigure')}, {c.population.year})</span></span> : '—'} />
             <Row k={t('panel.density')} v={tx.density(c.density)} />
             <Row k={t('panel.timezones')} v={zones.length > 4 ? `${zones[0]} … ${zones[zones.length - 1]} (${zones.length})` : zones.join(', ') || '—'} />
             <Row k={t('panel.languages')} v={c.languages.map((l) => tx.language(l.code, l.en)).join(', ') || '—'} />
-            <Row k={t('panel.currency')} v={c.currencies.map((x) => `${x.name} (${x.symbol ?? x.code})`).join(', ') || '—'} />
+            <Row k={t('panel.currency')} v={c.currencies.map((x) => `${tx.currency(x.code, x.name)} (${x.symbol ?? x.code})`).join(', ') || '—'} />
           </dl>
           <div className="mt-3">
             <div className="mb-1.5 text-xs font-semibold text-muted">{t('panel.neighbors')} ({c.borders.length})</div>

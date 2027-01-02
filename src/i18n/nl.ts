@@ -152,7 +152,7 @@ export const nl = {
   // country panel
   'panel.mastery': 'Jouw beheersing', 'panel.quiz': 'Quiz', 'panel.flagOf': 'Vlag van {country}', 'panel.capital': 'Hoofdstad', 'panel.population': 'Inwoners', 'panel.area': 'Oppervlakte',
   'panel.highest': 'Hoogste punt', 'panel.general': 'Algemene geografie', 'panel.officialName': 'Officiële naam', 'panel.continent': 'Continent', 'panel.region': 'Regio', 'panel.density': 'Bevolkingsdichtheid',
-  'panel.timezones': 'Tijdzones', 'panel.languages': 'Officiële talen', 'panel.currency': 'Munteenheid', 'panel.neighbors': 'Buurlanden', 'panel.noLandBorders': 'Geen landsgrenzen',
+  'panel.timezones': 'Tijdzones', 'panel.officialFigure': 'officieel cijfer', 'panel.languages': 'Officiële talen', 'panel.currency': 'Munteenheid', 'panel.neighbors': 'Buurlanden', 'panel.noLandBorders': 'Geen landsgrenzen',
   'panel.seas': 'Aangrenzende zeeën en oceanen', 'panel.physical': 'Fysieke geografie', 'panel.landlocked': 'Ingesloten (geen kust)', 'panel.climate': 'Klimaat (Köppen, aandeel van het oppervlak)',
   'panel.peaks': 'Belangrijke bergtoppen', 'panel.ranges': 'Gebergten', 'panel.rivers': 'Rivieren', 'panel.lakes': 'Meren', 'panel.landscapes': 'Landschappen en natuurgebieden',
   'panel.islands': 'Eilanden', 'panel.landmarks': 'Bekende landschappen', 'panel.extra': 'Extra informatie', 'panel.silhouette': 'Landsilhouet', 'panel.flag': 'De vlag',

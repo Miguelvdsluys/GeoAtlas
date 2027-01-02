@@ -23,7 +23,9 @@ export interface Country {
   continent: Continent;
   subregion: string | null;
   area: number | null;
-  population: { value: number; year: number; source: 'wb' | 'ne' } | null;
+  /** People and area that decide how well known the country counts as, when newer figures would shuffle the levels. */
+  fameBy?: [people: number, area: number];
+  population: { value: number; year: number; source: 'wb' | 'ne' | 'official' } | null;
   density: number | null;
   borders: string[];
   landlocked: boolean;

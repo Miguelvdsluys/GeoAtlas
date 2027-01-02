@@ -64,7 +64,7 @@ const ICONIC = new Set([
   'TUR', 'GRC',
 ]);
 export function fame(c: Country): number {
-  return 0.55 * Math.log10(Math.max(1, c.population?.value ?? 1)) + 0.45 * Math.log10(Math.max(1, c.area ?? 1))
+  return 0.55 * Math.log10(Math.max(1, c.fameBy?.[0] ?? c.population?.value ?? 1)) + 0.45 * Math.log10(Math.max(1, c.fameBy?.[1] ?? c.area ?? 1))
     + (WELL_KNOWN.has(c.id) ? 3 : 0) + (ICONIC.has(c.id) ? 3 : 0);
 }
 
@@ -738,9 +738,6 @@ function yearOptions(year: number, n: number, rng: RNG, spread: number, max = ne
 /** Languages most people know, as wrong answers on the easier levels. */
 const WORLD_LANGUAGES = ['eng', 'fra', 'spa', 'por', 'deu', 'ita', 'nld', 'rus', 'ara', 'zho', 'jpn', 'kor', 'hin', 'tur', 'swe', 'pol', 'ell', 'fas', 'swa', 'tha', 'vie', 'ind', 'ukr', 'heb'];
 const SIGN_LANG = /sign/i;
-const currencyName = (tx: T, code: string, fallback: string) => {
-  try { return new Intl.DisplayNames([tx.locale], { type: 'currency' }).of(code) || fallback; } catch { return fallback; }
-};
 type TriviaTopic = 'independence' | 'eu' | 'euro' | 'currency' | 'language' | 'tld' | 'largest-city' | 'landlocked';
 const TRIVIA_TOPICS: TriviaTopic[] = ['independence', 'eu', 'euro', 'currency', 'language', 'tld', 'largest-city', 'landlocked'];
 const trivia: Gen = (ctx, pool) => {
@@ -785,7 +782,7 @@ const trivia: Gen = (ctx, pool) => {
     case 'currency': {
       const c = chooseCountry(ctx, pool, 'triv-cur', (x) => x.currencies.length === 1);
       if (!c) return null;
-      const label = (x: Country) => currencyName(tx, x.currencies[0].code, x.currencies[0].name);
+      const label = (x: Country) => tx.currency(x.currencies[0].code, x.currencies[0].name);
       const ds = distractors(ctx, c, n - 1, (x) => x.currencies.length >= 1 && x.currencies[0].code !== c.currencies[0].code, label);
       if (ds.length < n - 1) return null;
       return {
