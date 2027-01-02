@@ -12,15 +12,17 @@ import { Modal, PageHeader, Seg } from '@/components/ui';
 import { Flag } from '@/components/map/Silhouette';
 import { QuizRunner } from '@/components/quiz/QuizRunner';
 import { AllCountries } from '@/components/quiz/AllCountries';
-import { MODE_META, type GameMode, type InputMode, type QuizConfig, type QuizModeId, type RegionId } from '@/lib/quiz/types';
+import { MODE_META, type GameMode, type InputMode, type QuizConfig, type RegionId } from '@/lib/quiz/types';
 import { configFromParams, quizUrl } from '@/lib/quiz/url';
 import { canGoBack } from '@/lib/navRoutes';
 import { nextQuestion, regionPool } from '@/lib/quiz/engine';
 import { randomRng } from '@/lib/random';
 import { isMinuteMode } from '@/lib/flagGames';
-export { quizUrl };
+import { QUIZ_GROUPS, type Mode } from '@/lib/quiz/groups';
+import { ForYou } from '@/components/ForYou';
+export { QUIZ_GROUPS, quizUrl };
 import type { Difficulty } from '@/lib/xp';
-import { levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds, levelTheme } from '@/lib/levels';
+import { currentLevel, levelsFor, levelUnlocked, modeStars, type LevelMode, levelNeeds, levelTheme } from '@/lib/levels';
 import { BossList } from '@/components/quiz/Boss';
 import { FlagDrawCard, GamesRow } from '@/components/GamesRow';
 import { FriendsAllCountries } from '@/components/FriendsBoard';
@@ -28,21 +30,6 @@ import { FriendsAllCountries } from '@/components/FriendsBoard';
 export const REGIONS: RegionId[] = ['world', 'europe', 'asia', 'africa', 'north-america', 'south-america', 'oceania', 'weak', 'custom'];
 const DIFFS: Difficulty[] = ['beginner', 'medium', 'advanced', 'expert', 'adaptive'];
 const GAMEMODES: GameMode[] = ['normal', 'untimed', 'time-attack', 'survival', 'marathon', 'practice', 'record', 'mistakes'];
-type Mode = Exclude<QuizModeId, 'learn'>;
-/**
- * The quiz types in groups, from the basics everyone starts with to the mixed challenges at the end. Tegen de klok and
- * Wereldmeester mix every subject, so they come after the subjects themselves; Warmer of kouder is a guessing puzzle
- * like Mystery Country, not a basic quiz.
- * Everything about flags is together (Miguel's wish); Vlag tekenen has its own page and gets a card there too.
- */
-export const QUIZ_GROUPS: { id: 'basics' | 'flags' | 'map' | 'facts' | 'photos' | 'challenges'; modes: Mode[] }[] = [
-  { id: 'basics', modes: ['find-country', 'name-country', 'capitals', 'silhouettes', 'neighbors'] },
-  { id: 'flags', modes: ['flags', 'flag-type', 'flag-match', 'flag-color', 'flag-map', 'flag-minute'] },
-  { id: 'map', modes: ['pinpoint', 'physical', 'border', 'hop'] },
-  { id: 'facts', modes: ['trivia', 'cities', 'estimate', 'higher-lower', 'ranking'] },
-  { id: 'photos', modes: ['photo-pin', 'culture', 'skylines', 'landscape'] },
-  { id: 'challenges', modes: ['mystery', 'hot-cold', 'blitz', 'master', 'all-countries'] },
-];
 /** All countries and One minute of flags are played against the clock, without levels. */
 const hasLevels = (m: Mode) => m !== 'all-countries' && m !== 'flag-minute';
 export const ORDER: Mode[] = QUIZ_GROUPS.flatMap((g) => g.modes);
@@ -94,6 +81,7 @@ export default function Quizzes() {
   return (
     <div>
       <PageHeader eyebrow={t('nav.quizzes')} title={t('quizzes.title')} subtitle={t('quizzes.subtitle')} />
+      <ForYou compact />
       {QUIZ_GROUPS.map((g) => (
       <section key={g.id} className="mb-6" aria-labelledby={`quiz-group-${g.id}`} data-testid={`quiz-group-${g.id}`}>
       <h2 id={`quiz-group-${g.id}`} className="h-display mb-1 text-xl">{t(`quizzes.group.${g.id}` as never)}</h2>
@@ -270,11 +258,8 @@ function LevelPicker({ mode, onStart, picked, onPick: setPicked }: { mode: Level
   const st = modeStars(levels, mode);
   const levelPlace = (d: (typeof defs)[number]) => `${t(`region.${d.region}` as never)}${d.pool ? ` · ${t('levels.top', { n: d.pool })}` : ''}`;
   const chosen = defs.find((d) => d.id === picked);
-  // where you are: the first level without a star in the highest difficulty you passed a level of, or else after it
-  // (or anywhere, once you are at the end). A long ladder opens there.
-  const reached = [...defs].reverse().find((d) => levels[d.id]?.stars)?.tier ?? defs[0].tier;
-  const from = defs.findIndex((d) => d.tier === reached);
-  const current = defs.find((d, i) => i >= from && !levels[d.id]?.stars) ?? defs.find((d) => !levels[d.id]?.stars);
+  // a long ladder opens where you are
+  const current = currentLevel(levels, mode);
   const currentRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (!chosen && current && current.n > 4) currentRef.current?.scrollIntoView?.({ block: 'center' }); }, [!chosen]); // eslint-disable-line react-hooks/exhaustive-deps
   if (chosen) return <LevelIntro def={chosen} onStart={onStart} onBack={() => setPicked(null)} />;
