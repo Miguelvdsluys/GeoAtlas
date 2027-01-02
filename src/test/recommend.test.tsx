@@ -147,6 +147,15 @@ describe('"Voor jou" on the screen', () => {
     expect(screen.queryByTestId('tip-resume')).toBeNull();
   });
 
+  it('shows two cards at most; the other unfinished quizzes are behind a button', () => {
+    for (const region of ['europe', 'asia', 'africa'] as const) leave({ ...free, region }, 2, Date.now());
+    wrap(<ForYou />);
+    const cards = () => screen.getByTestId('for-you').querySelectorAll('a').length;
+    expect(cards()).toBe(2);
+    fireEvent.click(screen.getByText('Alles wat nog open staat (3)'));
+    expect(cards()).toBe(4);
+  });
+
   it('"Andere tips" turns to other ideas', () => {
     useProgress.getState().replace(player());
     wrap(<ForYou />);
