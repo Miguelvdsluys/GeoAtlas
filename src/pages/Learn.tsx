@@ -9,7 +9,7 @@ import { useProgress, type Goal } from '@/state/progress';
 import { itemKey, priority, strength } from '@/lib/srs';
 import { regionPool } from '@/lib/quiz/engine';
 import { itemMastered } from '@/lib/stats';
-import { JOURNEY, stageUnlocked } from '@/lib/journey';
+import { JOURNEY, stageUnlocked, stageUrl } from '@/lib/journey';
 import { addDays, dayKey, daysBetween, shuffle } from '@/lib/random';
 import { dueKeys } from '@/lib/quiz/review';
 import { ReviewCard } from '@/components/ReviewCard';
@@ -354,7 +354,7 @@ function JourneyTab() {
               {ch.stages.map((s, si) => {
                 const unlocked = stageUnlocked(journey, ci, si);
                 const st = journey[s.id];
-                const href = s.type === 'lesson' ? `/learn?tab=cards&region=${ch.region}&journey=${encodeURIComponent(s.id)}` : quizUrl({ ...s.config, mode: s.config.mode!, region: ch.region, difficulty: 'medium', journey: s.id });
+                const href = stageUrl(ch, s);
                 const inner = (
                   <>
                     <span className={`grid h-11 w-11 place-items-center rounded-full border-2 ${st?.done ? 'border-good bg-good text-white' : unlocked ? 'border-accent text-accent' : 'border-line text-faint'}`}>{st?.done ? <Check className="h-5 w-5" /> : unlocked ? STAGE_ICON[s.type] : <Lock className="h-4 w-4" />}</span>

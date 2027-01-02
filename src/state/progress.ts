@@ -309,8 +309,8 @@ export const useProgress = create<ProgressData & ProgressActions>()(
       clearMistake: (key) => set((s) => ({ mistakes: s.mistakes.filter((m) => m.key !== key) })),
       replace: (data) => set({ ...emptyProgress(), ...OPTIONAL_CLEARED, ...data }),
       reset: () => {
-        // half-played quizzes and a world trip under way belong to the progress that is wiped
-        try { localStorage.removeItem('geoatlas-quiz-resume'); localStorage.removeItem('geoatlas-trip80'); } catch { /* ignore */ }
+        // half-played quizzes, a world trip under way and tips you hid belong to the progress that is wiped
+        try { localStorage.removeItem('geoatlas-quiz-resume'); localStorage.removeItem('geoatlas-trip80'); localStorage.removeItem('geoatlas-tips-hidden'); } catch { /* ignore */ }
         set({ ...emptyProgress(), ...OPTIONAL_CLEARED, updatedAt: Date.now() });
       },
     }),

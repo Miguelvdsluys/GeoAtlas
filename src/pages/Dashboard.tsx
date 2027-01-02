@@ -5,6 +5,7 @@ import { Flame, Star, Trophy, Target, Brain, Globe2, Landmark, Flag as FlagIcon,
 import { useAtlas } from '@/data/atlas';
 import { useT } from '@/i18n';
 import { useProgress, liveStreak, type QuizRecord } from '@/state/progress';
+import { TipList, useTips } from '@/components/ForYou';
 import { ReviewCard } from '@/components/ReviewCard';
 import { LeagueCard } from '@/components/League';
 import { EventBanner } from '@/components/EventBanner';
@@ -12,7 +13,7 @@ import { TournamentCard } from '@/components/Tournament';
 import { ConquestCard } from '@/components/conquest/ConquestCard';
 import { WrappedBanner } from '@/pages/Wrapped';
 import { useSettings } from '@/state/settings';
-import { computeStats, lastDays, recommendQuiz, countryOfDay, factOfDay } from '@/lib/stats';
+import { computeStats, lastDays, countryOfDay, factOfDay } from '@/lib/stats';
 import { levelFromXp, rankOf } from '@/lib/xp';
 import { useToday } from '@/hooks/useToday';
 import { dailyTheme } from '@/lib/quiz/daily';
@@ -35,7 +36,8 @@ export default function Dashboard() {
   const [mapLayer, setMapLayer] = useState<'knowledge' | 'explore'>('knowledge');
   const discovered = useMemo(() => discoveryStats(atlas, p.items), [atlas, p.items]);
   const week = useMemo(() => lastDays(p, 7), [p]);
-  const rec = useMemo(() => recommendQuiz(p, atlas), [p, atlas]);
+  const tips = useTips();
+  const top = tips.top;
   const today = useToday();
   const daily = p.daily[today];
   const theme = dailyTheme(today);
@@ -83,7 +85,7 @@ export default function Dashboard() {
             <h1 className="h-display mt-2 text-3xl leading-tight sm:text-4xl">{t('dash.title')}</h1>
             <p className="mt-2 max-w-lg text-white/65">{stats.answers ? t('dash.subtitle', { n: stats.practised, total: atlas.playable.length }) : t('dash.subtitleNew')}</p>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Link to={quizUrl(rec.cfg)} className="btn-primary grow sm:grow-0"><Play className="h-4 w-4" />{t('dash.recommendedCta')}</Link>
+              {top && <Link to={top.to} state={{ fromApp: true }} className="btn-primary grow sm:grow-0"><Play className="h-4 w-4" />{t(top.kind === 'resume' ? 'tips.continue' : 'dash.recommendedCta')}</Link>}
               <Link to="/learn" className="btn grow sm:grow-0 border border-white/15 bg-white/5 text-white hover:bg-white/10"><GraduationCap className="h-4 w-4" />{p.session ? t('dash.continueLearning') : t('dash.startLearning')}</Link>
             </div>
           </div>
@@ -102,6 +104,8 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
+
+      <TipList tips={tips} />
 
       {/* stat row */}
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -154,13 +158,6 @@ export default function Dashboard() {
           <LeagueCard />
           <TournamentCard />
           <ConquestCard />
-          {/* recommendation */}
-          <div className="card p-5">
-            <div className="label mb-1 flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-accent" />{t('dash.recommended')}</div>
-            <div className="font-display text-lg font-semibold">{t(`mode.${rec.cfg.mode}.name` as never)} · {t(`region.${rec.cfg.region ?? 'world'}` as never)}</div>
-            <p className="mt-1 text-sm text-muted">{rec.reason === 'start' ? t('rec.start') : rec.reason === 'mistakes' ? t('rec.mistakes', { n: p.mistakes.length }) : rec.reason === 'skill' ? t('rec.skill', { skill: t(`skill.${rec.skill}` as never) }) : t('rec.continent', { continent: tx.continent(rec.continent!) })}</p>
-            <Link to={quizUrl(rec.cfg)} className="btn-primary mt-4 w-full"><Play className="h-4 w-4" />{t('setup.start')}</Link>
-          </div>
           {/* weekly chart */}
           <div className="card p-5">
             <div className="mb-1 flex items-center justify-between">
